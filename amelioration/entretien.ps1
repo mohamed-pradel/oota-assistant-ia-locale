@@ -13,7 +13,9 @@ if (-not (Get-Process ollama -ErrorAction SilentlyContinue)) {
     $o = "$env:LOCALAPPDATA\Programs\Ollama\ollama app.exe"; if (Test-Path $o) { Start-Process $o; Start-Sleep 15 }
 }
 Etape 'Journal des échecs' { & powershell -NoProfile -ExecutionPolicy Bypass -File "$ici\journal-echecs.ps1" }
-Etape 'Base de connaissances' { & 'C:\Python314\python.exe' -I "$ici\connaissances.py" index }
+# Python : celui du PATH (installé n'importe où), sinon l'emplacement habituel
+$python = (Get-Command python -ErrorAction SilentlyContinue).Source; if (-not $python) { $python = 'C:\Python314\python.exe' }
+Etape 'Base de connaissances' { & $python -I "$ici\connaissances.py" index }
 Etape 'Sauvegarde' { & powershell -NoProfile -ExecutionPolicy Bypass -File "$ici\sauvegarde.ps1" }
 # Le fichier log ne doit pas grossir sans fin
 $lignes = @(Get-Content $log -Encoding UTF8); if ($lignes.Count -gt 2000) { $lignes | Select-Object -Last 1000 | Set-Content $log -Encoding UTF8 }

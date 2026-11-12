@@ -43,3 +43,9 @@ Une page = UN seul fichier .html (CSS et JavaScript dedans), sur le Bureau.
 - Quand rien ne doit bouger au départ, le PREMIER tour de la boucle ne doit rien faire (ni bouger, ni tester les collisions).
 - Des cases `<div>` créées en boucle ne se rangent pas toutes seules en grille : il faut le dire dans le CSS.
 - Ce qui a été dessiné au tour d'avant reste affiché si on ne l'efface pas.
+- Si la partie se termine toute seule après quelques tours : rejoue-la dans ta tête SANS toucher au clavier. Où est la tête au tour 1, 2, 3… ? Si elle bouge, ton jeu n'attend pas le joueur. Relancer la même idée avec d'autres mots ne corrige rien : change la logique.
+- Un jeu doit avoir une vitesse humaine : demande-toi « combien de cases par seconde ? ». Une boucle relancée à chaque image d'écran tourne environ 60 fois par seconde.
+- Ce qui démarre le jeu (clic, bouton) ne doit pas lancer une 2e boucle si le jeu tourne déjà. Et la page doit dire au joueur comment commencer.
+- Collision avec soi-même : la tête ne doit pas être comparée à elle-même, sinon c'est perdu au 1er tour.
+- Les murs du jeu = les bords de ce qu'on voit. Vérifie avec les nombres (taille du dessin ÷ taille d'une case = nombre de cases).
+- Quand on te signale une erreur, corrige-la : ne la transforme pas en « fonction » du jeu.

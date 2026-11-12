@@ -3,7 +3,7 @@
 > Ce document garde la trace de tout ce qui a été fait, et explique **comment refaire le projet de zéro** sur un autre PC.
 > Il est **mis à jour à chaque nouvelle étape** (voir la section « Journal », complétée au fil du temps).
 >
-> Propriétaire : l'utilisateur · Début du projet : 09/11/2026 · Dernière mise à jour : 12/11/2026 (après-midi : projet envoyé sur GitHub, dépôt privé oota-assistant-ia-locale ; 11 h 15 : test du jeu du serpent, testeur de pages web, règle « jamais \" » pour Goose ; 10 h 30 : logo d'oOTA sur les raccourcis et l'interface ; 9 h 40 : idées 8 et 9, usages des souvenirs + recherche par mots exacts FTS5 ; 8 h 25 : idées 6 et 7, chef / exécutant + tri de la mémoire ; 6 h 20 : décisions du rapport de nuit, 14B déchargé après un expert ; nuit, 23 h 50 : juge 51/51, juge sans rechargement, correction du code avec escalade, journal des échecs nettoyé ; 23 h 05 : carte de la machine + outils ouvrir / chercher sur le PC ; 22 h 30, idées 3, 4 et 13 : outils vérifiés, détecteur de boucle, garde-fou ; 22 h 10, réflexes « mesurer et vérifier » ; 22 h 00, IDEES_AMELIORATIONS.md + outils.json réécrit pour le 4B ; 21 h 15 : identité approfondie + « mon capitaine » ; 20 h 25 : accents corrigés dans Goose et oOTA ; 19 h 40 : fiche enqueter-sur-le-pc ; 19 h 15 : juge IA)
+> Propriétaire : l'utilisateur · Début du projet : 09/11/2026 · Dernière mise à jour : 12/11/2026 (soir : installer.ps1 + INSTALLATION.md + PR GitHub ; idée 11, second tri + identifiants exclus de l'index ; idée 10, recherche hybride dans les documents ; après-midi : projet envoyé sur GitHub, dépôt privé oota-assistant-ia-locale ; 11 h 15 : test du jeu du serpent, testeur de pages web, règle « jamais \" » pour Goose ; 10 h 30 : logo d'oOTA sur les raccourcis et l'interface ; 9 h 40 : idées 8 et 9, usages des souvenirs + recherche par mots exacts FTS5 ; 8 h 25 : idées 6 et 7, chef / exécutant + tri de la mémoire ; 6 h 20 : décisions du rapport de nuit, 14B déchargé après un expert ; nuit, 23 h 50 : juge 51/51, juge sans rechargement, correction du code avec escalade, journal des échecs nettoyé ; 23 h 05 : carte de la machine + outils ouvrir / chercher sur le PC ; 22 h 30, idées 3, 4 et 13 : outils vérifiés, détecteur de boucle, garde-fou ; 22 h 10, réflexes « mesurer et vérifier » ; 22 h 00, IDEES_AMELIORATIONS.md + outils.json réécrit pour le 4B ; 21 h 15 : identité approfondie + « mon capitaine » ; 20 h 25 : accents corrigés dans Goose et oOTA ; 19 h 40 : fiche enqueter-sur-le-pc ; 19 h 15 : juge IA)
 
 ---
 
@@ -151,7 +151,8 @@ C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\
 │   ├── journal-echecs.ps1   (rapport des échecs des 7 derniers jours)
 │   ├── banc-essai.ps1/.json (banc d'essai : aiguillage oOTA + outils d'oOTA + tâches Goose)
 │   ├── juge-banc.ps1 + juge-jeu.json (banc du juge : 51 réponses justes / fausses / hors sujet)
-│   ├── connaissances.py     (base de connaissances : index, recherche, serveur MCP « documents »)
+│   ├── connaissances.py     (base de connaissances : index, recherche hybride sens + mots exacts, serveur MCP « documents »)
+│   ├── banc-documents.py    (banc de la recherche dans les documents ; questions dans donnees\banc-documents.json)
 │   ├── sauvegarde.ps1       (zip de la config/fiches/scripts, restauration)
 │   ├── entretien.ps1        (journal + index + sauvegarde, en une fois)
 │   ├── donnees\             (conversations analysées, réponses d'oOTA, derniers résultats du banc)
@@ -231,6 +232,8 @@ Interface web : equipe\interface.py → http://127.0.0.1:8765 (onglets discussio
 
 ## 5. Refaire le projet de zéro (guide pas à pas)
 
+> **Le plus simple : `installer.ps1`** fait toutes ces étapes tout seul (voir `INSTALLATION.md`). Le détail ci-dessous sert à comprendre ou à dépanner.
+>
 > Toutes les commandes se tapent dans **Windows PowerShell** (pas besoin d'administrateur).
 > Si le nom d'utilisateur n'est pas `<utilisateur>`, remplace `C:\Users\<utilisateur>` par le bon chemin dans les fichiers de config et les fiches.
 > ⚠ PowerShell 5.1 : ajoute toujours cette ligne avant un téléchargement, sinon la connexion est coupée :
@@ -382,6 +385,7 @@ goose skills list
 | 51 | Jeu du serpent créé par oOTA (11/11) : page blanche, rien ne marche | Goose a écrit le fichier avec une commande PowerShell pleine de `\"` (en PowerShell l'échappement est `` ` ``) : les barres obliques sont restées dans le HTML et le JavaScript. En plus : direction de départ (0,0) qui bloque toutes les flèches (`0 === -0`), Game Over immédiat en boucle, et oOTA a affirmé « fichier créé et ouvert » sans outil | `.goosehints` : jamais `\"`, outil d'écriture ou here-string `@' '@`, relire le fichier ; fiche `creer-page-web` ; détecteur de fausse action élargi (« le fichier a déjà été créé ») |
 | 52 | Correction du jeu par l'expert (phi4) : 19 min dont ~12 perdues, tests « ratés » sans rapport | `tester_code.py` ne savait tester que le Python : phi4 a écrit des tests Python (faux) pour un jeu en JavaScript, puis 2 corrections inutiles | `equipe\tester_web.js` (Node, faux navigateur) appelé par `tester_code.py` dès qu'il y a un bloc html/js ; consigne code : une page = un bloc ```html, aucun test Python ; message de correction adapté au web |
 | 53 | « Crée-moi un jeu en HTML » : réponse de l'expert explication, code jamais testé ni enregistré | `Sujet-Expert` exigeait « écris / corrige… » (pas « crée ») ; l'expert ne fait que répondre du texte | `$reCreerWeb` → expert code ; la page testée est enregistrée sur le Bureau et ouverte si le test est réussi |
+| 54 | Recherche dans les documents : un numéro de facture, un nom de fichier .dll ou « le site d'inspiration design » introuvables ; le chiffre « pertinence » ne disait rien (un hors-sujet à 0.67, la bonne réponse à 0.58) | Recherche par le sens seulement (nomic-embed-text ne « voit » pas les codes et numéros) ; scores de nomic tous entre 0.55 et 0.70 | Recherche hybride 60 % sens + 40 % mots exacts (BM25 sans accents) ; marque `[mots exacts trouvés]` ; la fiche fait juger l'extrait, pas le chiffre (idée n°10) |
 | 50 | Le journal des échecs comptait les simulations du banc comme de vraies demandes réussies, et ignorait les refus du juge | `Noter` ne distinguait pas `-Simuler` ; `journal-echecs.ps1` ne lisait pas les types `juge-*` | Champ `banc` dans `oota-reponses.jsonl` (ignoré) ; `juge-refus`, `juge-verif`, `expert-code-test-rate` deviennent des incidents |
 ---
 
@@ -424,6 +428,29 @@ goose skills list
 - Création de ce **journal** et du dossier `reconstruction\`.
 
 <!-- NOUVELLES ENTRÉES CI-DESSOUS : une section par session de travail, format « ### JJ/MM/AAAA : titre » -->
+
+### 12/11/2026 (soir) : installation automatique et première PR sur GitHub
+- **`installer.ps1`** (UTF-8 avec BOM) : installe oOTA sur un autre PC, sans administrateur, en reprenant le guide de la section 5 : vérifie disque / carte NVIDIA / pilote ; Python (winget) + pypdf ; Goose 1.58.0 (empreinte SHA256 comparée à celle de l'API GitHub, fichier refusé si elle diffère) ; Ollama 0.40.16 (signature « Ollama Inc. » vérifiée, installation silencieuse) ; adb ; compile le lanceur UTF-8 ; variables Ollama / Goose ; relance Ollama ; **sauvegarde la config Goose existante** puis copie config + fiches en remplaçant `C:\Users\<utilisateur>`, le dossier du projet et le chemin de Python ; modèles ; raccourci oOTA avec logo. Options `-Essai` (n'installe rien, écrit la config adaptée dans `%TEMP%\oota-installation-essai`), `-AvecEquipe`, `-AvecIndex`, `-SansModeles`, `-SansAndroid`. Relançable sans risque.
+- **Testé** en `-Essai` depuis la copie anonymisée (comme un vrai clone GitHub) : la config produite est identique à celle de ce PC, à part les deux retouches voulues de l'anonymisation (un exemple de ville, un nom de fichier).
+- **`INSTALLATION.md`** (prérequis, étapes, options, vérification, désinstallation, problèmes courants) et section « Installation rapide » dans `README.md`.
+- `amelioration\entretien.ps1` : Python pris dans le PATH au lieu de `C:\Python314` en dur.
+- **`publier-github.ps1 -Branche <nom>`** : publie sur une branche pour une PR, en partant toujours de la dernière version de `main` sur GitHub. Fiche `sauvegarder-oota-github` complétée (PR, ne jamais fusionner soi-même).
+- PR « installation-automatique » ouverte sur le dépôt privé (contient aussi les idées 10 et 11, pas encore publiées) ; à fusionner par l'utilisateur.
+
+### 12/11/2026 (soir, suite) : idée n°11, second tri ; fichiers d'identifiants exclus de l'index
+- **Identifiants exclus** (demande de l'utilisateur) : `connaissances.py` n'indexe plus les petits fichiers de notes (≤ 3 000 caractères) qui contiennent « login / mot de passe / identifiant : valeur », un lien d'administration (wp-admin, cpanel, webmail…) ou un mail + une chaîne qui ressemble à un mot de passe ; dans les gros fichiers, les passages « password: » + valeur de ce genre sont retirés. Testé à blanc d'abord : 6 fichiers écartés (les 5 notes d'identifiants du Bureau + un CSV d'exemple de la boutique), aucune fausse alerte sur les autres (journaux de jeux, licences, modèles de mails). Le nom des fichiers écartés n'est jamais affiché. Les fichiers eux-mêmes ne sont pas touchés.
+- **Second tri** (`retrier`) : la recherche hybride donne 15 candidats (au plus 2 par fichier ; mesuré : la bonne réponse la plus lointaine du banc était 15e), qwen3.5:4b (`think` false, `num_ctx` 16384 comme partout, température 0, JSON imposé) renvoie les numéros des plus utiles dans l'ordre ; les autres suivent dans l'ordre d'origine. Si Ollama ne répond pas ou si la liste est vide : ordre hybride inchangé. `chercher(…, tri=False)` pour s'en passer.
+- **Banc** (`banc-documents.py 0.4 --les-deux`, une question visant les fichiers d'identifiants remplacée) : top 1 11/16 → **13/16**, top 5 15/16 → **16/16**, MRR 0,78 → 0,87. L'attestation d'hébergement (jamais trouvée avant) passe 1re. Coût : ~7 s de plus par recherche (2,7 → 10,2 s).
+- **Test de bout en bout** : `assistant.ps1 -Question "Retrouve dans mes documents le papier où quelqu'un certifie héberger…"` → outil chercher_documents, bonnes attestations, 33 s. Défaut restant : le résumé du 4B mélange des noms entre plusieurs attestations proches (problème de résumé, pas de recherche).
+- **Conflit** : pendant le banc, `phi4:14b` (tests d'une autre session Claude) restait sur « Stopping… » et bloquait Ollama plus de 5 min (délai dépassé sur l'embedding). Réglé en prévenant l'autre session (SendMessage) ; elle a déchargé phi4 et attendu. Rappel du problème n°12.
+
+### 12/11/2026 (soir) : idée n°10, recherche hybride dans les documents
+- **Banc d'essai d'abord** : `amelioration\banc-documents.py` + `donnees\banc-documents.json` (16 questions sur les vrais documents : 8 « mots exacts » — numéros de facture, vol, codes — et 8 « par le sens » ; fichier local, jamais publié). Mesure le rang du bon fichier dans les 5 passages renvoyés.
+- **`connaissances.py`** (copie `.bak-idee10`) : recherche par mots exacts BM25 (minuscules, sans accents, mots vides retirés, index gardé en mémoire tant que l'index ne change pas), mélangée au sens : chaque partie ramenée entre 0 et 1 (sens : médiane = 0, meilleur = 1 ; mots : meilleur = 1), puis 60 % / 40 %. Découpage coupé en fin de ligne / phrase, chevauchement qui commence en début de phrase. Dossiers `vendor` exclus (150 fichiers de bibliothèques PHP en moins). `VERSION_INDEX = 2` force une réindexation complète quand le découpage change. Variable `OOTA_CONNAISSANCES_DIR` pour construire un index de test à côté.
+- **Mesures** (mêmes 347 fichiers) : sens seul top 1 10/16, top 5 11/16 → hybride 40 % : **top 1 12/16, top 5 15/16**, mots exacts 8/8. Morceaux de ~500 tokens (ce que proposait l'idée) : top 5 14/16, top 1 10/16 → **non retenus**, gardé ~250 tokens (1000 caractères, 150 de chevauchement). 30 % de mots : 11/16 en top 1 ; 50 % : comme 40 %.
+- Le chiffre « pertinence » affiché reste la ressemblance de sens brute (le format `[n] chemin (pertinence x)` est lu par `oota_equipe.py`, vérifié) ; nouvelle marque `[mots exacts trouvés]` au début de l'extrait. Fiche `chercher-documents` réécrite : juger l'extrait, pas le chiffre (problème n°54).
+- Index reconstruit (2 909 morceaux, ~21 min) ; l'ancien est gardé dans `%LOCALAPPDATA%\GooseConnaissances-ancien-20261112`. Piège : un script de test sans `sys.stdout.reconfigure(encoding="utf-8")` plante sur un nom de fichier en arabe, et l'index n'est écrit qu'à la fin (20 min perdues).
+- Remarque : l'index contient aussi des fichiers texte du Bureau avec des mots de passe ; signalé à l'utilisateur, rien n'a été exclu sans son accord.
 
 ### 12/11/2026 (après-midi) : le projet sur GitHub
 - Dépôt Git créé dans `Assistant oOTA` et envoyé sur GitHub, en **privé** : `<compte-github>/oota-assistant-ia-locale` (branche `main`). Sans lien avec les dépôts `oOTA` / `oOTA-v2` (sites Symfony).

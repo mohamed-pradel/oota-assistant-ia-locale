@@ -36,6 +36,23 @@ if (/createElement\(\s*['"]div['"]\s*\)/.test(texte) && /\bfor\s*\(/.test(texte)
     && !/display\s*:\s*(inline-)?grid|grid-template|gridTemplate|display\s*:\s*(inline-)?flex[\s\S]{0,200}flex-wrap|flexWrap|inline-block|float\s*:/i.test(texte))
   graves.push("le plateau est fait de cases <div> mais rien ne les range en grille (pas de « display: grid ») : elles s'empilent en une seule colonne. Ajouter : #grid { display: grid; grid-template-columns: repeat(20, 20px); }");
 
+// 1 quater. Page coupée (12/11, 12 h 24 : la réponse de phi4 s'arrêtait au milieu du script, faute de longueur ;
+// le testeur ne trouvait alors « aucun script » et disait ok)
+if (estHtml) {
+  const ouverts = (texte.match(/<script\b/gi) || []).length, fermes = (texte.match(/<\/script>/gi) || []).length;
+  if (ouverts > fermes) graves.push("la page est COUPÉE : il y a " + ouverts + " <script> mais " + fermes + " </script>, le code s'arrête au milieu (réponse trop longue ?). Renvoyer la page COMPLÈTE, jusqu'à </html>, en plus court");
+  else if (/<html/i.test(texte) && !/<\/html>/i.test(texte)) graves.push("la page est COUPÉE : pas de </html> à la fin. Renvoyer la page complète");
+}
+
+// 1 quinquies. Jeu trop rapide (12/11, 15 h 37 : boucle requestAnimationFrame sans mesure du temps,
+// le serpent avançait d'une case à chaque image, environ 60 fois par seconde, injouable)
+{
+  const raf = /requestAnimationFrame\s*\(\s*(\w+)\s*\)/.exec(texte);
+  if (raf && !/setInterval|setTimeout|performance\.now|Date\.now/.test(texte)
+      && new RegExp("function\\s+" + raf[1] + "\\s*\\(\\s*\\)").test(texte))
+    graves.push("le jeu va BEAUCOUP trop vite : la boucle « " + raf[1] + " » est relancée par requestAnimationFrame à chaque image de l'écran (environ 60 fois par seconde) et rien ne mesure le temps qui passe. Un humain ne peut pas jouer à cette vitesse");
+}
+
 // 2. Récupérer le JavaScript
 let scripts = [];
 if (estHtml) {
@@ -58,8 +75,12 @@ let rechargements = 0, idMin = 1;
 const objetMuet = () => new Proxy(function () {}, {
   get: (c, p) => (p === Symbol.toPrimitive ? () => 0 : p in c ? c[p] : (c[p] = objetMuet())),
   set: (c, p, v) => { c[p] = v; return true; },
-  apply: () => { changements++; return objetMuet(); }   // dessin sur un canvas
+  apply: (c, t, args) => { changements++; noterTexte(args && args[0]); return objetMuet(); }   // dessin sur un canvas (fillText compris)
 });
+// textes affichés (fillText, textContent, innerHTML…) : sert à voir « Game Over » écrit sans alert() (12/11, 15 h 45)
+const textesAffiches = [];
+const FIN_PARTIE = /game\s*over|perdu|fin de (la )?partie|you lose|partie termin/i;
+function noterTexte(v) { if (typeof v === "string" && FIN_PARTIE.test(v)) textesAffiches.push(v.slice(0, 60)); }
 function element(id) {
   const largeur = (texte.match(new RegExp('id=["\']' + id + '["\'][^>]*width=["\']?(\\d+)')) || [])[1];
   const hauteur = (texte.match(new RegExp('id=["\']' + id + '["\'][^>]*height=["\']?(\\d+)')) || [])[1];
@@ -76,7 +97,7 @@ function element(id) {
   Object.defineProperty(o, "id", { get: () => monId, set: v => { monId = String(v); elements[monId] = o; idsCrees.add(monId); }, enumerable: true });
   // chaque changement visible (classe, texte, style) est compté : sert à voir si le jeu BOUGE encore (12/11, 11 h 40)
   o.style = new Proxy({}, { set: (c, p, v) => { changements++; c[p] = v; return true; } });
-  return new Proxy(o, { set: (c, p, v) => { if (p !== "id") changements++; c[p] = v; return true; } });
+  return new Proxy(o, { set: (c, p, v) => { if (p !== "id") changements++; if (/text|html/i.test(String(p))) noterTexte(v); c[p] = v; return true; } });
 }
 const idsCrees = new Set();
 let changements = 0;
@@ -131,8 +152,16 @@ if (syntaxeOk) {
   for (const t of ["DOMContentLoaded", "load"]) for (const f of ecouteurs[t] || []) executer(() => f({}), "au chargement (" + t + ")");
   const erreursChargement = erreurs.length;
   // 5. Sans rien toucher : la page ne doit ni planter ni afficher « perdu » toute seule
-  faireTourner(40);
-  if (alertes.length || rechargements) graves.push("sans aucune action du joueur, la page affiche déjà une alerte ou se recharge (" + (alertes[0] || "reload") + ") : la partie se termine toute seule");
+  let tourAlerte = 0, bougeSeul = false;
+  for (let i = 1; i <= 40 && !tourAlerte; i++) {
+    const avant = changements;
+    faireTourner(1);
+    if (i > 1 && changements > avant && !alertes.length) bougeSeul = true;
+    if (alertes.length || rechargements) tourAlerte = i;
+    else if (textesAffiches.length) { tourAlerte = i; alertes.push("texte affiché : « " + textesAffiches[0] + " »"); }
+  }
+  if (tourAlerte) graves.push("sans aucune action du joueur, la page affiche déjà une alerte ou se recharge (" + (alertes[0] || "reload") + ") au tour " + tourAlerte + " de la boucle de jeu : la partie se termine toute seule"
+    + (bougeSeul ? ". Entre-temps, l'écran changeait à chaque tour alors qu'aucune touche n'était appuyée : le jeu avance tout seul dès l'ouverture de la page, au lieu d'attendre le joueur" : ""));
   if (erreurs.length > erreursChargement) phase = "sans action";
   // 5 bis. On appuie sur les boutons (« Commencer »…) comme un joueur, puis on laisse tourner le jeu sans toucher :
   // la partie ne doit pas se terminer toute seule juste après le début (Serpent.html : départ en (1,1) vers le haut
@@ -142,10 +171,11 @@ if (syntaxeOk) {
   const aDemarrer = clics.length || (ecouteurs.click || []).length;
   aDemarrerTest = aDemarrer;
   if (aDemarrer) {
-    const avantClic = alertes.length + rechargements;
+    const avantClic = alertes.length + rechargements, textesAvant = textesAffiches.length;
     for (const c of clics) executer(() => vm.runInContext(c, contexte, { timeout: 2000 }), "clic sur un bouton (" + c.slice(0, 40) + ")");
     for (const f of ecouteurs.click || []) executer(() => f({ preventDefault() {}, target: element("bouton") }), "clic sur la page");
     faireTourner(6);
+    if (alertes.length + rechargements === avantClic && textesAffiches.length > textesAvant) alertes.push("texte affiché : « " + textesAffiches[textesAffiches.length - 1] + " »");
     if (alertes.length + rechargements > avantClic) graves.push("juste après « Commencer », sans toucher aux flèches, la partie se termine en quelques tours (" + (alertes[alertes.length - 1] || "rechargement").slice(0, 60) + ") : le serpent doit partir loin des murs, ou attendre la première flèche");
   }
   // 6. Avec des touches : la page doit réagir sans planter
@@ -155,7 +185,19 @@ if (syntaxeOk) {
     // le jeu doit encore BOUGER après les flèches (Jeu du Serpent.html, 11 h 35 : partie finie en silence au
     // 1er tour, car la tête immobile « se mordait » elle-même ; plus rien ne bougeait, sans aucun message)
     const avantFleches = changements;
-    for (const k of ["ArrowUp", "ArrowRight", "ArrowDown", "ArrowLeft"]) { touche(k); faireTourner(4); }
+    // la partie ne doit pas se terminer dès la 1re flèche (12/11, 16 h 22 : départ à x=200 sur un terrain de 20 cases
+    // -> « Game Over » au 1er tour après la flèche ; le testeur ne regardait que les alertes, pas les textes, à ce moment)
+    const finAvant = alertes.length + rechargements + textesAffiches.length;
+    touche("ArrowUp");
+    for (let i = 1; i <= 4; i++) {
+      faireTourner(1);
+      if (alertes.length + rechargements + textesAffiches.length > finAvant) {
+        const quoi = textesAffiches.length ? textesAffiches[textesAffiches.length - 1] : (alertes[alertes.length - 1] || "rechargement");
+        graves.push("dès la PREMIÈRE flèche (haut), la partie se termine au tour " + i + " (« " + String(quoi).slice(0, 60) + " ») alors que le serpent devrait avoir de la place : vérifie la position de départ du serpent et les limites du terrain, avec les vrais nombres");
+        break;
+      }
+    }
+    for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft"]) { touche(k); faireTourner(4); }
     if (aDemarrer && minuteries.length && changements === avantFleches) graves.push("après « Commencer » puis les flèches, plus rien ne change à l'écran : la partie s'est sans doute arrêtée toute seule, sans message (ex. : tête immobile qui « se mord » au 1er tour → ne pas bouger tant que direction vaut 0,0)");
     for (const k of [" ", "Enter"]) { touche(k); faireTourner(3); }
   }

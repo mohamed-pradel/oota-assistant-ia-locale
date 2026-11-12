@@ -20,8 +20,8 @@ Légende : [ ] à faire · [x] fait (avec la date) · [~] en partie fait
 - [x] 9. Recherche dans `equipe.db` par mots exacts (FTS5) ET par sens. — fait le 12/11/2026 (index FTS5 sans accents, « œ » compris ; 10/10 contre 6/10 avant)
 
 ## C. Recherche dans les documents (`connaissances.py`)
-- [ ] 10. Mélanger recherche par mots-clés et par sens (≈ 30 % / 70 %), morceaux de 400 à 600 tokens qui se chevauchent un peu.
-- [ ] 11. Second tri des meilleurs résultats (un petit modèle les remet dans l'ordre).
+- [x] 10. Mélanger recherche par mots-clés et par sens (≈ 30 % / 70 %), morceaux de 400 à 600 tokens qui se chevauchent un peu. — fait le 12/11/2026 : BM25 sans accents + sens, réglé à 40 % / 60 % ; banc `banc-documents.py` (16 questions) top 5 11/16 → 15/16, top 1 10/16 → 12/16. Les morceaux de ~500 tokens ont été MESURÉS moins bons (14/16) : gardé ~250 tokens, coupés en fin de phrase. Dossiers `vendor` exclus de l'index.
+- [x] 11. Second tri des meilleurs résultats (un petit modèle les remet dans l'ordre). — fait le 12/11/2026 : qwen3.5:4b lit les 15 meilleurs passages et donne les plus utiles dans l'ordre ; banc top 1 11/16 → 13/16, top 5 15/16 → 16/16, MRR 0,78 → 0,87 ; coût ~7 s par recherche. Au passage : fichiers de notes avec identifiants exclus de l'index.
 - [ ] 12. Toujours citer la source (fichier + passage) dans la réponse.
 
 ## D. Sécurité
@@ -53,3 +53,4 @@ Open WebUI, AnythingLLM, LibreChat, Jan · Deyana, Lore, ZYRON, Ackem, isair/jar
 - 11/11/2026 (soir) : idées 3, 4 et 13 réalisées.
 - Nuit du 11 au 12/11/2026 (PLAN_NUIT.md) : idées 5, 14 et 19 faites ; 18 et 20 en partie.
 - 12/11/2026 (matin, à distance) : idée 20 terminée ; idées 6, 7, 8 et 9 faites.
+- 12/11/2026 (soir) : idée 10 faite (recherche hybride dans les documents), puis idée 11 (second tri).
