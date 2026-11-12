@@ -7,6 +7,18 @@ oOTA est un assistant IA qui tourne entièrement sur un PC Windows, sans abonnem
 
 ![Aperçu du démarrage](image/apercu-demarrage.gif)
 
+## Installation rapide
+
+Windows 10 / 11, sans droits d'administrateur. Détails, prérequis et options : **[INSTALLATION.md](INSTALLATION.md)**.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\installer.ps1 -Essai   # voir ce qui sera fait, sans rien installer
+powershell -NoProfile -ExecutionPolicy Bypass -File .\installer.ps1          # installer (~15 Go de modèles)
+```
+
+Le script installe Python, Goose et Ollama s'ils manquent (empreinte et signature vérifiées), règle Ollama,
+copie la configuration de Goose et les fiches en adaptant les chemins, télécharge les modèles et crée le raccourci oOTA.
+
 ## Contenu du dépôt
 
 | Élément | Rôle |
@@ -20,6 +32,7 @@ oOTA est un assistant IA qui tourne entièrement sur un PC Windows, sans abonnem
 | `outils/` | carte de la machine, recherche sur le PC |
 | `reconstruction/` | tout pour réinstaller : config Goose, fiches de procédure (skills) |
 | `image/` | logos et animation |
+| `installer.ps1`, `INSTALLATION.md` | installation automatique sur un autre PC |
 | `LISEZ-MOI.md` | fiche récapitulative (installation, raccourcis, commandes) |
 | `JOURNAL_DU_PROJET.md` | historique complet et guide de reconstruction |
 
@@ -29,4 +42,4 @@ Les données personnelles et traces d'utilisation restent sur le PC :
 mémoire de l'équipe, conversations, rapports, carte de la machine, profil utilisateur, sauvegardes `.bak`.
 
 Cette copie est anonymisée : dans les chemins, `<utilisateur>` remplace le nom du compte Windows
-(par exemple `C:\Users\<utilisateur>\.ollama`). Remplace-le par le tien avant de réinstaller.
+(par exemple `C:\Users\<utilisateur>\.ollama`). `installer.ps1` le remplace tout seul par le bon chemin.

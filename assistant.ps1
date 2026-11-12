@@ -163,6 +163,8 @@ $reCreerWeb = '(?i)\b(cr[eé]e[rz]?|fais|faire|fabrique|programme|code|coder|d[e
 function Sujet-Expert([string]$q) {
     if ($q -match '(?i)^\s*(peux-tu |tu peux )?(r[eé]dige|[eé]cris|reformule|r[eé]sume)\b.{0,40}(lettre|mail|e-mail|courrier|texte|article|discours|histoire|po[eè]me|r[eé]sum|lettre de motivation|cv\b)|^\s*r[eé]sume\b') { return 'redaction' }
     if ($q -match $reCreerWeb -and $q -notmatch '(?i)install|t[eé]l[eé]charg|steam|epic|xbox') { return 'code' }
+    # Une question qui parle d'une page .html (ou de </html>) = code (12/11/2026 : « renvoie la page complète » partait en « explication », sans test ni enregistrement)
+    if ($q -match '(?i)\.html?\b|</html>') { return 'code' }
     if ($q -match $reCode -and $q -match '(?i)[eé]cri[st]|cr[eé]e|fabrique|d[eé]veloppe|corrige|d[eé]bogue|analyse|pourquoi|optimise|am[eé]liore|explique.{0,20}(code|script|erreur)|ne marche|plante|affiche une erreur|\bcode\b') { return 'code' }
     if ($q -match '(?i)r[eé]sou[sd]|[eé]quation|d[eé]montre|probabilit|d[eé]riv[eé]e|int[eé]grale|suite num|th[eé]or[eè]me|[eé]nigme|logique|probl[eè]me de maths|math') { return 'maths' }
     return 'explication'

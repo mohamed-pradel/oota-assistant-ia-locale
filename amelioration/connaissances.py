@@ -7,8 +7,12 @@ Usage :
   python connaissances.py mcp              -> serveur MCP (stdio) pour Goose : outil chercher_documents
 
 Tout reste sur le PC : les textes sont transformés en vecteurs par Ollama (modèle nomic-embed-text).
+Recherche hybride (idée n°10, 12/11/2026) : 60 % par le sens + 40 % par mots exacts (BM25, sans accents),
+morceaux d'environ 250 tokens coupés en fin de phrase, qui se chevauchent un peu. Banc : banc-documents.py.
+Second tri (idée n°11) : qwen3.5:4b lit les 15 meilleurs passages et remet les plus utiles en tête (~7 s de plus).
+Les petits fichiers de notes avec identifiants (login, mot de passe, lien d'administration) ne sont jamais indexés.
 """
-import json, os, re, sys, time, zipfile, html, urllib.request, site, logging
+import json, os, re, sys, time, zipfile, html, urllib.request, site, logging, math, unicodedata
 from array import array
 
 logging.getLogger("pypdf").setLevel(logging.ERROR)   # avertissements de polices sans importance
@@ -25,10 +29,15 @@ MODELE = "nomic-embed-text"
 PROFIL = os.environ.get("USERPROFILE", os.path.expanduser("~"))
 DOSSIERS = [os.path.join(PROFIL, d) for d in ("Documents", "Desktop", "Downloads", "OneDrive")]
 EXTENSIONS = {".txt", ".md", ".csv", ".docx", ".pdf"}
-EXCLURE = re.compile(r"[\\/](node_modules|\.git|venv|\.venv|__pycache__|site-packages|__MACOSX|reconstruction|conseil_logs|amelioration)[\\/]", re.I)
+EXCLURE = re.compile(r"[\\/](node_modules|\.git|venv|\.venv|__pycache__|site-packages|__MACOSX|reconstruction|conseil_logs|amelioration|vendor)[\\/]", re.I)
 TAILLE_MAX_FICHIER = 25 * 1024 * 1024
+# ~1000 caractères ≈ 250 tokens, coupés en fin de phrase, 150 de chevauchement.
+# Mesuré le 12/11/2026 (banc-documents.py, 16 questions) : des morceaux de 2000 caractères (~500 tokens)
+# faisaient MOINS bien (top 5 : 14/16 contre 15/16 ; top 1 : 10/16 contre 12/16).
 MORCEAU, CHEVAUCHEMENT, MAX_MORCEAUX = 1000, 150, 150
-STOCKAGE = os.path.join(os.environ.get("LOCALAPPDATA", PROFIL), "GooseConnaissances")
+VERSION_INDEX = 2          # changer ce numéro force la réindexation complète (découpage différent)
+POIDS_MOTS = 0.4           # part de la recherche par mots exacts (le reste : par le sens) ; 0,4 = meilleur au banc
+STOCKAGE = os.environ.get("OOTA_CONNAISSANCES_DIR") or os.path.join(os.environ.get("LOCALAPPDATA", PROFIL), "GooseConnaissances")
 F_META, F_VECS = os.path.join(STOCKAGE, "index.json"), os.path.join(STOCKAGE, "vecteurs.bin")
 DIM = 768
 
@@ -75,15 +84,54 @@ def lire_texte(chemin):
     return brut.decode("utf-8", "ignore")
 
 
+# ---------- Fichiers d'identifiants : jamais indexés (12/11/2026, demande de l'utilisateur) ----------
+R_SECRET_CLE = re.compile(r"(?i)\b(mot de passe|mdp|password|passwd|pwd|pass|identifiant|login)\b\s*[:=]\s*[^\s{<%$]")
+R_SECRET_ADMIN = re.compile(r"(?i)wp-admin|cpsess|roundcube|webmail|cpanel")
+R_MAIL = re.compile(r"[\w.+-]+@[\w-]+\.[\w.]+")
+R_JETON = re.compile(r"(?<!\S)(?=\S*[A-Z])(?=\S*[a-z])(?=\S*\d)(?=\S*[^\w\s])[^\s/]{8,40}(?!\S)")   # ressemble à un mot de passe
+
+
+def ressemble_identifiants(texte):
+    """Petit fichier de notes avec identifiants (« login : … », lien d'administration, mail + mot de passe)."""
+    if len(texte) > 3000:
+        return False
+    return bool(R_SECRET_CLE.search(texte) or R_SECRET_ADMIN.search(texte) or (R_MAIL.search(texte) and R_JETON.search(texte)))
+
+
+def morceau_secret(t):
+    """Dans un gros fichier : un passage avec « password: » ET une valeur qui ressemble à un mot de passe."""
+    return bool(R_SECRET_CLE.search(t) and R_JETON.search(t))
+
+
+FIN_PHRASE = re.compile(r"\n\n|\n|[.!?;:](\s)")
+
+
+def _coupe(texte, debut, fin, cible):
+    """Position de coupe propre (fin de paragraphe, de ligne ou de phrase) entre debut et fin, la plus proche de cible."""
+    meilleure = None
+    for m in FIN_PHRASE.finditer(texte, debut, fin):
+        p = m.end()
+        if meilleure is None or abs(p - cible) < abs(meilleure - cible):
+            meilleure = p
+    return meilleure
+
+
 def decouper(texte):
     texte = re.sub(r"[ \t\r\f\v]+", " ", texte)
     texte = re.sub(r"\n\s*\n+", "\n\n", texte).strip()
-    morceaux, i = [], 0
-    while i < len(texte) and len(morceaux) < MAX_MORCEAUX:
-        m = texte[i:i + MORCEAU]
-        if len(m.strip()) > 40:
-            morceaux.append(m.strip())
-        i += MORCEAU - CHEVAUCHEMENT
+    morceaux, i, n = [], 0, len(texte)
+    while i < n and len(morceaux) < MAX_MORCEAUX:
+        fin = min(n, i + MORCEAU)
+        if fin < n:   # couper en fin de phrase dans le dernier quart du morceau, sinon couper net
+            fin = _coupe(texte, i + MORCEAU * 3 // 4, fin, fin) or fin
+        m = texte[i:fin].strip()
+        if len(m) > 40:
+            morceaux.append(m)
+        if fin >= n:
+            break
+        # le morceau suivant reprend ~CHEVAUCHEMENT caractères avant, au début d'une phrase si possible
+        suivant = _coupe(texte, max(i + 1, fin - CHEVAUCHEMENT - 150), fin - 1, fin - CHEVAUCHEMENT) or (fin - CHEVAUCHEMENT)
+        i = max(i + 1, suivant)
     return morceaux
 
 
@@ -119,28 +167,40 @@ def charger():
 def indexer():
     debut = time.time()
     ancien, anciens_vecs = charger()
+    if ancien.get("version") != VERSION_INDEX:   # découpage changé : tout refaire
+        if ancien["morceaux"]:
+            print("Nouvelle version du découpage : réindexation complète (peut prendre 20 à 40 min).")
+        ancien, anciens_vecs = {"fichiers": {}, "morceaux": []}, array("f")
     # Regroupe les anciens morceaux par fichier pour réutiliser les vecteurs des fichiers inchangés
     par_fichier = {}
     for k, m in enumerate(ancien["morceaux"]):
         par_fichier.setdefault(m["f"], []).append(k)
-    meta = {"fichiers": {}, "morceaux": []}
+    meta = {"version": VERSION_INDEX, "fichiers": {}, "morceaux": []}
     vecs = array("f")
-    nouveaux = reutilises = erreurs = 0
+    nouveaux = reutilises = erreurs = secrets = 0
     for chemin, mtime, taille in lister_fichiers():
         info = ancien["fichiers"].get(chemin)
         if info and info["mtime"] == mtime and info["taille"] == taille:
-            for k in par_fichier.get(chemin, []):
+            garder = [k for k in par_fichier.get(chemin, []) if not morceau_secret(ancien["morceaux"][k]["t"])]
+            if ressemble_identifiants("\n".join(ancien["morceaux"][k]["t"] for k in par_fichier.get(chemin, []))):
+                secrets += 1
+                continue
+            for k in garder:
                 meta["morceaux"].append(ancien["morceaux"][k])
                 vecs.extend(anciens_vecs[k * DIM:(k + 1) * DIM])
             meta["fichiers"][chemin] = info
             reutilises += 1
             continue
         try:
-            morceaux = decouper(lire_texte(chemin))
+            texte = lire_texte(chemin)
         except Exception as e:
             erreurs += 1
             print("  illisible :", chemin, "(", type(e).__name__, ")")
             continue
+        if ressemble_identifiants(texte):   # notes avec identifiants : jamais dans l'index (nom du fichier non affiché)
+            secrets += 1
+            continue
+        morceaux = [m for m in decouper(texte) if not morceau_secret(m)]
         for j in range(0, len(morceaux), 32):
             lot = morceaux[j:j + 32]
             for t, v in zip(lot, vecteurs(lot, "search_document: ")):
@@ -154,11 +214,140 @@ def indexer():
         json.dump(meta, f, ensure_ascii=False)
     with open(F_VECS, "wb") as f:
         vecs.tofile(f)
-    print("Index terminé : %d fichiers (%d nouveaux/modifiés, %d inchangés, %d illisibles), %d morceaux, %.0f s"
-          % (len(meta["fichiers"]), nouveaux, reutilises, erreurs, len(meta["morceaux"]), time.time() - debut))
+    print("Index terminé : %d fichiers (%d nouveaux/modifiés, %d inchangés, %d illisibles, %d écartés car ils contiennent des identifiants), %d morceaux, %.0f s"
+          % (len(meta["fichiers"]), nouveaux, reutilises, erreurs, secrets, len(meta["morceaux"]), time.time() - debut))
 
 
-def chercher(requete, n=5):
+MOTS_VIDES = set("""le la les un une des du de d l et ou en au aux a à ce cet cette ces qui que quoi dont où pour par sur dans avec
+sans sous est sont il elle ils elles on je tu nous vous mon ma mes ton ta tes son sa ses leur leurs ne pas plus se s y
+comment quel quelle quels quelles the of and to in is for on with it this that are be as at or by an from""".split())
+_cache = {"cle": None}
+
+
+def mots_de(texte):
+    """Mots en minuscules, sans accents (« Hébergement » = « hebergement »), chiffres gardés, mots vides retirés."""
+    t = unicodedata.normalize("NFD", texte.lower().replace("œ", "oe").replace("æ", "ae"))
+    t = "".join(c for c in t if unicodedata.category(c) != "Mn")
+    return [m for m in re.findall(r"[a-z0-9]+", t) if m not in MOTS_VIDES and (len(m) > 1 or m.isdigit())]
+
+
+def _index_mots(meta):
+    """Index BM25 des morceaux (gardé en mémoire tant que l'index sur disque ne change pas)."""
+    cle = (os.path.getmtime(F_META), len(meta["morceaux"])) if os.path.exists(F_META) else None
+    if _cache["cle"] == cle and cle is not None:
+        return _cache
+    postings, longueurs = {}, []
+    for k, m in enumerate(meta["morceaux"]):
+        compte = {}
+        for w in mots_de(m["t"]):
+            compte[w] = compte.get(w, 0) + 1
+        longueurs.append(sum(compte.values()))
+        for w, c in compte.items():
+            postings.setdefault(w, []).append((k, c))
+    _cache.update(cle=cle, postings=postings, longueurs=longueurs,
+                  moyenne=(sum(longueurs) / len(longueurs)) if longueurs else 1.0)
+    return _cache
+
+
+def scores_mots(meta, requete, k1=1.2, b=0.75):
+    ix = _index_mots(meta)
+    n, scores = len(ix["longueurs"]), {}
+    for w in set(mots_de(requete)):
+        liste = ix["postings"].get(w)
+        if not liste:
+            continue
+        idf = math.log(1 + (n - len(liste) + 0.5) / (len(liste) + 0.5))
+        for k, c in liste:
+            l = ix["longueurs"][k]
+            scores[k] = scores.get(k, 0.0) + idf * c * (k1 + 1) / (c + k1 * (1 - b + b * l / ix["moyenne"]))
+    return scores
+
+
+def classer(meta, vecs, requete, poids_mots=None):
+    """Liste (score, k, sens brut, mots) triée : 60 % sens + 40 % mots exacts, chaque partie ramenée entre 0 et 1.
+    Le score de tri est RELATIF (le 1er vaut toujours ~1) : pour juger si c'est hors sujet, regarder le sens brut."""
+    poids = POIDS_MOTS if poids_mots is None else poids_mots
+    q = vecteurs([requete], "search_query: ")[0]
+    sens = [sum(a * b for a, b in zip(q, vecs[k * DIM:(k + 1) * DIM])) for k in range(len(meta["morceaux"]))]
+    if not sens:
+        return []
+    haut = max(sens)
+    plancher = sorted(sens)[len(sens) // 2]          # la médiane : un passage « moyen » vaut 0
+    etendue = (haut - plancher) or 1.0
+    mots = scores_mots(meta, requete) if poids > 0 else {}
+    haut_mots = max(mots.values()) if mots else 0.0
+    res = []
+    for k, s in enumerate(sens):
+        ns = max(0.0, (s - plancher) / etendue)
+        nm = (mots.get(k, 0.0) / haut_mots) if haut_mots else 0.0
+        res.append(((1 - poids) * ns + poids * nm, k, s, nm))
+    res.sort(reverse=True)
+    return res
+
+
+MODELE_TRI = "qwen3.5:4b"   # le modèle rapide d'oOTA (déjà sur la carte graphique)
+NB_CANDIDATS = 15           # mesuré : la bonne réponse la plus lointaine du banc était 15e
+
+
+def candidats(meta, scores, nb):
+    """Les nb meilleurs passages, au plus 2 par fichier : liste de (k, sens, mots)."""
+    vus, res = {}, []
+    for _, k, sens, nm in scores:
+        f = meta["morceaux"][k]["f"]
+        if vus.get(f, 0) >= 2:
+            continue
+        vus[f] = vus.get(f, 0) + 1
+        res.append((k, sens, nm))
+        if len(res) >= nb:
+            break
+    return res
+
+
+def retrier(requete, meta, cands):
+    """Second tri (idée n°11) : le petit modèle lit les candidats et donne les plus utiles, dans l'ordre.
+    Les autres gardent leur ordre d'origine derrière. En cas de problème (Ollama absent, réponse vide) : ordre inchangé."""
+    liste = "\n".join("[%d] (%s) %s" % (i + 1, os.path.basename(meta["morceaux"][k]["f"]),
+                                         re.sub(r"\s+", " ", meta["morceaux"][k]["t"])[:350]) for i, (k, _, _) in enumerate(cands))
+    schema = {"type": "object", "required": ["meilleurs"],
+              "properties": {"meilleurs": {"type": "array", "items": {"type": "integer"}}}}
+    corps = json.dumps({
+        "model": MODELE_TRI, "stream": False, "think": False, "format": schema,
+        "options": {"num_ctx": 16384, "temperature": 0, "num_predict": 60},   # même num_ctx que partout : pas de rechargement
+        "messages": [
+            {"role": "system", "content": "Tu classes des extraits de documents trouvés pour une recherche. Réponds uniquement en JSON."},
+            {"role": "user", "content":
+                "Recherche : %s\n\nExtraits (numéro, nom du fichier, texte) :\n%s\n\n"
+                "Donne dans « meilleurs » les numéros des extraits qui répondent VRAIMENT à la recherche, du plus utile au moins utile, "
+                "5 au maximum. Un extrait qui contient exactement le numéro, le code ou le nom cherché est très utile. "
+                "Le nom du fichier compte aussi. N'invente pas de numéro. Liste vide si aucun ne correspond." % (requete, liste)}]
+    }).encode("utf-8")
+    try:
+        req = urllib.request.Request(OLLAMA + "/api/chat", data=corps, headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=90) as r:
+            texte = json.loads(r.read().decode("utf-8"))["message"]["content"]
+        choix = json.loads(texte).get("meilleurs") or []
+    except Exception:
+        return cands, False
+    ordre, pris = [], set()
+    for x in choix:
+        if isinstance(x, int) and 1 <= x <= len(cands) and x not in pris:
+            pris.add(x)
+            ordre.append(cands[x - 1])
+    if not ordre:
+        return cands, False
+    return ordre + [c for i, c in enumerate(cands, 1) if i not in pris], True
+
+
+def resultats(meta, vecs, requete, n=5, poids_mots=None, tri=True):
+    """Passages finaux (k, sens, mots) : recherche hybride, puis second tri par le petit modèle."""
+    scores = classer(meta, vecs, requete, poids_mots)
+    if not tri:
+        return candidats(meta, scores, n)
+    ordre, _ = retrier(requete, meta, candidats(meta, scores, NB_CANDIDATS))
+    return ordre[:n]
+
+
+def chercher(requete, n=5, poids_mots=None, tri=True):
     meta, vecs = charger()
     if not meta["morceaux"]:
         return "La base de connaissances est vide : lance d'abord « python connaissances.py index »."
@@ -167,21 +356,14 @@ def chercher(requete, n=5):
     par_nom = [f for f in meta["fichiers"] if any(m in os.path.basename(f).lower() for m in mots)][:5]
     entete = ""
     if par_nom:
-        entete = "Fichiers dont le nom correspond :\n" + "\n".join("  " + f for f in par_nom) + "\n\nPassages proches par le sens :\n"
-    q = vecteurs([requete], "search_query: ")[0]
-    scores = []
-    for k in range(len(meta["morceaux"])):
-        v = vecs[k * DIM:(k + 1) * DIM]
-        scores.append((sum(a * b for a, b in zip(q, v)), k))
-    scores.sort(reverse=True)
-    lignes, vus = [], {}
-    for s, k in scores:
+        entete = "Fichiers dont le nom correspond :\n" + "\n".join("  " + f for f in par_nom) + "\n\nPassages proches (sens + mots exacts) :\n"
+    lignes = []
+    for k, sens, nm in resultats(meta, vecs, requete, n, poids_mots, tri):   # au plus 2 passages par fichier
         m = meta["morceaux"][k]
-        if vus.get(m["f"], 0) >= 2:      # au plus 2 passages par fichier
-            continue
-        vus[m["f"]] = vus.get(m["f"], 0) + 1
         extrait = re.sub(r"\s+", " ", m["t"])[:400]
-        lignes.append("[%d] %s (pertinence %.2f)\n    %s" % (len(lignes) + 1, m["f"], s, extrait))
+        marque = "[mots exacts trouvés] " if nm >= 0.5 else ""
+        # « pertinence » = ressemblance de sens brute (indicative seulement : juger l'extrait)
+        lignes.append("[%d] %s (pertinence %.2f)\n    %s%s" % (len(lignes) + 1, m["f"], sens, marque, extrait))
         if len(lignes) >= n:
             break
     return entete + "\n".join(lignes)
@@ -198,7 +380,7 @@ def serveur_mcp():
 
     outils = [{
         "name": "chercher_documents",
-        "description": "Cherche par le sens dans les documents de l'utilisateur (Documents, Bureau, Téléchargements : txt, md, csv, docx, pdf). "
+        "description": "Cherche par le sens ET par mots exacts (numéros, codes, noms) dans les documents de l'utilisateur (Documents, Bureau, Téléchargements : txt, md, csv, docx, pdf). "
                        "À utiliser quand l'utilisateur demande de retrouver une information ou un document sur son PC sans connaître le nom du fichier. "
                        "Renvoie les chemins des fichiers et des extraits. "
                        "Pour trouver un fichier dont on connaît le NOM, utilise plutôt shell avec Get-ChildItem -Recurse -Filter \"*nom*\".",

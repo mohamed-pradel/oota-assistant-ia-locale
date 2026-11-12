@@ -36,7 +36,7 @@ Fiches de procédure. ATTENTION : ce ne sont PAS des outils, ne les appelle jama
 - conseil-ia : question difficile ou importante → plusieurs IA (Qwen + Gemma) débattent et un juge fusionne
 - mise-en-veille : désactiver / réactiver la mise en veille du PC (le laisser travailler la nuit)
 - parametres-windows : N'IMPORTE QUEL réglage Windows (luminosité, volume, Bluetooth, Wi-Fi, mode avion, thème, fond d'écran, barre des tâches, souris, notifications, alimentation, démarrage, fuseau, confidentialité, ouvrir une page Paramètres) → script parametres.ps1
-- chercher-documents : retrouver un document ou une info de l'utilisateur par le sens (« le document qui parle de… »)
+- chercher-documents : retrouver un document ou une info de l'utilisateur par le sens ou par un mot exact (« le document qui parle de… », « la facture n° … »)
 - powertoys : utiliser PowerToys (modules, redimensionner des images, fichier bloqué, Awake, OCR, collage avancé, FancyZones, raccourcis)
 - equipe-ia : lancer une mission de l'équipe d'IA d'oOTA (« l'équipe », « !equipe ») ou consulter / enrichir sa mémoire commune
 - installer-modele-ollama : télécharger / ajouter un modèle d'IA dans Ollama (vérifie le nom et l'espace disque), puis le tester

@@ -18,6 +18,12 @@ ATTENTION : les dépôts `oOTA` et `oOTA-v2` sont des sites web, PAS l'assistant
    - « Rien de nouveau à envoyer. » → rien n'avait changé, c'est normal.
    - « ARRÊT : il reste des informations personnelles » → rien n'est envoyé. Recopie la liste à l'utilisateur et arrête-toi.
 
+## Pour proposer les changements dans une PR (au lieu de les mettre directement sur main)
+1. `& "C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\publier-github.ps1" -Branche 'nom-court' -Message 'Ce qui change'`
+2. Aller dans la copie : `Set-Location "$env:LOCALAPPDATA\oOTA\depot-github"`
+3. Créer la PR : `gh pr create --base main --head nom-court --title 'Titre' --body 'Description'`
+4. Donner le lien affiché à l'utilisateur. Ne fusionne JAMAIS la PR toi-même.
+
 ## Pour seulement préparer et vérifier la copie, sans l'envoyer
 `& "C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\publier-github.ps1" -SansEnvoi`
 
