@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeu du Serpent</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f0f0f0;
+            margin: 0;
+        }
+        #game {
+            width: 400px;
+            height: 400px;
+            border: 2px solid black;
+            position: relative;
+            background-color: #fff;
+            display: flex;
+            flex-wrap: wrap;
+            overflow: hidden;
+        }
+        .cell {
+            width: 20px;
+            height: 20px;
+            box-sizing: border-box;
+        }
+        .snake {
+            background-color: green;
+        }
+        .food {
+            background-color: red;
+        }
+        .message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.5em;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="game"></div>
+    <div class="message" id="message">Appuie sur la flèche pour commencer</div>
+
+    <script>
+        const gameArea = document.getElementById('game');
+        const message = document.getElementById('message');
+        let snake = [{x: 200, y: 200}];
+        let direction = {x: 0, y: 0};
+        let food = null;
+        let interval = 200;
+        let gameInterval = null;
+
+        function initGame() {
+            message.style.display = 'block';
+            message.textContent = 'Appuie sur les flèches pour jouer';
+            document.addEventListener('keydown', changeDirection);
+        }
+
+        function changeDirection(event) {
+            if (!gameInterval) {
+                direction.x = 0;
+                direction.y = 0;
+                gameInterval = setInterval(moveSnake, interval);
+                message.style.display = 'none';
+            }
+            
+            const keyMap = {
+                ArrowUp: {x: 0, y: -1},
+                ArrowDown: {x: 0, y: 1},
+                ArrowLeft: {x: -1, y: 0},
+                ArrowRight: {x: 1, y: 0}
+            };
+            const newDirection = keyMap[event.key];
+            if (newDirection && (newDirection.x !== -direction.x || newDirection.y !== -direction.y)) {
+                direction = newDirection;
+            }
+        }
+
+        function moveSnake() {
+            const head = {...snake[0]};
+            head.x += direction.x;
+            head.y += direction.y;
+
+            if (head.x < 0 || head.x >= 20 || head.y < 0 || head.y >= 20 || snake.some(segment => segment.x === head.x && segment.y === head.y)) {
+                endGame();
+                return;
+            }
+
+            snake.unshift(head);
+
+            if (head.x === food.x && head.y === food.y) {
+                createFood();
+            } else {
+                snake.pop();
+            }
+
+            draw();
+        }
+
+        function createFood() {
+            let newFood;
+            do {
+                newFood = {x: Math.floor(Math.random() * 20), y: Math.floor(Math.random() * 20)};
+            } while (snake.some(segment => segment.x === newFood.x && segment.y === newFood.y));
+
+            food = newFood;
+            drawFood();
+        }
+
+        function draw() {
+            gameArea.innerHTML = '';
+            snake.forEach(segment => {
+                const cell = document.createElement('div');
+                cell.classList.add('cell', 'snake');
+                cell.style.gridColumnStart = segment.x + 1;
+                cell.style.gridRowStart = segment.y + 1;
+                gameArea.appendChild(cell);
+            });
+            drawFood();
+        }
+
+        function drawFood() {
+            const foodCell = document.createElement('div');
+            foodCell.classList.add('cell', 'food');
+            foodCell.style.gridColumnStart = food.x + 1;
+            foodCell.style.gridRowStart = food.y + 1;
+            gameArea.appendChild(foodCell);
+        }
+
+        function endGame() {
+            clearInterval(gameInterval);
+            gameInterval = null;
+            message.style.display = 'block';
+            message.textContent = 'Game Over! Appuie sur F5 pour recommencer';
+        }
+
+        gameArea.style.display = 'grid';
+        gameArea.style.gridTemplateColumns = 'repeat(20, 20px)';
+        gameArea.style.gridTemplateRows = 'repeat(20, 20px)';
+        initGame();
+    </script>
+</body>
+</html>

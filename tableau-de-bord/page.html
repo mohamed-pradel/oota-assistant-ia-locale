@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>oOTA · tableau de bord</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Manrope:wght@400..800&display=swap">
+<script>try { const t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('oota-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<style>
+/* Design repris du site oOTA-v2 : crème #ffefd2, turquoise #00ffe7, encre #1c1a2e,
+   dégradé « signature » à 160°, arrondis en feuille qui s'inversent au survol avec rebond. */
+:root {
+  --cream: #ffefd2; --turquoise: #00ffe7;
+  --bg: #fffaf1; --surface: #ffffff; --surface-2: #fff3dd;
+  --ink: #1c1a2e; --ink-2: #57546d; --ink-3: #8a87a0;
+  --line: rgb(28 26 46 / 0.12); --grid: rgb(28 26 46 / 0.07);
+  --accent: #00a99a;
+  /* séries (palette validée : clair) */
+  --s-oota: #00897c; --s-pc: #6d5bd0; --s-gpu: #c2410c;
+  --danger: #c0392b;
+  --signature: linear-gradient(160deg, var(--cream) 60%, rgb(0 255 231 / 0.32));
+  --shadow-lift: 0 2px 4px rgb(28 26 46 / 0.06), 0 28px 48px -18px rgb(28 26 46 / 0.35);
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --leaf: 0.6rem 1.6rem; --leaf-flip: 1.6rem 0.6rem;
+  --ease-spring: cubic-bezier(0.47, -0.45, 0.52, 1.45);
+  --ease-bounce: cubic-bezier(0.47, -1.45, 0.52, 1.81);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12111f; --surface: #1b1a2c; --surface-2: #232138;
+    --ink: #f6efe2; --ink-2: #bdb8d0; --ink-3: #8f8aa8;
+    --line: rgb(255 239 210 / 0.12); --grid: rgb(255 239 210 / 0.07);
+    --accent: #2ef2dc;
+    --s-oota: #18a999; --s-pc: #8f7ff0; --s-gpu: #d9714d;
+    --danger: #e0533f;
+    --signature: linear-gradient(160deg, #1d1b31 55%, rgb(0 255 231 / 0.18));
+    --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 28px 48px -18px rgb(0 0 0 / 0.8);
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12111f; --surface: #1b1a2c; --surface-2: #232138;
+  --ink: #f6efe2; --ink-2: #bdb8d0; --ink-3: #8f8aa8;
+  --line: rgb(255 239 210 / 0.12); --grid: rgb(255 239 210 / 0.07);
+  --accent: #2ef2dc;
+  --s-oota: #18a999; --s-pc: #8f7ff0; --s-gpu: #d9714d;
+  --danger: #e0533f;
+  --signature: linear-gradient(160deg, #1d1b31 55%, rgb(0 255 231 / 0.18));
+  --shadow-lift: 0 2px 4px rgb(0 0 0 / 0.3), 0 28px 48px -18px rgb(0 0 0 / 0.8);
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: 15px; line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  transition: background-color .4s, color .4s;
+}
+h1, h2 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.02em; margin: 0; font-variation-settings: "SOFT" 100, "WONK" 1; }
+.page { width: min(100% - 32px, 78rem); margin: 0 auto; padding: 22px 0 40px; display: grid; gap: 20px; }
+
+/* En-tête « signature » */
+.hello {
+  position: relative; overflow: hidden;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px;
+  padding: 24px 28px 30px; background: var(--signature);
+  border-radius: 1rem 4rem; border-bottom-left-radius: 30% 38px;
+}
+.brand { display: flex; align-items: center; gap: 16px; }
+.brand img { width: 58px; height: 58px; transition: transform .6s var(--ease-bounce); }
+.brand:hover img { transform: rotate(-10deg) scale(1.1); }
+.brand h1 { font-size: 2rem; line-height: 1.05; }
+.brand h1 small { font-size: .62em; color: var(--ink-2); font-weight: 500; }
+.brand p { margin: 4px 0 0; color: var(--ink-2); }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+.live { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: var(--surface); font-weight: 700; font-size: .9rem; box-shadow: inset 0 0 0 1.5px var(--line); }
+.live i { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: pouls 2s infinite; }
+.live.perdu i { background: #c2410c; animation: none; }
+@keyframes pouls { 0%, 100% { box-shadow: 0 0 0 0 rgb(0 169 154 / .5); } 50% { box-shadow: 0 0 0 7px rgb(0 169 154 / 0); } }
+.themes { display: inline-flex; padding: 3px; border-radius: 999px; background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--line); }
+.themes button { border: 0; background: none; color: var(--ink-2); font: 700 .82rem var(--font-body); padding: 6px 12px; border-radius: 999px; cursor: pointer; transition: border-radius .5s var(--ease-spring); }
+.themes button[aria-pressed="true"] { background: var(--ink); color: var(--bg); }
+.themes button:hover { border-radius: .4rem 1rem; }
+
+/* Bouton « Tout arrêter » : 1er clic = demande de confirmation, 2e clic = arrêt */
+.stop {
+  display: inline-flex; align-items: center; gap: 8px; padding: 9px 16px; border: 0; cursor: pointer;
+  border-radius: 999px; background: var(--danger); color: #fff; font: 800 .9rem var(--font-body);
+  box-shadow: 0 8px 18px -10px var(--danger);
+  transition: border-radius .5s var(--ease-spring), transform .3s, background-color .2s;
+}
+.stop svg { width: 15px; height: 15px; }
+.stop:hover { border-radius: .5rem 1.4rem; transform: translateY(-2px); }
+.stop.confirmer { background: var(--ink); color: var(--bg); animation: secoue .4s; }
+.stop:disabled { opacity: .6; cursor: wait; }
+@keyframes secoue { 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+.bilan { display: none; padding: 16px 20px; border-radius: 0.75rem 2rem; background: var(--surface); border: 1.5px solid var(--danger); }
+.bilan.visible { display: block; }
+.bilan h2 { font-size: 1.2rem; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.bilan h2 button { border: 0; background: none; color: var(--ink-3); font: 700 .85rem var(--font-body); cursor: pointer; }
+.bilan p { margin: 0 0 8px; color: var(--ink-2); }
+.bilan .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.bilan .chips span { padding: 4px 11px; border-radius: 999px; background: var(--surface-2); font-size: .84rem; font-weight: 700; }
+
+/* Tuiles de chiffres */
+.stats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; }
+@media (max-width: 1180px) { .stats { grid-template-columns: repeat(3, 1fr); } }
+@media (max-width: 620px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+.stat {
+  padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--leaf); background: var(--surface);
+  transition: border-radius .6s var(--ease-spring), transform .35s, box-shadow .35s;
+}
+.stat:hover { border-radius: var(--leaf-flip); transform: translateY(-3px); box-shadow: var(--shadow-lift); }
+.stat .ico { display: inline-grid; place-items: center; width: 36px; height: 36px; margin-bottom: 10px; border-radius: 5% 50% 50% 50%; background: linear-gradient(135deg, #ffefd2 40%, #00ffe7); color: #1c1a2e; }
+.stat .ico svg { width: 19px; height: 19px; }
+.stat strong { display: block; font-family: var(--font-display); font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
+.stat strong small { font-family: var(--font-body); font-size: .9rem; font-weight: 700; color: var(--ink-2); margin-left: 3px; }
+.stat span { display: block; margin-top: 6px; color: var(--ink-2); font-size: .86rem; }
+.stat em { display: block; font-style: normal; color: var(--ink-3); font-size: .78rem; margin-top: 2px; }
+
+/* Panneaux */
+.cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(22rem, 1fr)); gap: 18px; }
+.panel { padding: 18px 20px 16px; border: 1px solid var(--line); border-radius: 0.75rem 2rem; background: var(--surface); min-width: 0; }
+.panel h2 { font-size: 1.3rem; margin-bottom: 2px; }
+.panel .sous { color: var(--ink-3); font-size: .82rem; margin: 0 0 12px; }
+.legende { display: flex; flex-wrap: wrap; gap: 14px; font-size: .82rem; color: var(--ink-2); margin-bottom: 6px; }
+.legende b { display: inline-block; width: 12px; height: 4px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.graph { position: relative; height: 210px; }
+.graph svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.graph .axe { fill: var(--ink-3); font-size: 11px; font-family: var(--font-body); }
+.graph .grille { stroke: var(--grid); stroke-width: 1; }
+.graph .etiq { font-size: 11px; font-weight: 700; fill: var(--ink-2); font-family: var(--font-body); }
+.bulle {
+  position: absolute; pointer-events: none; z-index: 2; min-width: 150px;
+  padding: 8px 11px; border-radius: .5rem 1rem; background: var(--ink); color: var(--bg);
+  font-size: .8rem; box-shadow: var(--shadow-lift); opacity: 0; transition: opacity .12s;
+}
+.bulle b { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 6px; box-shadow: 0 0 0 1.5px var(--bg); }
+.bulle div { white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* Barres « qui consomme quoi » et disque */
+.lignes { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.ligne .haut { display: flex; justify-content: space-between; gap: 10px; font-size: .9rem; }
+.ligne .haut span { color: var(--ink-2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.barre { height: 8px; border-radius: 4px; background: var(--surface-2); margin-top: 5px; overflow: hidden; }
+.barre i { display: block; height: 100%; border-radius: 4px; background: var(--s-oota); transition: width .6s cubic-bezier(.22, 1, .36, 1); }
+.barre.pc i { background: var(--s-pc); }
+.double { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.mini { font-size: .74rem; color: var(--ink-3); margin-top: 2px; }
+
+/* Sessions */
+.liste { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.liste li { display: flex; align-items: center; gap: 12px; padding: 8px 9px; border-radius: .8rem; transition: background-color .2s; }
+.liste li:hover { background: color-mix(in srgb, var(--cream) 45%, transparent); }
+.avatar { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: #ffefd2; color: #1c1a2e; font-weight: 800; font-size: .78rem; }
+.liste li:nth-child(even) .avatar { background: #c3fef7; }
+.liste .txt { flex: 1; min-width: 0; }
+.liste .txt strong { display: block; font-size: .93rem; }
+.liste .txt span { display: block; color: var(--ink-2); font-size: .82rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.liste .val { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: .85rem; white-space: nowrap; }
+.vide { padding: 14px 6px; color: var(--ink-3); text-align: center; font-size: .9rem; }
+details { margin-top: 12px; }
+summary { cursor: pointer; font-weight: 700; font-size: .85rem; color: var(--ink-2); }
+summary:hover { color: var(--ink); }
+table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .84rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); }
+th { color: var(--ink-3); font-weight: 700; font-size: .76rem; }
+td:not(:first-child), th:not(:first-child) { text-align: right; }
+.pied { color: var(--ink-3); font-size: .8rem; text-align: center; }
+@media (max-width: 560px) { .hello { padding: 20px; border-radius: 1rem 2.5rem; } .brand h1 { font-size: 1.6rem; } .cols { grid-template-columns: 1fr; } .double { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hello">
+    <div class="brand">
+      <img src="/logo.svg" alt="">
+      <div>
+        <h1>oOTA <small>· tableau de bord</small></h1>
+        <p>Ce que ton assistant utilise sur le PC, en direct.</p>
+      </div>
+    </div>
+    <div class="actions">
+      <span class="live" id="live"><i></i><span id="heure">connexion…</span></span>
+      <button class="stop" id="stop" type="button" title="Arrête Goose, les fenêtres oOTA, tous ses scripts et décharge les modèles d'IA"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg><span id="stop-txt">Tout arrêter</span></button>
+      <div class="themes" role="group" aria-label="Thème">
+        <button data-t="">Auto</button><button data-t="light">Clair</button><button data-t="dark">Sombre</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="bilan" id="bilan" aria-live="polite">
+    <h2><span id="bilan-titre">Tout est arrêté</span><button type="button" id="bilan-fermer">Fermer ✕</button></h2>
+    <p id="bilan-resume"></p>
+    <div class="chips" id="bilan-chips"></div>
+    <details><summary>Le détail, programme par programme</summary><table id="bilan-table"></table></details>
+  </section>
+
+  <section class="stats" aria-label="Chiffres du moment">
+    <div class="stat"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M12 15h4"/></svg></span><strong id="k-sessions">–</strong><span id="k-sessions-l">fenêtres oOTA ouvertes</span><em id="k-sessions-d">&nbsp;</em></div>
+    <div class="stat"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span><strong id="k-goose">–</strong><span>Goose en action</span><em id="k-goose-d">&nbsp;</em></div>
+    <div class="stat"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M5 19l2.8-2.8M16.2 7.8L19 5"/></svg></span><strong id="k-modeles">–</strong><span>modèles d'IA chargés</span><em id="k-modeles-d">&nbsp;</em></div>
+    <div class="stat"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 7V4M11 7V4M15 7V4M19 7V4M7 17v3M11 17v3M15 17v3"/></svg></span><strong id="k-ram">–</strong><span>mémoire vive utilisée par oOTA</span><em id="k-ram-d">&nbsp;</em></div>
+    <div class="stat"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><strong id="k-cpu">–</strong><span>cœurs du processeur utilisés</span><em id="k-cpu-d">&nbsp;</em></div>
+    <div class="stat"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="9" cy="12" r="2.5"/><path d="M15 10h3M15 14h3"/></svg></span><strong id="k-gpu">–</strong><span>carte graphique (mémoire)</span><em id="k-gpu-d">&nbsp;</em></div>
+  </section>
+
+  <section class="cols">
+    <article class="panel">
+      <h2>Mémoire vive</h2>
+      <p class="sous">6 dernières minutes, en Go</p>
+      <div class="legende"><span><b style="background:var(--s-oota)"></b>oOTA</span><span><b style="background:var(--s-pc)"></b>PC entier</span></div>
+      <div class="graph" id="g-ram"></div>
+    </article>
+    <article class="panel">
+      <h2>Processeur</h2>
+      <p class="sous" id="sous-cpu">6 dernières minutes, en cœurs utilisés</p>
+      <div class="legende"><span><b style="background:var(--s-oota)"></b>oOTA</span><span><b style="background:var(--s-pc)"></b>PC entier</span></div>
+      <div class="graph" id="g-cpu"></div>
+    </article>
+    <article class="panel">
+      <h2>Carte graphique</h2>
+      <p class="sous" id="sous-gpu">6 dernières minutes, mémoire utilisée en Go</p>
+      <div class="graph" id="g-gpu"></div>
+    </article>
+  </section>
+
+  <section class="cols">
+    <article class="panel">
+      <h2>Qui consomme quoi</h2>
+      <p class="sous">Les morceaux d'oOTA, en ce moment</p>
+      <ul class="lignes" id="groupes"></ul>
+      <details><summary>Voir en tableau</summary><table id="t-groupes"></table></details>
+    </article>
+    <article class="panel">
+      <h2>Sessions en cours</h2>
+      <p class="sous">Fenêtres, Goose et modèles chargés</p>
+      <ul class="liste" id="sessions"></ul>
+    </article>
+    <article class="panel">
+      <h2>Place sur le disque</h2>
+      <p class="sous" id="sous-disque">calcul en cours…</p>
+      <ul class="lignes" id="disque"></ul>
+      <details><summary>Détail du dossier du projet</summary><table id="t-projet"></table></details>
+      <details><summary>Détail des modèles d'IA</summary><table id="t-modeles"></table></details>
+    </article>
+  </section>
+  <p class="pied">Mis à jour toutes les 2 secondes · le tableau de bord lui-même utilise <span id="soi">–</span></p>
+</div>
+
+<script>
+const fr = (n, d = 1) => Number(n).toLocaleString('fr-FR', { minimumFractionDigits: d, maximumFractionDigits: d });
+const Go = b => b / 1073741824;
+const taille = b => b >= 1073741824 ? fr(Go(b)) + ' Go' : b >= 1048576 ? fr(b / 1048576, 0) + ' Mo' : fr(b / 1024, 0) + ' Ko';
+const $ = id => document.getElementById(id);
+const echapper = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const couleur = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+/* --- Thème --- */
+function marquerTheme() { const t = document.documentElement.dataset.theme || ''; document.querySelectorAll('.themes button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === t))); }
+document.querySelectorAll('.themes button').forEach(b => b.onclick = () => {
+  if (b.dataset.t) document.documentElement.dataset.theme = b.dataset.t; else delete document.documentElement.dataset.theme;
+  try { b.dataset.t ? localStorage.setItem('oota-theme', b.dataset.t) : localStorage.removeItem('oota-theme'); } catch (e) {}
+  marquerTheme(); if (dernier) dessinerGraphes(dernier);
+});
+marquerTheme();
+
+/* --- Graphique en courbes (même axe pour toutes les séries) --- */
+function graphe(el, points, series, max, unite) {
+  const W = el.clientWidth, H = el.clientHeight, g = 34, d = 52, h = 8, b = 22;
+  const w = W - g - d, hh = H - h - b, n = points.length;
+  if (!n || w <= 0) { el.innerHTML = ''; return; }
+  const x = i => g + (n === 1 ? w : i * w / (n - 1));
+  const y = v => h + hh - Math.min(v, max) / max * hh;
+  let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${echapper(el.dataset.titre || '')}">`;
+  for (let k = 0; k <= 4; k++) {
+    const v = max * k / 4, yy = y(v);
+    s += `<line class="grille" x1="${g}" x2="${g + w}" y1="${yy}" y2="${yy}"/><text class="axe" x="${g - 6}" y="${yy + 4}" text-anchor="end">${fr(v, max < 10 ? 1 : 0)}</text>`;
+  }
+  s += `<text class="axe" x="${g}" y="${H - 4}">${points[0].t.slice(0, 5)}</text><text class="axe" x="${g + w}" y="${H - 4}" text-anchor="end">${points[n - 1].t.slice(0, 5)}</text>`;
+  const etiquettes = [];
+  series.forEach((se, k) => {
+    const c = couleur(se.couleur);
+    const pts = points.map((p, i) => `${x(i).toFixed(1)},${y(se.val(p)).toFixed(1)}`).join(' ');
+    if (se.aire) s += `<polygon points="${g},${h + hh} ${pts} ${g + w},${h + hh}" fill="${c}" fill-opacity=".16"/>`;
+    s += `<polyline points="${pts}" fill="none" stroke="${c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+    const dv = se.val(points[n - 1]);
+    s += `<circle cx="${x(n - 1)}" cy="${y(dv)}" r="4" fill="${c}" stroke="${couleur('--surface')}" stroke-width="2"/>`;
+    etiquettes.push({ y: y(dv), txt: fr(dv, max < 10 ? 1 : 0) + (unite ? ' ' + unite : '') });
+  });
+  // étiquettes directes à droite, écartées si elles se chevauchent
+  // du bas vers le haut : une étiquette trop proche de celle du dessous remonte (jamais sous l'axe)
+  etiquettes.sort((a, c) => c.y - a.y);
+  etiquettes.forEach((e, i) => { e.y = Math.min(e.y, h + hh - 2); if (i && etiquettes[i - 1].y - e.y < 14) e.y = etiquettes[i - 1].y - 14; });
+  etiquettes.forEach(e => s += `<text class="etiq" x="${g + w + 8}" y="${e.y + 4}">${e.txt}</text>`);
+  s += `<line id="${el.id}-x" x1="0" x2="0" y1="${h}" y2="${h + hh}" stroke="${couleur('--ink-3')}" stroke-dasharray="3 3" opacity="0"/>`;
+  s += `<rect x="${g}" y="${h}" width="${w}" height="${hh}" fill="transparent"/></svg><div class="bulle"></div>`;
+  el.innerHTML = s;
+  const zone = el.querySelector('rect'), ligne = el.querySelector('line[id$="-x"]'), bulle = el.querySelector('.bulle');
+  zone.onmousemove = ev => {
+    const r = el.getBoundingClientRect(), mx = ev.clientX - r.left;
+    const i = Math.max(0, Math.min(n - 1, Math.round((mx - g) / w * (n - 1))));
+    ligne.setAttribute('x1', x(i)); ligne.setAttribute('x2', x(i)); ligne.setAttribute('opacity', '1');
+    bulle.innerHTML = `<div><strong>${points[i].t}</strong></div>` + series.map(se => `<div><b style="background:${couleur(se.couleur)}"></b>${se.nom} : ${fr(se.val(points[i]), max < 10 ? 2 : 1)}${unite ? ' ' + unite : ''}</div>`).join('');
+    bulle.style.opacity = 1;
+    const bx = x(i) + 14 + 170 > W ? x(i) - 14 - bulle.offsetWidth : x(i) + 14;
+    bulle.style.left = bx + 'px'; bulle.style.top = '6px';
+  };
+  zone.onmouseleave = () => { bulle.style.opacity = 0; ligne.setAttribute('opacity', '0'); };
+}
+
+function dessinerGraphes(e) {
+  const a = e.actuel, h = e.historique || [];
+  if (!a || !h.length) return;
+  graphe($('g-ram'), h, [
+    { nom: 'PC entier', couleur: '--s-pc', val: p => Go(p.ramPC) },
+    { nom: 'oOTA', couleur: '--s-oota', val: p => Go(p.ramOota), aire: true }
+  ], Math.ceil(Go(a.ramTotale)), 'Go');
+  graphe($('g-cpu'), h, [
+    { nom: 'PC entier', couleur: '--s-pc', val: p => p.cpuPC },
+    { nom: 'oOTA', couleur: '--s-oota', val: p => p.cpuOota, aire: true }
+  ], a.coeurs, '');
+  if (a.gpu) graphe($('g-gpu'), h, [{ nom: 'Mémoire utilisée', couleur: '--s-gpu', val: p => Go(p.vram), aire: true }], Math.ceil(Go(a.gpu.vramTotale)), 'Go');
+  else $('g-gpu').innerHTML = '<p class="vide">Pas de carte graphique NVIDIA détectée.</p>';
+}
+
+/* --- Remplissage des panneaux --- */
+let dernier = null;
+function afficher(e) {
+  dernier = e;
+  const a = e.actuel; if (!a) return;
+  const p = a.point;
+  $('heure').textContent = 'En direct · ' + p.t;
+  $('live').classList.remove('perdu');
+  // tuiles
+  const nS = a.sessions.length;
+  $('k-sessions').textContent = nS;
+  $('k-sessions-l').textContent = nS > 1 ? 'fenêtres oOTA ouvertes' : 'fenêtre oOTA ouverte';
+  const nM = a.modeles.length, vramModeles = a.modeles.reduce((s, m) => s + m.vram, 0);
+  document.querySelector('#k-modeles + span').textContent = nM > 1 ? "modèles d'IA chargés" : "modèle d'IA chargé";
+  $('k-sessions-d').textContent = nS ? a.sessions.map(s => 'depuis ' + s.debut).join(', ') : 'aucune fenêtre ouverte';
+  $('k-goose').textContent = a.gooses.length;
+  $('k-goose-d').textContent = a.gooses.length ? 'travaille sur le PC' : 'au repos';
+  $('k-modeles').textContent = a.modeles.length;
+  $('k-modeles-d').textContent = a.modeles.length ? a.modeles.map(m => m.nom).join(', ') : 'aucun en mémoire';
+  $('k-ram').innerHTML = fr(Go(p.ramOota)) + '<small>Go</small>';
+  $('k-ram-d').textContent = fr(p.ramOota / a.ramTotale * 100, 0) + ' % des ' + fr(Go(a.ramTotale)) + ' Go du PC' +
+    (vramModeles ? ' · + ' + fr(Go(vramModeles)) + ' Go de modèles dans la carte graphique' : '');
+  $('k-cpu').innerHTML = fr(p.cpuOota) + `<small>/ ${a.coeurs}</small>`;
+  $('k-cpu-d').textContent = 'le PC entier : ' + fr(p.cpuPC) + ' cœurs (' + fr(p.cpuPC / a.coeurs * 100, 0) + ' %)';
+  if (a.gpu) {
+    $('k-gpu').innerHTML = fr(Go(a.gpu.vramUtilisee)) + `<small>/ ${fr(Go(a.gpu.vramTotale), 0)} Go</small>`;
+    $('k-gpu-d').textContent = 'calcul ' + fr(a.gpu.utilisation, 0) + ' % · ' + fr(a.gpu.temperature, 0) + ' °C';
+    $('sous-gpu').textContent = a.gpu.nom + ' · 6 dernières minutes, mémoire utilisée en Go';
+  } else { $('k-gpu').textContent = '–'; $('k-gpu-d').textContent = 'non détectée'; }
+  $('sous-cpu').textContent = `6 dernières minutes, en cœurs utilisés (sur ${a.coeurs})`;
+  dessinerGraphes(e);
+
+  // qui consomme quoi
+  const gr = Object.values(a.groupes);
+  const maxRam = Math.max(...gr.map(x => x.ram), 1);
+  $('groupes').innerHTML = gr.map(x => `<li class="ligne">
+      <div class="haut"><strong>${echapper(x.nom)}</strong><span>${x.n ? x.n + ' programme' + (x.n > 1 ? 's' : '') : 'arrêté'}</span></div>
+      <div class="double">
+        <div><div class="barre"><i style="width:${(x.ram / maxRam * 100).toFixed(1)}%"></i></div><div class="mini">${taille(x.ram)} de RAM</div></div>
+        <div><div class="barre pc"><i style="width:${Math.min(100, x.cpu / a.coeurs * 100).toFixed(1)}%"></i></div><div class="mini">${fr(x.cpu, 2)} cœur${x.cpu >= 2 ? 's' : ''}</div></div>
+      </div></li>`).join('');
+  $('t-groupes').innerHTML = '<tr><th>Morceau</th><th>Programmes</th><th>RAM</th><th>Cœurs</th></tr>' +
+    gr.map(x => `<tr><td>${echapper(x.nom)}</td><td>${x.n}</td><td>${taille(x.ram)}</td><td>${fr(x.cpu, 2)}</td></tr>`).join('');
+
+  // sessions
+  const items = [];
+  a.sessions.forEach((s, i) => items.push(`<li><span class="avatar">oO</span><span class="txt"><strong>Fenêtre oOTA ${i + 1}</strong><span>${s.question ? 'question directe' : 'conversation'} · ouverte à ${s.debut}</span></span><span class="val">${taille(s.ram)}</span></li>`));
+  a.gooses.forEach(g => items.push(`<li><span class="avatar">G</span><span class="txt"><strong>Goose</strong><span>agit sur le PC depuis ${g.debut}</span></span><span class="val">${taille(g.ram)}</span></li>`));
+  if (a.interface) items.push(`<li><span class="avatar">Éq</span><span class="txt"><strong>Interface de l'équipe</strong><span>page web de l'équipe d'IA</span></span><span class="val">ouverte</span></li>`);
+  a.modeles.forEach(m => items.push(`<li><span class="avatar">IA</span><span class="txt"><strong>${echapper(m.nom)}</strong><span>modèle chargé, libéré vers ${m.jusqua}</span></span><span class="val">${taille(m.vram)} carte gr.</span></li>`));
+  $('sessions').innerHTML = items.join('') || '<li class="vide">Rien ne tourne en ce moment.</li>';
+  $('soi').textContent = taille(a.tableau.ram) + ' de RAM';
+
+  // disque
+  const t = e.tailles;
+  if (t) {
+    const total = t.parties.reduce((s, x) => s + x.octets, 0);
+    const maxP = Math.max(...t.parties.map(x => x.octets), 1);
+    $('sous-disque').textContent = 'oOTA prend ' + taille(total) + ' au total · calculé à ' + t.calcule;
+    $('disque').innerHTML = t.parties.map(x => `<li class="ligne"><div class="haut"><strong>${echapper(x.nom)}</strong><span>${taille(x.octets)}</span></div><div class="barre"><i style="width:${(x.octets / maxP * 100).toFixed(1)}%"></i></div></li>`).join('') +
+      `<li class="ligne"><div class="haut"><strong>Disque C: entier</strong><span>${taille(t.disque.libre)} libres sur ${taille(t.disque.utilise + t.disque.libre)}</span></div><div class="barre pc"><i style="width:${(t.disque.utilise / (t.disque.utilise + t.disque.libre) * 100).toFixed(1)}%"></i></div><div class="mini">${fr(total / (t.disque.utilise + t.disque.libre) * 100)} % du disque est pris par oOTA</div></li>`;
+    $('t-projet').innerHTML = '<tr><th>Dossier</th><th>Taille</th></tr>' + t.projet.filter(x => x.octets > 0).map(x => `<tr><td>${echapper(x.nom)}</td><td>${taille(x.octets)}</td></tr>`).join('');
+    $('t-modeles').innerHTML = '<tr><th>Modèle</th><th>Taille</th></tr>' + t.modeles.map(x => `<tr><td>${echapper(x.nom)}</td><td>${taille(x.octets)}</td></tr>`).join('');
+  }
+}
+
+/* --- Bouton « Tout arrêter » : 1er clic = « Confirmer ? » (4 s), 2e clic = arrêt --- */
+const stop = $('stop'); let attenteStop = null;
+const noms = { goose: 'Goose', fenetre: 'Fenêtre oOTA', script: "Script d'oOTA", 'sous-programme': 'Sous-programme' };
+stop.onclick = async () => {
+  if (!stop.classList.contains('confirmer')) {
+    stop.classList.add('confirmer'); $('stop-txt').textContent = 'Confirmer : tout arrêter ?';
+    attenteStop = setTimeout(() => { stop.classList.remove('confirmer'); $('stop-txt').textContent = 'Tout arrêter'; }, 4000);
+    return;
+  }
+  clearTimeout(attenteStop); stop.disabled = true; $('stop-txt').textContent = 'Arrêt en cours…';
+  try {
+    const r = await fetch('/arreter', { method: 'POST', headers: { 'X-oOTA': 'tout-arreter' } });
+    const b = await r.json();
+    const total = b.goose + b.fenetres + b.scripts + b.sousProgrammes;
+    $('bilan-titre').textContent = total || b.modeles.length ? 'Tout est arrêté · ' + b.heure : 'Rien ne tournait · ' + b.heure;
+    $('bilan-resume').textContent = (total ? total + ' programme' + (total > 1 ? 's' : '') + ' arrêté' + (total > 1 ? 's' : '') : 'Aucun programme d\'oOTA ne tournait')
+      + (b.modeles.length ? ', ' + b.modeles.length + ' modèle' + (b.modeles.length > 1 ? 's' : '') + ' d\'IA déchargé' + (b.modeles.length > 1 ? 's' : '') + ' (' + taille(b.vram) + ' libérés sur la carte graphique)' : '')
+      + (b.echecs ? '. ⚠ ' + b.echecs + ' programme(s) n\'ont pas pu être arrêtés (voir le détail).' : '.') + ' Ollama reste prêt pour la prochaine question.';
+    $('bilan-chips').innerHTML = [['Goose', b.goose], ['Fenêtres oOTA', b.fenetres], ['Scripts', b.scripts], ['Sous-programmes', b.sousProgrammes], ['Modèles déchargés', b.modeles.length]]
+      .map(([n, v]) => `<span>${n} : ${v}</span>`).join('');
+    $('bilan-table').innerHTML = '<tr><th>Programme</th><th>Type</th><th>N°</th><th>Résultat</th></tr>' +
+      b.detail.map(d => `<tr><td>${echapper(d.quoi)}</td><td>${noms[d.cat] || d.cat}</td><td>${d.pid}</td><td>${d.arrete ? 'arrêté' : '⚠ non arrêté'}</td></tr>`).join('') +
+      b.modeles.map(m => `<tr><td>${echapper(m)}</td><td>Modèle d'IA</td><td>–</td><td>déchargé</td></tr>`).join('');
+    $('bilan').classList.add('visible');
+    rafraichir();
+  } catch (e) {
+    $('bilan-titre').textContent = 'L\'arrêt n\'a pas répondu'; $('bilan-resume').textContent = 'Le tableau de bord ne répond plus. Ferme les fenêtres oOTA à la main.';
+    $('bilan-chips').innerHTML = ''; $('bilan').classList.add('visible');
+  }
+  stop.disabled = false; stop.classList.remove('confirmer'); $('stop-txt').textContent = 'Tout arrêter';
+};
+$('bilan-fermer').onclick = () => $('bilan').classList.remove('visible');
+
+async function rafraichir() {
+  try {
+    const r = await fetch('/etat', { cache: 'no-store' });
+    afficher(await r.json());
+  } catch (err) {
+    $('live').classList.add('perdu');
+    $('heure').textContent = 'serveur arrêté';
+  }
+}
+rafraichir();
+setInterval(rafraichir, 2000);
+let attenteTaille; window.addEventListener('resize', () => { clearTimeout(attenteTaille); attenteTaille = setTimeout(() => dernier && dessinerGraphes(dernier), 120); });
+</script>
+</body>
+</html>

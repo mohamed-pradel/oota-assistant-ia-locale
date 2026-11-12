@@ -231,10 +231,26 @@ def decider(nouveau, existants, modele=None):
     texte, raison = (d.get("texte") or "").strip(), (d.get("raison") or "").strip()
     if action not in ACTIONS or (action != "ajouter" and ident not in ids):
         return dict(defaut, raison="réponse du tri incohérente : ajouté tel quel")
+    if action == "rien":
+        # 12/11/2026 : le 4B répondait « déjà connu » en montrant la ligne « mon capitaine » pour une info sur le téléphone.
+        # « Déjà connu » seulement si le souvenir désigné reprend au moins la moitié des mots de la nouvelle information.
+        existant = dict((int(i), t) for i, t in existants).get(ident, "")
+        m, e = _mots(nouveau), _mots(existant)
+        if not m or len(m & e) / len(m) < 0.5:
+            return dict(defaut, raison="« déjà connu » sans souvenir qui en parle : ajouté")
+        return {"action": "rien", "id": ident, "texte": existant, "raison": raison}
     if action == "supprimer" and not OUBLI.search(nouveau):
         action, texte = "mettre_a_jour", nouveau   # prudence : on remplace au lieu d'effacer
     if action == "mettre_a_jour" and (not texte or SECRET.search(texte)):
         texte = nouveau
+    if action == "mettre_a_jour" and not OUBLI.search(nouveau):
+        # 12/11/2026 : le 4B réécrivait la ligne en perdant l'ancienne information (surchauffe, façon d'allumer…).
+        # Mise à jour acceptée seulement si le texte garde ~60 % des mots de l'ancienne ligne ET de la nouvelle info.
+        ancien = dict((int(i), t) for i, t in existants).get(ident, "")
+        mt, ma, mn = _mots(texte), _mots(ancien), _mots(nouveau)
+        garde = lambda mots: (len(mots & mt) / len(mots)) if mots else 1.0
+        if garde(ma) < 0.6 or garde(mn) < 0.6:
+            return dict(defaut, raison="la mise à jour aurait effacé une information : ajouté à part")
     if action == "ajouter":
         texte = nouveau   # on garde les mots de l'utilisateur
         # filet : presque les mêmes mots qu'un souvenir (« j'adore le café noir » / « j'aime le café noir ») = doublon

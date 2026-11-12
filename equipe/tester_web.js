@@ -70,6 +70,9 @@ try { new vm.Script(code, { filename: "page.js" }); }
 catch (e) { syntaxeOk = false; graves.push("erreur de syntaxe JavaScript : " + e.message); }
 
 // 4. Faux navigateur
+// horloge simulée : avance de 150 ms à chaque tour de faireTourner, pour Date.now(), performance.now() et requestAnimationFrame
+let horloge = Date.now();
+class FauxDate extends Date { constructor(...a) { a.length ? super(...a) : super(horloge); } static now() { return horloge; } }
 const alertes = [], erreurs = [], ecouteurs = {}, minuteries = [];
 let rechargements = 0, idMin = 1;
 const objetMuet = () => new Proxy(function () {}, {
@@ -118,10 +121,10 @@ const fenetre = {
   clearInterval: id => { const i = minuteries.findIndex(t => t.id === id); if (i >= 0) minuteries.splice(i, 1); },
   clearTimeout: id => { const i = minuteries.findIndex(t => t.id === id); if (i >= 0) minuteries.splice(i, 1); },
   requestAnimationFrame: f => { minuteries.push({ f, d: 16, rep: false, id: idMin, raf: true }); return idMin++; },
-  cancelAnimationFrame() {}, performance: { now: () => Date.now() },
+  cancelAnimationFrame() {}, performance: { now: () => horloge },
   localStorage: { getItem: k => (k in stockage ? stockage[k] : null), setItem: (k, v) => { stockage[k] = String(v); }, removeItem: k => delete stockage[k] },
   addEventListener: (t, f) => (ecouteurs[t] = ecouteurs[t] || []).push(f), removeEventListener() {},
-  innerWidth: 1280, innerHeight: 800, Math, Date, JSON, Array, Object, String, Number, Promise
+  innerWidth: 1280, innerHeight: 800, Math, Date: FauxDate, JSON, Array, Object, String, Number, Promise
 };
 fenetre.window = fenetre; fenetre.self = fenetre; documentFaux.defaultView = fenetre;
 fenetre.location = documentFaux.location;
@@ -132,10 +135,11 @@ function executer(f, quoi) {
 }
 function faireTourner(n) {
   for (let i = 0; i < n; i++) {
+    horloge += 150;   // horloge simulée : 1 tour = 150 ms (12/11, 16 h 35 : un jeu qui mesure le temps ne bougeait presque pas dans le test)
     const enCours = minuteries.slice();
     for (const t of enCours) {
       if (!t.rep) { const k = minuteries.indexOf(t); if (k >= 0) minuteries.splice(k, 1); }
-      executer(() => t.f(Date.now()), "pendant le jeu (minuterie)");
+      executer(() => t.f(horloge), "pendant le jeu (minuterie)");
       if (erreurs.length > 5) return;
     }
   }

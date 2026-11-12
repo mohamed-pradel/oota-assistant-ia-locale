@@ -9,6 +9,13 @@ Une page = UN seul fichier .html (CSS et JavaScript dedans), sur le Bureau.
 
 ## Étapes
 
+0. MODIFIER un jeu qui existe déjà (« augmente la vitesse du serpent », « ajoute un score »…) : NE réécris PAS un nouveau jeu.
+   - Cherche le fichier : `Get-ChildItem C:\Users\<utilisateur>\Desktop -Filter *.htm* | Select-Object Name, LastWriteTime`
+   - Le jeu d'oOTA est `C:\Users\<utilisateur>\Desktop\Jeu du serpent (oOTA).html` (nom avec « oOTA »).
+   - Lis-le en entier : `Get-Content -Raw -Encoding UTF8 "<chemin>"`
+   - Garde TOUT le code et change SEULEMENT les lignes nécessaires (ex. vitesse = le nombre de millisecondes de la minuterie).
+   - Enregistre-le SOUS LE MÊME NOM (pas de nouveau fichier), puis fais les étapes 2 et 3.
+
 1. Écris le fichier avec l'outil d'écriture de fichier (text_editor / write), chemin complet :
    `C:\Users\<utilisateur>\Desktop\<nom>.html`
    Si tu n'as que le shell, utilise un here-string. Le `'@` de fin doit être SEUL au début de la ligne :
@@ -49,3 +56,4 @@ Une page = UN seul fichier .html (CSS et JavaScript dedans), sur le Bureau.
 - Collision avec soi-même : la tête ne doit pas être comparée à elle-même, sinon c'est perdu au 1er tour.
 - Les murs du jeu = les bords de ce qu'on voit. Vérifie avec les nombres (taille du dessin ÷ taille d'une case = nombre de cases).
 - Quand on te signale une erreur, corrige-la : ne la transforme pas en « fonction » du jeu.
+- Pour corriger 1 ou 2 erreurs, garde ta page et change SEULEMENT les lignes fautives. Tout réécrire fait revenir les anciennes erreurs.
