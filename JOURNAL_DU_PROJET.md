@@ -1,9 +1,11 @@
-﻿# Journal du projet « oOTA » : IA locale multi-agents
+﻿- Les pages du Bureau ont été renommées entre-temps (« Jeu du serpent (oOTA).html » = version 17 h 09, « SerpentVite.html ») : la liste « où est… » cherche maintenant tout `.html` du Bureau dont le nom contient oota, serpent, snake ou jeu ; `oota_realisations.md` corrigé.
+- `SerpentVite.html` (18 h 52) : fait par oOTA via Goose (session `oota_20261112_184017`, fiche `creer-page-web`) pour « augmente la vitesse du serpent » ; page réécrite entièrement (pas une modification du jeu existant), test ok ; ajouté à `oota_realisations.md`.
+# Journal du projet « oOTA » : IA locale multi-agents
 
 > Ce document garde la trace de tout ce qui a été fait, et explique **comment refaire le projet de zéro** sur un autre PC.
 > Il est **mis à jour à chaque nouvelle étape** (voir la section « Journal », complétée au fil du temps).
 >
-> Propriétaire : l'utilisateur · Début du projet : 09/11/2026 · Dernière mise à jour : 12/11/2026 (soir : installer.ps1 + INSTALLATION.md + PR GitHub ; idée 11, second tri + identifiants exclus de l'index ; idée 10, recherche hybride dans les documents ; après-midi : projet envoyé sur GitHub, dépôt privé oota-assistant-ia-locale ; 11 h 15 : test du jeu du serpent, testeur de pages web, règle « jamais \" » pour Goose ; 10 h 30 : logo d'oOTA sur les raccourcis et l'interface ; 9 h 40 : idées 8 et 9, usages des souvenirs + recherche par mots exacts FTS5 ; 8 h 25 : idées 6 et 7, chef / exécutant + tri de la mémoire ; 6 h 20 : décisions du rapport de nuit, 14B déchargé après un expert ; nuit, 23 h 50 : juge 51/51, juge sans rechargement, correction du code avec escalade, journal des échecs nettoyé ; 23 h 05 : carte de la machine + outils ouvrir / chercher sur le PC ; 22 h 30, idées 3, 4 et 13 : outils vérifiés, détecteur de boucle, garde-fou ; 22 h 10, réflexes « mesurer et vérifier » ; 22 h 00, IDEES_AMELIORATIONS.md + outils.json réécrit pour le 4B ; 21 h 15 : identité approfondie + « mon capitaine » ; 20 h 25 : accents corrigés dans Goose et oOTA ; 19 h 40 : fiche enqueter-sur-le-pc ; 19 h 15 : juge IA)
+> Propriétaire : l'utilisateur · Début du projet : 09/11/2026 · Dernière mise à jour : 12/11/2026 (19 h 45 : bouton « Tout arrêter » dans le tableau de bord ; 19 h 30 : juge « qui parle à qui », compliments jugés, juge 62/62 ; 19 h 15 : « où est le jeu ? » montre les fichiers au lieu de le recoder ; 19 h : oOTA comprend qu'un compliment s'adresse à ELLE, mémoire de ses réalisations ; 18 h 30 : tableau de bord d'oOTA, fenêtre avec graphiques ; 18 h : gardien de Goose + escalade 4B → 8B, demandes longues avec code → expert ; 16 h 50 : oOTA refait son jeu du serpent seule, testeur renforcé, aiguillage .html → expert code ; soir : installer.ps1 + INSTALLATION.md + PR GitHub ; idée 11, second tri + identifiants exclus de l'index ; idée 10, recherche hybride dans les documents ; après-midi : projet envoyé sur GitHub, dépôt privé oota-assistant-ia-locale ; 11 h 15 : test du jeu du serpent, testeur de pages web, règle « jamais \" » pour Goose ; 10 h 30 : logo d'oOTA sur les raccourcis et l'interface ; 9 h 40 : idées 8 et 9, usages des souvenirs + recherche par mots exacts FTS5 ; 8 h 25 : idées 6 et 7, chef / exécutant + tri de la mémoire ; 6 h 20 : décisions du rapport de nuit, 14B déchargé après un expert ; nuit, 23 h 50 : juge 51/51, juge sans rechargement, correction du code avec escalade, journal des échecs nettoyé ; 23 h 05 : carte de la machine + outils ouvrir / chercher sur le PC ; 22 h 30, idées 3, 4 et 13 : outils vérifiés, détecteur de boucle, garde-fou ; 22 h 10, réflexes « mesurer et vérifier » ; 22 h 00, IDEES_AMELIORATIONS.md + outils.json réécrit pour le 4B ; 21 h 15 : identité approfondie + « mon capitaine » ; 20 h 25 : accents corrigés dans Goose et oOTA ; 19 h 40 : fiche enqueter-sur-le-pc ; 19 h 15 : juge IA)
 
 ---
 
@@ -141,6 +143,7 @@ C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\
 │   ├── missions_logs\       (une mission = un fichier .md)
 │   └── journaux\            (journal des installations)
 ├── oota_identite.md         ← qui est oOTA + description du projet (lue par tous les modèles)
+├── oota_realisations.md     ← ce qu'oOTA a fait elle-même (pour savoir qu'un compliment s'adresse à elle)
 ├── lancer.ps1               ← lanceur de Goose (précharge le modèle)
 ├── LISEZ-MOI.md             ← guide d'utilisation
 ├── MISSION_EQUIPE_IA.md     ← cahier des charges de l'équipe d'IA dirigée par oOTA (à venir)
@@ -302,7 +305,7 @@ Copy-Item "$r\fiches\*" "$env:USERPROFILE\.agents\skills\" -Recurse -Force
 ```
 
 ### Étape 7 : copier les scripts et créer le raccourci oOTA
-Copier `assistant.ps1`, `conseil.ps1`, `oota_identite.md`, `lancer.ps1`, `orthographe.cs`, `experts.json` et `outils.json` dans un dossier (le correcteur `orthographe.cs` est compilé tout seul au 1er lancement dans `%LOCALAPPDATA%\oOTA\orthographe.dll`) (par exemple `Assistant oOTA`), puis :
+Copier `assistant.ps1`, `conseil.ps1`, `oota_identite.md`, `oota_realisations.md`, `lancer.ps1`, `orthographe.cs`, `experts.json` et `outils.json` dans un dossier (le correcteur `orthographe.cs` est compilé tout seul au 1er lancement dans `%LOCALAPPDATA%\oOTA\orthographe.dll`) (par exemple `Assistant oOTA`), puis :
 ```powershell
 $ws = New-Object -ComObject WScript.Shell; $l = $ws.CreateShortcut("$env:USERPROFILE\Desktop\oOTA.lnk")
 $l.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
@@ -387,6 +390,9 @@ goose skills list
 | 53 | « Crée-moi un jeu en HTML » : réponse de l'expert explication, code jamais testé ni enregistré | `Sujet-Expert` exigeait « écris / corrige… » (pas « crée ») ; l'expert ne fait que répondre du texte | `$reCreerWeb` → expert code ; la page testée est enregistrée sur le Bureau et ouverte si le test est réussi |
 | 54 | Recherche dans les documents : un numéro de facture, un nom de fichier .dll ou « le site d'inspiration design » introuvables ; le chiffre « pertinence » ne disait rien (un hors-sujet à 0.67, la bonne réponse à 0.58) | Recherche par le sens seulement (nomic-embed-text ne « voit » pas les codes et numéros) ; scores de nomic tous entre 0.55 et 0.70 | Recherche hybride 60 % sens + 40 % mots exacts (BM25 sans accents) ; marque `[mots exacts trouvés]` ; la fiche fait juger l'extrait, pas le chiffre (idée n°10) |
 | 50 | Le journal des échecs comptait les simulations du banc comme de vraies demandes réussies, et ignorait les refus du juge | `Noter` ne distinguait pas `-Simuler` ; `journal-echecs.ps1` ne lisait pas les types `juge-*` | Champ `banc` dans `oota-reponses.jsonl` (ignoré) ; `juge-refus`, `juge-verif`, `expert-code-test-rate` deviennent des incidents |
+| 55 | « Félicitations pour avoir créé le jeu du serpent » : oOTA répondait « C'est génial que TU aies créé le jeu », puis disait [AGIR] et Goose (fiche enquête) répondait « Tu as créé le jeu du serpent ? » | Phrase sans sujet (« pour avoir créé ») : le 4B prend « créé » pour l'utilisateur ; oOTA ne savait pas ce qu'elle avait fait elle-même ; « Salut, … » partait en bavardage sans identité | Règle « qui parle à qui » + exemple dans `oota_identite.md` ; `oota_realisations.md` (rempli tout seul quand une page passe le test) ; `Est-Compliment` : réponse dédiée « Merci, j'en suis fier », sans juge ni Goose |
+| 56 | « J'ai demandé de coder un jeu…, où est-il ? » : oOTA a RECODÉ tout le jeu du serpent (expert phi4, test raté) au lieu de dire où il est | « coder un jeu » correspond aux mots-clés de création de page web (`$reCreerWeb`), testés avant toute autre règle | `$reOuEst` (« où est », « il est où », « je ne le trouve pas »…) + jeu, page ou fichier → réponse immédiate qui liste les fichiers `oota_*.html` du Bureau, sans IA ; compliments aiguillés en 0 s au lieu de 30 s de tri IA |
+| 57 | « Ouvre ton jeu du serpent » ouvrait `SerpentVite.html` (un jeu neuf écrit par Goose) au lieu du jeu d'oOTA ; « augmente la vitesse » faisait écrire un jeu entièrement nouveau | Le fichier à ouvrir était choisi par le 4B (outil `ouvrir_sur_pc`) ; la fiche `creer-page-web` ne disait pas de reprendre le fichier existant | Règle « ouvrir / lancer » + serpent, « ton jeu » ou « le jeu que tu as fait » → oOTA ouvre elle-même `Pages-Oota` (nom avec « oOTA » d'abord) ; étape 0 de la fiche : lire le jeu existant, changer seulement les lignes utiles, garder le même nom |
 ---
 
 ## 7. Journal chronologique
@@ -428,6 +434,90 @@ goose skills list
 - Création de ce **journal** et du dossier `reconstruction\`.
 
 <!-- NOUVELLES ENTRÉES CI-DESSOUS : une section par session de travail, format « ### JJ/MM/AAAA : titre » -->
+
+### 12/11/2026 (19 h 30) : « ouvre ton jeu » ouvre vraiment le jeu d'oOTA
+Demande de l'utilisateur : supprimer SerpentVite, parce qu'oOTA l'ouvrait à la place de son propre jeu (problème n°57).
+- `SerpentVite.html` mis à la corbeille (récupérable) ; retiré de `oota_realisations.md`.
+- **`assistant.ps1`** : fonction `Pages-Oota` (pages du Bureau, nom avec « oOTA » d'abord) ; nouveau sujet `ouvrir-realisation` (ouverture directe, sans IA, rien en mode simulation) ; la liste « où est… » utilise la même fonction.
+- **Fiche `creer-page-web`** : étape 0 « modifier un jeu existant » (le lire, garder tout, changer seulement les lignes utiles, même nom de fichier).
+- **Vérifié** (`-Test`) : « ouvre ton jeu », « lance le jeu du serpent », « tu peux lancer le jeu que tu as fait ? » → ouvrir-realisation ; « lance Steam », « lance le jeu No Man's Sky », « ouvre la calculatrice » → toujours l'outil ouvrir_sur_pc.
+
+### 12/11/2026 (19 h 15) : « où est le jeu ? » ne relance plus sa fabrication
+Constat de l'utilisateur : « j'ai demandé de coder un jeu pour tester tes capacités de codeur, où est-il ? » → oOTA a refait le jeu du serpent (problème n°56).
+- **`assistant.ps1`** (`Trier-Rapide`) : nouvelle règle AVANT la création de code. Une question « où est / il est où / je ne le trouve pas » sur un jeu, une page ou un fichier → `mesure` sujet `realisations` : oOTA liste elle-même ses pages `oota_*.html` du Bureau (les plus récentes d'abord ; seulement celles du serpent si on parle du serpent).
+- Compliments (`Est-Compliment`) aiguillés par mots-clés : 0 s au lieu de ~30 s de tri IA.
+- **Vérifié** (`-Test`) : les 2 questions « où est… » → realisations ; « Crée-moi un jeu du serpent en HTML » → toujours l'expert code ; « Combien de jeux j'ai » → toujours l'outil jeux.
+
+### 12/11/2026 (19 h) : oOTA sait quand on parle d'ELLE (compliments, réalisations)
+Constat de l'utilisateur : oOTA confond « je » et « tu ». Conversation de 18 h 19 : « Félicitations pour avoir créé le jeu du serpent » → « C'est génial que tu aies créé le jeu », puis [AGIR] → Goose « Tu as créé le jeu du serpent ? » (problème n°55).
+- **`oota_identite.md`** (copie `.bak-qui-parle`) : règle « QUI PARLE À QUI » (je/moi = l'utilisateur, tu/toi = oOTA) et « un compliment sans sujet s'adresse à TOI », avec exemple.
+- **Nouveau `oota_realisations.md`** : ce qu'oOTA a fait elle-même (jeu du serpent pour commencer). Injecté dans les réponses directes et expertes ; une ligne est ajoutée automatiquement quand une page web passe le test et est enregistrée sur le Bureau.
+- **`assistant.ps1`** (copie `.bak-qui-parle`) : `Est-Compliment` (félicitations, bravo, merci, chapeau… sans « je / j'ai / moi » ni question) → réponse courte dédiée avec note « ce message s'adresse à TOI », sans juge et sans passage à Goose.
+- **Vérifié** : syntaxe OK ; 3 compliments testés sur qwen3.5:4b → « Merci, mon capitaine ! J'en suis fier… » ; « Bravo, j'ai réussi mon examen » et « merci, peux-tu me dire l'heure ? » ne sont pas pris pour des compliments.
+
+### 12/11/2026 (19 h 45) : bouton « Tout arrêter » dans le tableau de bord
+Demande de l'utilisateur : un bouton qui arrête tout ce que fait oOTA, dans les moindres détails.
+- **tableau-de-bord\serveur.ps1** : `Tout-Arreter` + route `POST /arreter`, acceptée seulement avec l'en-tête `X-oOTA: tout-arreter` (une page web malveillante ne peut pas l'envoyer). Elle arrête :
+  - goose.exe ;
+  - les fenêtres oOTA (`assistant.ps1`) ;
+  - tous les scripts d'oOTA (ligne de commande contenant « Assistant oOTA », le shell `\oOTA\shell\`, les gardiens) ;
+  - tous leurs sous-programmes, en descendant de parent en enfant (les commandes lancées par Goose, par exemple).
+  Elle décharge ensuite les modèles d'Ollama (`keep_alive: 0`). Ne touche pas : le tableau de bord, le service Ollama, Edge, les consoles. `?essai=1` = liste sans rien arrêter. Chaque arrêt est noté dans `tableau-de-bord\arrets.log`.
+- **page.html** : bouton rouge dans l'en-tête. 1er clic → « Confirmer : tout arrêter ? » (4 s) ; 2e clic → arrêt. Puis un compte rendu : nombre de Goose, fenêtres, scripts, sous-programmes et modèles déchargés, Go libérés sur la carte graphique, et le détail programme par programme.
+- Bug corrigé en route : `[ordered]@{}` indexé par un numéro de programme lisait une POSITION (« index hors limites ») → `@{}`.
+- Vérifié : refus sans l'en-tête et en GET (403) ; vrai test sur un faux script d'oOTA avec un sous-programme → les 2 arrêtés, 0 échec, tableau de bord toujours en marche ; qwen3.5:4b déchargé (3,1 Go libérés). Fiche `tableau-de-bord-oota` complétée.
+
+### 12/11/2026 (19 h 30) : le juge sait « qui parle à qui » et juge aussi les compliments
+Cause trouvée dans `oota-reponses.jsonl` : à 17 h 19, le juge n'avait PAS été consulté. « Salut, félicitations… » est passé en bavardage (jamais jugé) → « c'est génial que TU aies créé le jeu » ; « Félicitations d'avoir créé le jeu » → réponse avec `[AGIR]` (jamais jugée) → Goose lancé pour rien. **assistant.ps1** :
+- `Juger-Reponse` : règles sûres sans IA (compliment adressé à oOTA + réponse qui félicite l'utilisateur → refus ; réponse « Merci… » sans code → acceptée ; « j'ai réussi / fini… » + oOTA qui se l'attribue → refus, le texte cité entre guillemets ne compte pas). Règle « QUI PARLE » ajoutée à la consigne du juge SEULEMENT pour une remarque, un merci ou un compliment (sans « ? ») : ajoutée partout, elle embrouillait le 4B (« Victor Hugo, pas l'utilisateur » : 4 faux refus).
+- Les réponses aux compliments et au bavardage passent maintenant par le juge ; si elles sont refusées, qwen3:8b reprend une fois.
+- `[AGIR]` ignoré pour un bavardage ou un éloge (« ton … est super ») : jamais Goose quand rien n'est demandé.
+- **amelioration\juge-jeu.json** (copie `.bak-qui-parle`) : 11 cas « qui-parle » (dont les vraies réponses de 17 h 19). Banc du juge : **62/62** (0 faux refus, 0 erreur non vue, 0 hors-sujet non vu). Test réel des 4 phrases : bonnes réponses finales (2 réponses ratées rattrapées par le juge et qwen3:8b).
+
+### 12/11/2026 (18 h 50) : l'expert code reçoit les « Leçons apprises » de la fiche creer-page-web
+À 17 h 33, phi4 avait refait de zéro un serpent avec les erreurs du matin (départ tout seul, rechargement de la page) : il ne lit pas la fiche, seul Goose la lit. **assistant.ps1** : pour une demande de code qui parle de jeu, de page, de HTML, de JavaScript, de navigateur ou de site, la section « Leçons apprises » de `creer-page-web\SKILL.md` est ajoutée à la consigne de l'expert (méthode générale, sans code). Syntaxe OK. Test d'un nouveau serpent lancé puis **arrêté à la demande de l'utilisateur** (il ne veut plus de création de jeu du serpent) : pas encore vérifié en vrai.
+
+### 12/11/2026 (18 h 40) : Bureau rangé, essais du serpent conservés pour le testeur
+Les 11 fichiers du serpent (essais ratés + `jeu_serpent.html` de référence + version finale) sont déplacés du Bureau vers `equipe\tests_web\serpent\` : ce sont les exemples qui servent à vérifier `tester_web.js` (chaque version ratée doit échouer, la référence et la finale doivent passer). Sur le Bureau, il ne reste que `Jeu du serpent (oOTA).html` (copie de la version finale de 17 h 09, test ok).
+
+### 12/11/2026 (18 h 30) : tableau de bord d'oOTA (fenêtre à part, avec graphiques)
+Demande de l'utilisateur : une interface qui s'ouvre dans une autre fenêtre quand on lance oOTA, avec la place prise par le projet, le nombre de sessions, la RAM et les cœurs utilisés, en graphiques, au design du site oOTA-v2.
+- **Nouveau dossier `tableau-de-bord\`** : `serveur.ps1` (UTF-8 avec BOM ; HttpListener sur `http://localhost:8766`, sans droits administrateur, refuse tout autre en-tête Host) et `page.html`.
+  - Mesure toutes les 2 s, avec 6 min d'historique : fenêtres oOTA (`assistant.ps1`), Goose, Ollama (modèles chargés via `/api/ps`), scripts d'équipe/mémoire/tests (ligne de commande contenant « Assistant oOTA »), RAM, cœurs (delta de `TotalProcessorTime`), carte graphique (`nvidia-smi` : mémoire, calcul, température).
+  - Place sur le disque calculée à part toutes les 5 min : modèles Ollama (54 Go), sauvegardes, Goose, projet (détail par dossier), fiches, AppData\oOTA, disque C:.
+  - Une seule copie : si le port est pris, il ouvre seulement la fenêtre. S'arrête 60 s après la fermeture de la fenêtre. Lecture seule.
+- **Page** : couleurs, polices (Fraunces, Manrope), dégradé « signature » et arrondis en feuille du site oOTA-v2 ; clair, sombre ou auto. Graphiques SVG faits maison (un seul axe, légende, étiquettes directes, bulle au survol), palette validée avec le validateur dataviz (turquoise oOTA, violet PC entier, corail carte graphique).
+- **assistant.ps1** : au démarrage en conversation, lance `serveur.ps1 -Ouvrir` (fenêtre Edge en mode application), sauf si la fenêtre est déjà ouverte, avec `-Question`, `-Test`, `-Simuler`, ou `OOTA_SANS_TABLEAU=1`.
+- **Raccourci** `Bureau\Tableau de bord oOTA.lnk` (icône du logo). **Fiche** `tableau-de-bord-oota` ajoutée à `.goosehints`.
+- Bugs corrigés en route : `[math]::Max(0, x)` arrondissait à un entier (tout le processeur à 0) → `Max(0.0, x)` ; objet venant d'une autre tâche (runspace) qui bloquait la réponse JSON → tailles rangées en texte JSON.
+- Vérifié : lancement par `Bureau\oOTA.lnk` → la fenêtre s'ouvre seule et se met à jour (capture d'écran).
+
+### 12/11/2026 (18 h) : Goose ne peut plus tourner en rond pendant des heures
+Cause : une demande avec toute une page HTML, plus la fiche, plus l'historique de la session, dépassait le contexte de Goose 4B (16k). Il a « compacté » sa mémoire puis n'a plus rien fait pendant 3 h. **assistant.ps1** (copie `.bak-garde-goose`) :
+- **Prévention** (aiguillage) : une demande d'action de plus de 2 500 caractères contenant du code ou une page web (`<html`, `<script`, ```` ``` ````, `function`, `const`, `.html`) part chez l'expert code, pas chez Goose.
+- **Gardien** (`Demarrer-Gardien`, dans `Lancer-Goose`) : un PowerShell caché arrête le goose.exe lancé par CETTE fenêtre (filtre `ParentProcessId`, jamais celui d'une autre session) après 10 min (15 min avec un plan du chef), ou 4 min après une ligne « auto-compact ». Commande passée en `-EncodedCommand` (guillemets).
+- **Escalade** : Goose arrêté → relance une fois avec qwen3:8b dans une session NEUVE ; 2e arrêt → message « demande trop longue, raccourcis-la ou !expert ».
+- Variable `OOTA_GOOSE_LIMITE` (secondes) : uniquement pour tester. Test réel avec 20 s : 4B arrêté → 8B arrêté → message, aucun goose ni gardien restant (42 s). Tâche normale : 279 fichiers comptés en 35 s, pas coupée. La question bloquante de l'après-midi part maintenant chez l'expert code.
+- Banc : aiguillage 78/78, outils 23/23, Goose 12/14 (jeux-seul et processeur : le 4B invente un nom d'outil, hasard du modèle, sans lien avec le gardien).
+
+### 12/11/2026 (soir) : téléphone sans bouton marche, bloqué sur le lapin
+- Téléphone de l'utilisateur (Redmi Note 5 « whyred », MIUI 11) bloqué en Fastboot, bouton marche cassé. Windows le voyait (`USB\VID_18D1&PID_D00D`) mais **sans pilote (code 28)**. Pilote USB Google r13 (signé Google LLC, vérifié) rangé dans `%LOCALAPPDATA%\Android\usb_driver` ; il ne connaît pas `PID_D00D` → l'utilisateur doit le choisir à la main (« Android Bootloader Interface »). Pièges : câble / port avec faux contact (« périphérique USB inconnu »), le téléphone repartait seul en boucle.
+- Cause des boucles trouvée par adb : `sys.boot.reason = shutdown,thermal,battery` (arrêt pour surchauffe) ; batterie à 48 °C, plus chaude que le processeur (38-41 °C) → batterie usée ; bouton marche PAS coincé (aucun KEY_ en 6 s).
+- Nouveau **`outils\allumer-telephone.ps1`** (UTF-8 avec BOM) + raccourci Bureau « Allumer mon téléphone » : attend le téléphone sur le lapin et envoie `fastboot reboot`. Nouvelle fiche **`telephone-sans-bouton`** (dans l'index de `.goosehints`).
+- Allumage programmé MIUI réglé à 8 h (écran ouvert par adb : `com.miui.securitycenter/com.miui.powercenter.bootshutdown.PowerShutdownOnTime`). Essai de `fastboot oem off-mode-charge 0` (démarrer au branchement) : non envoyé, le PC n'a pas vu le téléphone sur le lapin ; il en est ressorti seul après ~13 min.
+- **Deux défauts d'oOTA corrigés** en lui faisant retenir ces informations :
+  1. `assistant.ps1` (copie `.bak-retiens`) : `!retiens` ne marchait que dans la fenêtre interactive ; avec `-Question`, il partait comme une question normale (Goose). Fonction `Retenir`, utilisée dans les deux cas.
+  2. `equipe\memoire.py` (copie `.bak-retiens`), fonction `decider` : (a) le 4B répondait « déjà connu » en désignant la ligne « mon capitaine » pour une info sur le téléphone → « rien » accepté seulement si le souvenir désigné reprend ≥ 50 % des mots de la nouvelle info ; (b) ses « mises à jour » réécrivaient la ligne en effaçant l'ancienne info → acceptées seulement si le texte garde ≥ 60 % des mots de l'ancienne ligne ET de la nouvelle info, sinon ajout à part. Testé sur une copie du profil (capitaine reconnu, café ajouté / corrigé, téléphone ajouté sans écraser).
+- oOTA a retenu (profil) : batterie + bouton à réparer (surchauffe), allumage programmé à 8 h, façon d'allumer le téléphone éteint. Vérifié : « Comment j'allume mon téléphone s'il est éteint ? » → bonne méthode, fiche telephone-sans-bouton.
+
+### 12/11/2026 (après-midi) : oOTA refait son jeu du serpent elle-même (essais 1 à 9)
+Règle de l'utilisateur : oOTA corrige ELLE-MÊME ; Claude teste, lui dit seulement ses erreurs et améliore ses outils de vérification, sans jamais lui donner la solution.
+- **Blocage** : une question contenant toute une page HTML est partie chez Goose 4B (fiche creer-page-web) ; contexte dépassé, Goose a « compacté » en boucle pendant près de 3 h. Arrêté. Depuis : `!expert` et page seulement quand l'expert en a besoin (il ne lit pas les fichiers du Bureau).
+- **experts.json** : `num_predict` de l'expert code 1100 → 2800 (pages coupées).
+- **assistant.ps1** (copie `.bak-essai5`) : `Sujet-Expert` renvoie `code` dès que la question parle d'un `.html` ou de `</html>` (« renvoie la page » partait chez l'expert « explication », sans test ni enregistrement). Banc : aiguillage 78/78, outils 23/23, Goose 13/14 (jeux-seul, sans rapport).
+- **equipe\tester_web.js** (copies `.bak-essai2`, `.bak-essai7`) : page coupée ; tour exact de la fin de partie et « le jeu avance tout seul » ; jeu trop rapide (requestAnimationFrame sans mesure du temps) ; « Game Over » écrit à l'écran (fillText, textContent) et pas seulement par alert ; partie finie dès la 1re flèche ; horloge simulée (+150 ms par tour, Date/performance.now/rAF). Détecte les 7 versions ratées du jour ; `Bureau\jeu_serpent.html` (référence) passe toujours.
+- **Fiche creer-page-web** : leçons générales ajoutées (rejouer la partie sans clavier, vitesse humaine, pas de 2e boucle, consigne au joueur, la tête ne se compare pas à elle-même, murs = bords visibles, ne pas transformer une erreur en fonction, corriger seulement les lignes fautives).
+- **Résultat** : essai 8 (`Bureau\oota_jeu_serpent_20261112_1646.html`) = premier jeu jouable fait par oOTA, en corrigeant seulement 2 lignes. Essai 9 (`oota_jeu_serpent_20261112_1709.html`) : les 3 petits défauts signalés (reprise après Game Over, serpent invisible au départ, score) corrigés en ne touchant qu'aux lignes utiles, après une auto-correction grâce au testeur. Reste un détail : le score est remis à 0 au Game Over avant que le joueur l'ait vu.
 
 ### 12/11/2026 (soir) : installation automatique et première PR sur GitHub
 - **`installer.ps1`** (UTF-8 avec BOM) : installe oOTA sur un autre PC, sans administrateur, en reprenant le guide de la section 5 : vérifie disque / carte NVIDIA / pilote ; Python (winget) + pypdf ; Goose 1.58.0 (empreinte SHA256 comparée à celle de l'API GitHub, fichier refusé si elle diffère) ; Ollama 0.40.16 (signature « Ollama Inc. » vérifiée, installation silencieuse) ; adb ; compile le lanceur UTF-8 ; variables Ollama / Goose ; relance Ollama ; **sauvegarde la config Goose existante** puis copie config + fiches en remplaçant `C:\Users\<utilisateur>`, le dossier du projet et le chemin de Python ; modèles ; raccourci oOTA avec logo. Options `-Essai` (n'installe rien, écrit la config adaptée dans `%TEMP%\oota-installation-essai`), `-AvecEquipe`, `-AvecIndex`, `-SansModeles`, `-SansAndroid`. Relançable sans risque.

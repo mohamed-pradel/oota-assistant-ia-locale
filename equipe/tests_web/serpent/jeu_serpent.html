@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jeu du Serpent</title>
+<style>
+  body { background: #000; color: #0f0; font-family: Arial, sans-serif; text-align: center; margin: 0; padding: 10px; }
+  h1 { margin: 8px 0; }
+  #infos { font-size: 20px; margin-bottom: 6px; }
+  canvas { background: #000; display: block; margin: 10px auto; border: 2px solid #0f0; max-width: 95vw; }
+  #message { font-size: 18px; min-height: 26px; color: #ff0; }
+</style>
+</head>
+<body>
+<h1>Jeu du Serpent</h1>
+<div id="infos">Score : <span id="score">0</span> &nbsp;|&nbsp; Record : <span id="record">0</span></div>
+<canvas id="jeu" width="400" height="400"></canvas>
+<div id="message">Appuie sur une flèche pour commencer (Espace = pause)</div>
+<script>
+"use strict";
+const canvas = document.getElementById("jeu");
+const ctx = canvas.getContext("2d");
+const elScore = document.getElementById("score");
+const elRecord = document.getElementById("record");
+const elMessage = document.getElementById("message");
+
+const CASE = 20;
+const NB = canvas.width / CASE; // 20 cases de côté
+const DIRECTIONS = {
+  ArrowUp: { x: 0, y: -1 }, ArrowDown: { x: 0, y: 1 },
+  ArrowLeft: { x: -1, y: 0 }, ArrowRight: { x: 1, y: 0 },
+  z: { x: 0, y: -1 }, s: { x: 0, y: 1 }, q: { x: -1, y: 0 }, d: { x: 1, y: 0 }
+};
+
+let serpent, direction, fileDirections, nourriture, score, enJeu, enPause, minuterie;
+
+function lireRecord() {
+  try { return parseInt(localStorage.getItem("serpent_record") || "0", 10) || 0; } catch (e) { return 0; }
+}
+function ecrireRecord(v) {
+  try { localStorage.setItem("serpent_record", String(v)); } catch (e) {}
+}
+let record = lireRecord();
+elRecord.textContent = record;
+
+function nouvellePartie() {
+  serpent = [{ x: 10, y: 10 }, { x: 9, y: 10 }, { x: 8, y: 10 }];
+  direction = { x: 0, y: 0 };    // immobile tant que le joueur n'a pas appuyé
+  fileDirections = [];           // touches en attente (évite le demi-tour si on tape vite)
+  score = 0;
+  enJeu = true;
+  enPause = false;
+  elScore.textContent = 0;
+  placerNourriture();
+  dessiner();
+  clearInterval(minuterie);
+  minuterie = setInterval(tour, vitesse());
+}
+
+function vitesse() { return Math.max(60, 130 - score * 3); } // accélère un peu à chaque point
+
+function placerNourriture() {
+  const libres = [];
+  for (let x = 0; x < NB; x++)
+    for (let y = 0; y < NB; y++)
+      if (!serpent.some(s => s.x === x && s.y === y)) libres.push({ x, y });
+  nourriture = libres.length ? libres[Math.floor(Math.random() * libres.length)] : null;
+}
+
+function dessiner() {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (nourriture) {
+    ctx.fillStyle = "#f33";
+    ctx.fillRect(nourriture.x * CASE + 2, nourriture.y * CASE + 2, CASE - 4, CASE - 4);
+  }
+  serpent.forEach((s, i) => {
+    ctx.fillStyle = i === 0 ? "#7f7" : "#0c0";
+    ctx.fillRect(s.x * CASE + 1, s.y * CASE + 1, CASE - 2, CASE - 2);
+  });
+}
+
+function finDePartie(texte) {
+  enJeu = false;
+  clearInterval(minuterie);
+  if (score > record) { record = score; ecrireRecord(record); elRecord.textContent = record; }
+  elMessage.textContent = texte + " Score : " + score + ". Appuie sur Entrée pour rejouer.";
+}
+
+function tour() {
+  if (!enJeu || enPause) return;
+  if (fileDirections.length) direction = fileDirections.shift();
+  if (direction.x === 0 && direction.y === 0) return; // pas encore commencé
+
+  const tete = { x: serpent[0].x + direction.x, y: serpent[0].y + direction.y };
+  if (tete.x < 0 || tete.x >= NB || tete.y < 0 || tete.y >= NB) return finDePartie("Perdu : mur !");
+
+  const mange = nourriture && tete.x === nourriture.x && tete.y === nourriture.y;
+  // la queue avance pendant ce tour (sauf si on mange) : on peut donc entrer dans la case qu'elle quitte
+  const corps = mange ? serpent : serpent.slice(0, -1);
+  if (corps.some(s => s.x === tete.x && s.y === tete.y)) return finDePartie("Perdu : tu t'es mordu !");
+
+  serpent.unshift(tete);
+  if (mange) {
+    score++;
+    elScore.textContent = score;
+    placerNourriture();
+    if (!nourriture) { dessiner(); return finDePartie("Bravo, tu as rempli tout le terrain !"); }
+    clearInterval(minuterie);
+    minuterie = setInterval(tour, vitesse());
+  } else {
+    serpent.pop();
+  }
+  dessiner();
+}
+
+document.addEventListener("keydown", e => {
+  if (!enJeu) { if (e.key === "Enter") { nouvellePartie(); elMessage.textContent = "Appuie sur une flèche pour commencer (Espace = pause)"; } return; }
+  if (e.key === " ") {
+    e.preventDefault();
+    if (direction.x || direction.y) { enPause = !enPause; elMessage.textContent = enPause ? "Pause (Espace pour reprendre)" : ""; }
+    return;
+  }
+  const nouvelle = DIRECTIONS[e.key] || DIRECTIONS[e.key.toLowerCase()];
+  if (!nouvelle) return;
+  e.preventDefault(); // la page ne défile plus avec les flèches
+  const derniere = fileDirections.length ? fileDirections[fileDirections.length - 1] : direction;
+  const demiTour = nouvelle.x === -derniere.x && nouvelle.y === -derniere.y;
+  const memeSens = nouvelle.x === derniere.x && nouvelle.y === derniere.y;
+  // au départ, le serpent regarde à droite : interdit de partir vers la gauche (dans son corps)
+  const departGauche = derniere.x === 0 && derniere.y === 0 && nouvelle.x === -1;
+  if (demiTour || memeSens || departGauche || fileDirections.length >= 2) return;
+  fileDirections.push(nouvelle);
+  if (!enPause) elMessage.textContent = "";
+});
+
+nouvellePartie();
+</script>
+</body>
+</html>

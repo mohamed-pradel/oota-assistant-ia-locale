@@ -1,0 +1,1 @@
+- 12/11/2026 : TOI (oOTA) as créé le jeu du serpent en page web (sur le Bureau : « Jeu du serpent (oOTA).html », version corrigée de 17 h 09). C'est toi qui l'as écrit et corrigé, pas l'utilisateur.

@@ -45,7 +45,9 @@ Fiches de procédure. ATTENTION : ce ne sont PAS des outils, ne les appelle jama
 - taille-projet-ia : savoir combien de place prend le projet d'IA (modèles, Ollama, Goose) sur le disque C:
 - connaitre-ma-machine : quels logiciels j'ai (pour retoucher des photos, faire de la vidéo…), matériel, raccourcis, dossiers, démarrage, applications par défaut : chercher dans la carte du PC au lieu de deviner
 - creer-page-web : créer ou réparer une page web / un petit jeu dans le navigateur (serpent, quiz…) : écrire le fichier sans \", le tester avec tester_web.js, puis l'ouvrir
+- tableau-de-bord-oota : ouvrir le tableau de bord d'oOTA ou dire ce qu'oOTA consomme (sessions, RAM, cœurs, carte graphique, disque)
 - ouvrir-programme-ou-parametre : OUVRIR un programme, une appli, un dossier, une page des Paramètres Windows ou un panneau (gestionnaire des tâches…) ; ouvrir n'est pas modifier
+- telephone-sans-bouton : téléphone qui ne s'allume plus, bloqué sur le lapin (Fastboot), bouton marche cassé, redémarre en boucle
 - sauvegarder-oota-github : envoyer / sauvegarder / publier le projet oOTA sur GitHub (copie anonymisée, script publier-github.ps1)
 - Pour lire un fichier texte : Get-Content -Raw -Encoding UTF8 "<chemin>" (sans -Encoding UTF8, les accents sont abîmés). Pour .docx/.pdf/.xlsx : utilise docx_tool/pdf_tool/xlsx_tool s'ils sont disponibles, sinon dis à l'utilisateur de relancer avec le raccourci « Lancer Goose - documents ».
 - Doublons : Get-ChildItem -Recurse -File | Get-FileHash | Group-Object Hash | Where-Object Count -gt 1

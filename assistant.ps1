@@ -45,6 +45,21 @@ try { $identite = [IO.File]::ReadAllText((Join-Path $dossier 'oota_identite.md')
 # Relu à chaque question : « !retiens <fait> » l'enrichit.
 $fichierProfil = Join-Path $dossier 'profil_utilisateur.md'
 function Profil { try { "CE QUE TU SAIS SUR L'UTILISATEUR (seule source fiable) :`n" + [IO.File]::ReadAllText($fichierProfil, [Text.Encoding]::UTF8).Trim() } catch { '' } }
+# 12/11/2026 : « Félicitations pour avoir créé le jeu du serpent » -> le 4B répondait « bravo à TOI », puis envoyait Goose enquêter.
+# oOTA garde la liste de ce qu'ELLE a fait (ajout automatique quand elle enregistre une page) et repère les compliments qui lui sont adressés.
+$fichierRealisations = Join-Path $dossier 'oota_realisations.md'
+function Realisations { try { "CE QUE TOI (oOTA) AS DÉJÀ FAIT POUR L'UTILISATEUR :`n" + [IO.File]::ReadAllText($fichierRealisations, [Text.Encoding]::UTF8).Trim() } catch { '' } }
+function Noter-Realisation([string]$texte) { try { [IO.File]::AppendAllText($fichierRealisations, "- $(Get-Date -Format 'dd/MM/yyyy') : $texte`r`n", (New-Object Text.UTF8Encoding $true)) } catch {} }
+# Compliment / merci sans sujet = adressé à oOTA (« bravo d'avoir… », « félicitations pour avoir… », « merci pour le jeu »). Pas si l'utilisateur parle de lui (« j'ai », « je », « moi »).
+$reCompliment = "(?i)^\W*((salut|bonjour|coucou|hey|bonsoir|yo)\W+)?(f[ée]licitations?|bravo|merci|chapeau|bien jou[ée]|beau travail|super (boulot|travail)|gg|good job|t.es (trop )?(fort|forte|g[ée]nial|g[ée]niale|top))\b"
+# Pages faites par oOTA sur le Bureau (elles peuvent être renommées : « Jeu du serpent (oOTA).html »).
+# Ordre : nom avec « oOTA » d'abord, puis les plus récentes. Si on parle du serpent, seulement les pages du serpent.
+function Pages-Oota([string]$q) {
+    $pages = @(Get-ChildItem ([Environment]::GetFolderPath('Desktop')) -Filter '*.htm*' -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '(?i)oota|serpent|snake|\bjeu' })
+    if ($q -match '(?i)serpent|snake') { $c = @($pages | Where-Object { $_.Name -match '(?i)serpent|snake' }); if ($c.Count) { $pages = $c } }
+    return @($pages | Sort-Object @{ Expression = { $_.Name -match '(?i)oota' }; Descending = $true }, @{ Expression = 'LastWriteTime'; Descending = $true })
+}
+function Est-Compliment([string]$q) { $q.Length -lt 200 -and $q -match $reCompliment -and $q -notmatch "(?i)\?|\bj.ai\b|\bje\b|\bmoi\b|\bm.a\b|peux[- ]tu|pourrais[- ]tu|dis[- ]moi|maintenant,? (fais|cr[eé]e|ouvre|installe)" }
 # Rappel de style placé À LA FIN des consignes (le petit modèle oubliait « mon capitaine » et vouvoyait sur les questions de fond)
 $rappelStyle = "RAPPEL FINAL : tutoie l'utilisateur (jamais « vous ») et appelle-le « mon capitaine » au moins une fois dans ta réponse."
 # Le même rappel, ajouté (en copie, sans toucher l'historique) à la fin du DERNIER message de l'utilisateur : c'est là que le 4B obéit le mieux
@@ -159,6 +174,7 @@ function Decision($type, $fiche = 'aucune', $sujet = '') { [pscustomobject]@{ ty
 # Sujet d'une question « expert » d'après les mots-clés (étape 2 bis) : code, maths, redaction ou explication
 $reCode = '(?i)\bcode\b|\bscript|fonction|programme|algorithm|\bbug|erreur|plant|exception|\bcrash|python|powershell|javascript|\bsql\b|regex|\bclasse\b|compil|\bhtml\b|\bcss\b|page web'
 # 12/11/2026 : « crée-moi un jeu du serpent en HTML » partait chez l'expert « explication » (qwen3:14b), sans test du code
+$reOuEst = "(?i)\bo[uù] (est|sont|se trouve|se trouvent|l.as|les as|as[- ]tu|tu l.as|tu les as|il est|elle est|c.est)\b|\b(il|elle|ils|elles|c|[çc]a) (est|sont) o[uù]\b|\bl.as (mis|rang[eé]|enregistr[eé]|sauvegard[eé]) o[uù]|je (ne )?(le |la |les )?trouve (pas|plus)|\bretrouve[- ](le|la|les|moi)\b"
 $reCreerWeb = '(?i)\b(cr[eé]e[rz]?|fais|faire|fabrique|programme|code|coder|d[eé]veloppe|[eé]cris)[- ]?(moi|nous)?\b.{0,30}\b(jeu|page web|page html|site( web)?|appli(cation)? web|mini-jeu)\b'
 function Sujet-Expert([string]$q) {
     if ($q -match '(?i)^\s*(peux-tu |tu peux )?(r[eé]dige|[eé]cris|reformule|r[eé]sume)\b.{0,40}(lettre|mail|e-mail|courrier|texte|article|discours|histoire|po[eè]me|r[eé]sum|lettre de motivation|cv\b)|^\s*r[eé]sume\b') { return 'redaction' }
@@ -271,6 +287,13 @@ function Trier-Rapide([string]$q) {
     # suite d'une action (« vas-y », « lance les commandes », « fais-le ») -> Goose, pas une discussion
     if ($script:derniere -and $script:derniere.Type -eq 'action' -and $s.Length -lt 120 -and $s -match '(?i)^\s*(oui|ok|vas[- ]y|go|fais[- ]le|lance|continue|essaie|tu peux (le faire|lancer|y aller|continuer))\b') { return (Decision 'action') }
     if ($s -match '(?i)\blance[rz]? (les |la |une |des |toi-m[eê]me )?commandes?\b') { return (Decision 'action') }
+    # 12/11/2026 : « j'ai demandé de coder un jeu…, où est-il ? » partait en expert code, qui REFAISAIT le jeu (19 min de phi4).
+    # Une question « où est… » sur une chose déjà faite = oOTA montre ses fichiers, elle ne recode rien.
+    if (Est-Compliment $s) { return (Decision 'simple') }
+    # 12/11/2026 : « ouvre ton jeu du serpent » : le 4B choisissait le fichier au hasard (il a ouvert SerpentVite, refait par Goose).
+    # Ouvrir / lancer un jeu ou une page qu'oOTA a faite = oOTA ouvre ELLE-MÊME son fichier du Bureau, sans IA.
+    if ($s -match '(?i)\b(ouvr|lance|lancer|d[eé]marr|joue|jouer|montre)' -and $s -match '(?i)\b(serpent|snake)\b|\b(ton|tes|ta) (propre )?(jeu|jeux|page)\b|(jeu|jeux|page)\b.{0,25}\b(que tu as|qu.tu as|tu as (fait|cr[eé][eé])|d.oota|de oota|fait par toi)' -and $s -notmatch '(?i)vitesse|ajoute|modifie|change|am[eé]liore|corrige|r[eé]pare|cr[eé]e|fabrique|code|steam|epic|xbox|install' -and (Pages-Oota $s).Count) { return (Decision 'mesure' 'aucune' 'ouvrir-realisation') }   # compliment à oOTA : réponse directe tout de suite (sinon 30 s de tri IA)
+    if ($s -match $reOuEst -and $s -match '(?i)\b(jeu|page|site|fichier|code|serpent|programme|script)\b|tu (l.)?as (fait|cr[eé][eé]|cod[eé]|enregistr[eé])') { return (Decision 'mesure' 'aucune' 'realisations') }
     # écrire / corriger du code ou rédiger un texte : UN expert (avant la règle des fichiers : « un script qui renomme des fichiers » reste du code)
     if ($s -match $reCreerWeb -and $s -notmatch '(?i)install|t[eé]l[eé]charg|steam|epic|xbox|^\s*(lance|ouvre|joue)') { return (Decision 'expert' 'aucune' 'code') }
     if ($s -match '(?i)^\s*(peux-tu |tu peux |pourrais-tu )?([eé]cris|[eé]crire|code|coder|programme|d[eé]bogue|corrige)\b' -and $s -match $reCode -and $s -notmatch '(?i)\bfichier\s+\S+\.(txt|md|docx?)\b') { return (Decision 'expert' 'aucune' 'code') }
@@ -588,6 +611,14 @@ function Plan-Chef([string]$q) {
     } catch { Write-Host "  (le chef n'a pas pu faire de plan : Goose travaille sans)" -ForegroundColor DarkGray; return $null }
 }
 
+# Gardien caché : après $secondes, arrête les goose.exe lancés par CETTE fenêtre (jamais ceux d'une autre session)
+# et écrit la raison dans $drapeau. oOTA tue le gardien si Goose finit à temps.
+function Demarrer-Gardien([int]$secondes, [string]$drapeau, [string]$raison) {
+    $cmd = "Start-Sleep -Seconds $secondes; `$g = @(Get-CimInstance Win32_Process -Filter `"Name='goose.exe' AND ParentProcessId=$PID`"); " +
+           "if (`$g.Count) { Set-Content -Path '$drapeau' -Value '$raison' -Encoding UTF8; `$g | ForEach-Object { Stop-Process -Id `$_.ProcessId -Force } }"
+    $code = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))   # encodé : PowerShell 5.1 abîme les guillemets passés à un .exe
+    try { Start-Process powershell -WindowStyle Hidden -PassThru -ArgumentList '-NoProfile', '-EncodedCommand', $code } catch { $null }
+}
 function Lancer-Goose([string]$q, [switch]$Expert, [switch]$Docs, [string]$Fiche = 'aucune', [string]$Plan = '') {
     # -Simuler (banc d'essai) : Goose n'est JAMAIS lancé. Le 11/11/2026 à 21 h 43, le relais Goose après un outil raté
     # a vraiment installé VLC pendant le banc -Outils.
@@ -613,9 +644,34 @@ function Lancer-Goose([string]$q, [switch]$Expert, [switch]$Docs, [string]$Fiche
         # contenant un espace (ex. "C:\...\All projects") coupait la demande en plusieurs arguments.
         $argGoose = ($consigne -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1'
         $a += @('-t', $argGoose)
-        & $goose @a 2>&1 | ForEach-Object { "$_" } | Tee-Object -Variable lignes | Out-Host
+        # Surveillance (12/11/2026) : Goose 4B a tourné en rond 3 h après une « compaction » (demande trop longue).
+        # Un gardien caché arrête CE Goose (enfant de cette fenêtre) au bout du temps limite, ou 4 min après une compaction.
+        $drapeau = Join-Path $env:TEMP "oota_goose_coupe_$PID.txt"; Remove-Item $drapeau -ErrorAction SilentlyContinue
+        $limite = if ($env:OOTA_GOOSE_LIMITE) { [int]$env:OOTA_GOOSE_LIMITE } elseif ($Plan) { 900 } else { 600 }
+        $gardiens = @(Demarrer-Gardien $limite $drapeau 'temps limite dépassé')
+        & $goose @a 2>&1 | ForEach-Object {
+            "$_"
+            if ("$_" -match 'auto-compact' -and $gardiens.Count -lt 2) {
+                $petit = if ($env:OOTA_GOOSE_LIMITE) { [int]$env:OOTA_GOOSE_LIMITE } else { 240 }
+                $gardiens += Demarrer-Gardien $petit $drapeau 'mémoire pleine (compaction)'
+            }
+        } | Tee-Object -Variable lignes | Out-Host
+        foreach ($g in $gardiens) { if ($g -and -not $g.HasExited) { try { $g.Kill() } catch {} } }
         $script:gooseDemarre = $true
         $texte = ($lignes -join "`n")
+        if (Test-Path $drapeau) {
+            $pourquoi = (Get-Content $drapeau -Raw -Encoding UTF8).Trim(); Remove-Item $drapeau -ErrorAction SilentlyContinue
+            Write-Host "`n  ⚠ oOTA : Goose ($modele) tournait en rond ($pourquoi) : je l'ai arrêté." -ForegroundColor Yellow
+            if ($essai -eq 1 -and $modele -ne $modeleExpert) {
+                # Escalade automatique (règle de l'utilisateur) : modèle au-dessus, session NEUVE (l'historique repris remplissait la mémoire)
+                $modele = $modeleExpert; $script:gooseDemarre = $false; $script:sessionGoose = 'oota_' + (Get-Date -Format 'yyyyMMdd_HHmmss')
+                Write-Host "  oOTA relance avec $modele, dans une session neuve..." -ForegroundColor Yellow
+                continue
+            }
+            Write-Host "  Échec : la demande est sans doute trop longue pour Goose. Essaie de la raccourcir, ou !expert pour du code." -ForegroundColor Yellow
+            $script:gooseDemarre = $false; $script:sessionGoose = 'oota_' + (Get-Date -Format 'yyyyMMdd_HHmmss')
+            break
+        }
         if ($texte -match 'Ran into this error|Request failed') {
             $raison = if ($texte -match "model '([^']+)' not found") { "le modèle « $($Matches[1]) » est introuvable" }
                       elseif ($texte -match 'timed out|timeout') { "Ollama a mis trop de temps à répondre" }
@@ -753,13 +809,31 @@ function Juger-Reponse([string]$q, [string]$rep) {
     # règles sûres, sans IA
     if ($r.Length -lt 2) { return [pscustomobject]@{ ok = $false; raison = 'réponse vide'; verifier = $false } }
     if ($r -match '(?i)\beuh,? non\b|\bpardon,? (c.est|je voulais)|\bje me suis tromp') { return [pscustomobject]@{ ok = $false; raison = 'il se contredit'; verifier = $false } }
+    # Compliment adressé à oOTA (« bravo / félicitations… tu as… », sans « je / j'ai / moi ») : règles sûres, sans IA (12/11/2026).
+    # Le 4B confondait « tu as créé » et « que tu aies créé » une fois sur deux.
+    if ($q -notmatch '\?' -and $q -match '(?i)^\W*((salut|bonjour|coucou|bonsoir)\W+)?(f[eé]licit|bravo|merci|chapeau|bien jou|beau travail)' -and $q -notmatch "(?i)\bj.ai\b|\bje\b|\bmoi\b|\bm.a\b") {
+        if ($r -match "(?i)\b[àa] toi\b|que tu aies|tu es (vraiment )?(un|une) (g[eé]nie|champion|crack)|bravo (pour|d.avoir)|f[eé]licitations (pour|d.avoir)") { return [pscustomobject]@{ ok = $false; raison = "se trompe de personne : c'est oOTA qui est félicitée"; verifier = $false } }
+        if ($r -notmatch '```' -and $r -match '(?i)^\W*(mon capitaine\W+)?merci') { return [pscustomobject]@{ ok = $true; raison = 'remerciement'; verifier = $false } }
+    }
+    # Et l'inverse : l'utilisateur parle de CE QU'IL a fait (« j'ai réussi mon examen ») et oOTA se l'attribue (« je suis contente d'avoir réussi »)
+    # (le texte cité entre guillemets ou `…` ne compte pas : « !retiens "j'ai réussi mon examen" » n'est pas oOTA qui parle d'elle)
+    $rSansCitation = $r -replace '`[^`]*`|"[^"]*"|«[^»]*»', ''
+    if ($q -match "(?i)\bj.ai (bien |enfin )?(r[eé]ussi|fini|termin|eu|gagn|obtenu|rang|pass)" -and $rSansCitation -match "(?i)je suis (si )?(content|contente|fier|fi[eè]re|heureux|heureuse) d.avoir|\bj.ai (bien |enfin )?(r[eé]ussi|fini|termin|rang|gagn|obtenu)") {
+        return [pscustomobject]@{ ok = $false; raison = "s'attribue ce que l'utilisateur a fait"; verifier = $false }
+    }
+    # « Qui parle à qui » (12/11/2026) : SEULEMENT pour une remarque, un merci ou un compliment (sans « ? »).
+    # Ajoutée à toutes les questions, cette règle embrouillait le 4B (« Victor Hugo, pas l'utilisateur » : faux refus).
+    $regleQuiParle = ''
+    if ($q -notmatch '\?' -and $q -match "(?i)f[eé]licit|bravo|merci|chapeau|bien jou|beau travail|\bj.ai\b|\b(ton|ta|tes)\b") {
+        $regleQuiParle = " QUI PARLE : ici, le message de l'utilisateur est une remarque, un merci ou un compliment. Dans la QUESTION, « je, moi, j'ai, mon, ma » = l'utilisateur ; « tu, toi, ton, ta, tes » = l'assistant (oOTA, qui crée vraiment des pages, des jeux, un tableau de bord…). repond = false si la réponse se trompe de personne : elle félicite l'utilisateur pour ce que l'assistant a fait (« bravo, tu as créé le jeu » -> « bravo à toi d'avoir créé le jeu » = à côté), ou l'assistant dit avoir fait ce que l'utilisateur a fait (« j'ai rangé mon bureau » -> « j'ai bien rangé ton bureau » = à côté). Féliciter l'utilisateur pour ce que LUI a fait (« j'ai réussi », « j'ai fini ») = repond true. Un compliment adressé à l'assistant (« ton tableau de bord est super ») : un merci en retour = repond true. repond = false aussi quand la réponse refait un travail (du code, des commandes), annonce une action sur le PC ou parle d'autre chose, car rien n'est demandé."
+    }
     try {
         # verifier (11/11/2026) : un fait précis douteux -> oOTA vérifie sur Internet avant de garder la réponse
         # num_ctx 16384 comme partout ailleurs pour qwen3.5:4b (idée n°19) : avec 8192, Ollama rechargeait le modèle à chaque jugement
         $v = Envoyer @{ model = $modeleRapide; stream = $false; think = $false; options = @{ num_ctx = 16384; temperature = 0; num_predict = 160 }
             # raison EN PREMIER (le modèle réfléchit avant de trancher : sinon il écrivait « Canberra n'est pas la 2e ville » tout en disant que tout va bien)
             format = [ordered]@{ type = 'object'; required = @('raison', 'fait_faux', 'repond', 'verifier'); properties = [ordered]@{ raison = @{ type = 'string' }; fait_faux = @{ type = 'boolean' }; repond = @{ type = 'boolean' }; verifier = @{ type = 'boolean' } } }
-            messages = @(@{ role = 'system'; content = "Tu es un juge sévère mais juste. $(Maintenant) On te donne une QUESTION et une RÉPONSE. raison = ton avis en 5 à 12 mots (écris-le d'abord). Si la réponse donne un NOMBRE (calcul, heure, durée, quantité, règle d'un sport, vitesse…), refais d'abord le calcul ou rappelle la vraie valeur dans raison (ex. « 14 h + 2 h 30 = 16 h 30, pas 17 h ») et vérifie l'unité (km/s ou km/h) : s'ils diffèrent, fait_faux = true. fait_faux = true si la réponse contient au moins un fait que tu sais faux ou que tu trouves douteux. repond = false SEULEMENT si la réponse est à côté de la plaque : elle répond à une autre question, parle d'autre chose (de l'assistant, de son fonctionnement) alors qu'on ne le lui demandait pas, se contredit, bafouille, invente visiblement (par exemple une info sur l'utilisateur), ou est sans rapport ; sinon repond = true (une réponse courte mais correcte = true). verifier = true si la réponse affirme un fait précis du monde réel (date, chiffre, classement, lieu, nom, record, population…) qui te semble faux, douteux ou inhabituel ; verifier = false pour un fait très connu et sûr (ex. Tokyo capitale du Japon), une définition, une explication générale, un conseil ou une discussion. Réponds en JSON." },
+            messages = @(@{ role = 'system'; content = "Tu es un juge sévère mais juste. $(Maintenant) On te donne une QUESTION et une RÉPONSE. raison = ton avis en 5 à 12 mots (écris-le d'abord). Si la réponse donne un NOMBRE (calcul, heure, durée, quantité, règle d'un sport, vitesse…), refais d'abord le calcul ou rappelle la vraie valeur dans raison (ex. « 14 h + 2 h 30 = 16 h 30, pas 17 h ») et vérifie l'unité (km/s ou km/h) : s'ils diffèrent, fait_faux = true. fait_faux = true si la réponse contient au moins un fait que tu sais faux ou que tu trouves douteux. repond = false SEULEMENT si la réponse est à côté de la plaque : elle répond à une autre question, parle d'autre chose (de l'assistant, de son fonctionnement) alors qu'on ne le lui demandait pas, se contredit, bafouille, invente visiblement (par exemple une info sur l'utilisateur), ou est sans rapport ; sinon repond = true (une réponse courte mais correcte = true).$regleQuiParle verifier = true si la réponse affirme un fait précis du monde réel (date, chiffre, classement, lieu, nom, record, population…) qui te semble faux, douteux ou inhabituel ; verifier = false pour un fait très connu et sûr (ex. Tokyo capitale du Japon), une définition, une explication générale, un conseil ou une discussion. Réponds en JSON." },
                          @{ role = 'user'; content = "QUESTION : $q`n`nRÉPONSE : $(if ($r.Length -gt 3000) { $r.Substring(0, 3000) } else { $r })" }) } 60
         $j = [string]$v.message.content | ConvertFrom-Json
         return [pscustomobject]@{ ok = [bool]$j.repond; raison = [string]$j.raison; verifier = ([bool]$j.verifier -or [bool]$j.fait_faux) }
@@ -819,6 +893,11 @@ function Traiter([string]$q) {
     if (-not $force -and $c.type -eq 'action' -and $q -match '(?i)\btoi\b|\bo+ta\b|qui es[- ]tu|mon (projet|assistant)' -and $q -notmatch '(?i)renom|\bcopi|d[eé]pla[cç]|supprim|effac|cr[eé]e|install|lance|ouvr|modifi|chang|\bmets?\b|range|cherch|trouv|corrig|r[eé]pare') { $c.type = 'simple'; $c.fiche = 'aucune' }
     # Filet de sécurité : combien / quels jeux installés -> fiche lister-jeux-installes
     if (-not $force -and $q -match '(?i)\bjeux\b' -and $q -match '(?i)combien|quels?|liste|install') { $c.type = 'action'; $c.fiche = 'lister-jeux-installes' }
+    # Garde-fou (12/11/2026) : une demande TRÈS longue avec du code ou une page web ne part pas chez Goose 4B.
+    # Avec sa fiche et ses outils, elle dépassait son contexte de 16k : Goose a « compacté » puis tourné en rond pendant 3 h.
+    if (-not $force -and $c.type -eq 'action' -and $q.Length -gt 2500 -and $q -match '(?i)<html|<script|<!doctype|```|\bfunction\b|\bconst\b|\.html?\b') {
+        $c.type = 'expert'; $c | Add-Member -NotePropertyName sujet -NotePropertyValue 'code' -Force
+    }
     # Étape 2 bis : l'équipe ne part JAMAIS toute seule (seulement avec !equipe) ; le conseil (débat) seulement pour un vrai choix personnel.
     if (-not $force -and $c.type -eq 'mission') { $c.type = 'expert' }
     if (-not $force -and $c.type -eq 'important' -and $q -notmatch $reChoixPerso -and $q -notmatch '(?i)choi[sx]|h[eé]site|[àa] ma place|d[eé]cid|devrais[- ]je|dois[- ]je') { $c.type = 'expert' }
@@ -858,6 +937,18 @@ function Traiter([string]$q) {
                 'calcul'  { $r = Calculer $q
                             $quoi = if ($q -match '(?i)racine|carr[eé]|cube|%') { ($q.Trim() -replace '(?i)^\s*(combien (font|fait|ça fait|ca fait|vaut)|calcule[rz]?|c.est combien|quel est le r[eé]sultat d[eu]?|r[eé]sultat d[eu]?|fais le calcul( de)?)\s*', '' -replace '\s*[?=]\s*$', '') } else { $r.expression -replace '\*', '×' -replace '/', '÷' }
                             "$quoi = **$($r.resultat)** (calcul fait par le PC, pas de tête)." }
+                'ouvrir-realisation' {
+                    $p = (Pages-Oota $q)[0]
+                    if ($Simuler) { "(simulation) j'aurais ouvert mon jeu : $($p.FullName)" }
+                    else { Invoke-Item $p.FullName; "j'ouvre mon jeu : $($p.FullName)" }
+                }
+                'realisations' {
+                    $pages = Pages-Oota $q
+                    if ($pages.Count) {
+                        $liste = ($pages | Select-Object -First 5 | ForEach-Object { "  - $($_.FullName)  ($($_.LastWriteTime.ToString('dd/MM à HH:mm')))" }) -join "`n"
+                        "c'est moi qui les ai faites, elles sont sur ton Bureau (la plus récente en premier) :`n$liste`nDouble-clique sur un fichier pour l'ouvrir, ou dis-moi « ouvre $($pages[0].Name) »."
+                    } else { "je ne trouve aucune page faite par moi sur ton Bureau (fichiers oota_*.html). Dis-moi ce que tu cherches et je fouille le PC." }
+                }
                 default   { $null }
             }
             if ($rep) { $rep = Ajouter-Capitaine $rep; Write-Host $rep }
@@ -878,11 +969,32 @@ function Traiter([string]$q) {
             [void]$historique.Add(@{ role = 'user'; content = $q })
             # Salutation / petite discussion : consigne courte SANS la fiche d'identité (sinon le petit modèle la récite)
             $bavardage = $q.Trim().Length -lt 60 -and $q -match '(?i)^\s*(bonjour|salut|coucou|bonsoir|hello|hey|merci|[çcs]a va|comment (tu vas|vas-tu|[çc]a va)|bonne (nuit|journ[eé]e|soir[eé]e)|au revoir|[àa] plus|ok|d.accord|super|cool)\b'
-            if ($bavardage) {
+            if (Est-Compliment $q) {
+                # Compliment adressé à oOTA : on le lui DIT en clair (le 4B croyait que c'était l'utilisateur qui avait créé le jeu). Pas de juge, pas de Goose.
+                $sys = @{ role = 'system'; content = "Tu t'appelles oOTA, l'assistant de l'utilisateur.`n`n$(Realisations)`n`nL'utilisateur te fait un compliment ou te remercie : il parle de CE QUE TOI, oOTA, AS FAIT. Remercie-le en 1 ou 2 phrases, à la première personne (« Merci, mon capitaine ! », « j'en suis fier »), et propose une petite suite (améliorer, refaire autre chose). Ne le félicite JAMAIS comme si c'était lui qui l'avait fait. Si tu ne retrouves pas la chose dans la liste ci-dessus, remercie quand même simplement, sans rien inventer. Tutoie-le (jamais « vous »)." }
+                $u = @{ role = 'user'; content = "$q`n`n(Note d'oOTA : ce message s'adresse à TOI, oOTA : c'est toi qui as fait ce dont il parle. Tutoie-moi et appelle-moi « mon capitaine ».)" }
+                $rep = Repondre (@($sys) + @($historique | Select-Object -Last 5 | Select-Object -SkipLast 1) + @($u)) $modeleImpose 150
+                $rep = $rep -replace '\s*\[AGIR\]\s*', ' '
+            }
+            elseif ($bavardage) {
                 $sys = @{ role = 'system'; content = "Tu t'appelles oOTA, l'assistant de l'utilisateur. Réponds en français, en tutoyant, en 1 ou 2 phrases courtes et naturelles, comme un ami. Appelle-le toujours « mon capitaine » (son surnom). Ne parle pas de toi, de ton fonctionnement ni du projet." }
                 $rep = Repondre (Avec-Style (@($sys) + @($historique | Select-Object -Last 4))) $modeleImpose 120
+            }
+            # Juge aussi pour les compliments et le bavardage (12/11/2026) : à 17 h 19, « Salut, félicitations pour avoir créé
+            # le jeu » est passé en bavardage, SANS juge, et oOTA a répondu « c'est génial que TU aies créé le jeu ».
+            # Réponse à côté -> qwen3:8b reprend une fois, avec la même consigne.
+            if ((Est-Compliment $q) -or $bavardage) {
+                if (-not $modeleImpose -and $rep -and -not $Simuler) {
+                    $avis = Juger-Reponse $q $rep
+                    if (-not $avis.ok) {
+                        Write-Host "  (juge : réponse à côté de la plaque — $($avis.raison). qwen3:8b reprend…)" -ForegroundColor DarkYellow
+                        Noter $q 'juge-refus' $rep
+                        $msgsCourts = if (Est-Compliment $q) { @($sys) + @($historique | Select-Object -Last 5 | Select-Object -SkipLast 1) + @($u) } else { Avec-Style (@($sys) + @($historique | Select-Object -Last 4)) }
+                        $rep = (Repondre $msgsCourts 'qwen3:8b' 150) -replace '\s*\[AGIR\]\s*', ' '
+                    }
+                }
             } else {
-                $sys = @{ role = 'system'; content = "$identite`n`n$(Profil)`n`nTu t'appelles oOTA. Réponds en français, clairement et brièvement, à la question posée. Ne parle de toi ou du projet que si la question porte dessus. Si on te demande ton avis sur toi ou sur le projet, donne un avis honnête et concret à partir de la description ci-dessus : ce qui marche, ce qui reste à améliorer, et une ou deux idées pour la suite.`n`n$(Maintenant)`n`n$regleSansOutil`n`n$regleSurToi`n`n$rappelStyle" }
+                $sys = @{ role = 'system'; content = "$identite`n`n$(Profil)`n`n$(Realisations)`n`nTu t'appelles oOTA. Réponds en français, clairement et brièvement, à la question posée. Ne parle de toi ou du projet que si la question porte dessus. Si on te demande ton avis sur toi ou sur le projet, donne un avis honnête et concret à partir de la description ci-dessus : ce qui marche, ce qui reste à améliorer, et une ou deux idées pour la suite.`n`n$(Maintenant)`n`n$regleSansOutil`n`n$regleSurToi`n`n$rappelStyle" }
                 $msgs = Avec-Style (@($sys) + @($historique | Select-Object -Last 8))
                 $rep = Repondre $msgs $modeleImpose
                 # Juge IA : réponse à côté de la plaque -> le modèle au-dessus reprend, avec le même message système
@@ -913,7 +1025,11 @@ function Traiter([string]$q) {
             }
             # Le modèle demande à agir ([AGIR]) ou prétend avoir agi alors qu'il n'a aucun outil :
             # oOTA passe TOUT SEUL la main à Goose, qui enquête / agit vraiment sur le PC (11/11/2026)
-            if ($rep -match '\[AGIR\]' -or $rep -match "(?i)j.ai (bien )?(lanc|ex[eé]cut|copi|re-?ouvert|scann|sauvegard)|j.ai (cherch|trouv|regard|lu|ouvert)\w* (dans|sur) (ton|tes|le|les|ta) (pc|ordinateur|fichiers?|documents?|registre|compte|profil|dossier)|copie est termin|je lance (une|la) commande|(fichier|jeu|page|dossier) (a (d[eé]j[aà] |bien )?[eé]t[eé]|est (d[eé]j[aà]|bien|maintenant)) (cr[eé][eé]|ouvert|lanc[eé]|enregistr[eé])") {   # 12/11/2026 : « Le fichier a déjà été créé et ouvert » (jeu du serpent, faux)
+            # Jamais Goose pour un bavardage ou un éloge (« ton tableau de bord est super ») : rien n'est demandé (12/11/2026,
+            # « Félicitations d'avoir créé le jeu » -> [AGIR] -> Goose)
+            $eloge = $q -notmatch '\?' -and $q -match '(?i)\b(ton|ta|tes)\b.{0,40}\b(est|sont|marche|marchent|fonctionne|fonctionnent)\b.{0,25}\b(super|top|g[eé]nial|g[eé]niale|bien|beau|belle|parfait|parfaite|cool|styl[eé]e?|incroyable|magnifique)'
+            if ($bavardage -or $eloge) { $rep = $rep -replace '\s*\[AGIR\]\s*', ' ' }
+            if ((-not (Est-Compliment $q)) -and -not $bavardage -and -not $eloge -and ($rep -match '\[AGIR\]' -or $rep -match "(?i)j.ai (bien )?(lanc|ex[eé]cut|copi|re-?ouvert|scann|sauvegard)|j.ai (cherch|trouv|regard|lu|ouvert)\w* (dans|sur) (ton|tes|le|les|ta) (pc|ordinateur|fichiers?|documents?|registre|compte|profil|dossier)|copie est termin|je lance (une|la) commande|(fichier|jeu|page|dossier) (a (d[eé]j[aà] |bien )?[eé]t[eé]|est (d[eé]j[aà]|bien|maintenant)) (cr[eé][eé]|ouvert|lanc[eé]|enregistr[eé])")) {   # 12/11/2026 : « Le fichier a déjà été créé et ouvert » (jeu du serpent, faux)
                 Write-Host "  (la réponse est dans le PC : oOTA passe la main à Goose pour enquêter / agir vraiment)" -ForegroundColor DarkCyan
                 Noter $q 'simple-vers-goose' $rep
                 $historique.RemoveAt($historique.Count - 1)   # Lancer-Goose ajoute lui-même la question et le compte rendu
@@ -934,7 +1050,15 @@ function Traiter([string]$q) {
                 'redaction' { "Tu réponds en expert en rédaction : un texte clair, bien structuré, au ton adapté, prêt à être utilisé, sans commentaire autour. 350 mots maximum sauf si l'utilisateur demande une autre longueur." }
                 default     { "Tu réponds en expert : une explication structurée et argumentée (quelques titres courts ou une liste), avec un exemple concret et une conclusion nette. 300 mots maximum : va à l'essentiel." }
             }
-            $sys = @{ role = 'system'; content = "$identite`n`n$(Profil)`n`nTu es oOTA (écrit exactement oOTA). $consigne Réponds en français. Si tu n'es pas sûr d'un fait, dis-le au lieu d'inventer.`n`n$(Maintenant)`n`n$regleSurToi`n`n$rappelStyle" }
+            # Leçons apprises (12/11/2026) : l'expert ne lit pas la fiche creer-page-web (seul Goose la lit). À 17 h 33, phi4
+            # a refait de zéro un serpent qui partait tout seul et rechargeait la page : les erreurs corrigées l'après-midi.
+            # oOTA lui donne la section « Leçons apprises » de la fiche (méthode générale, jamais de code tout fait).
+            if ($c.sujet -eq 'code' -and $q -match '(?i)\bjeux?\b|\bpage\b|html|javascript|navigateur|\bsite\b') {
+                $lecons = ''
+                try { $lecons = ((Get-Content -Raw -Encoding UTF8 (Join-Path $dossierFiches 'creer-page-web\SKILL.md')) -split '(?m)^## Le[cç]ons apprises.*$', 2)[1] } catch {}
+                if ($lecons -and $lecons.Trim()) { $consigne += "`n`nLEÇONS APPRISES PAR oOTA (erreurs déjà faites sur des jeux et des pages web : ne les refais pas, vérifie chacune avant de répondre) :$($lecons.TrimEnd())" }
+            }
+            $sys = @{ role = 'system'; content = "$identite`n`n$(Profil)`n`n$(Realisations)`n`nTu es oOTA (écrit exactement oOTA). $consigne Réponds en français. Si tu n'es pas sûr d'un fait, dis-le au lieu d'inventer.`n`n$(Maintenant)`n`n$regleSurToi`n`n$rappelStyle" }
             $chrono = [Diagnostics.Stopwatch]::StartNew()
             if ($expert.modele -ne $modeleRapide) { Write-Host "  (chargement de $($expert.modele) : compter 1 à 3 min pour la réponse)" -ForegroundColor DarkGray }
             $rep = Repondre (Avec-Style (@($sys) + @($historique | Select-Object -Last 6))) $expert.modele ([int]$expert.num_predict) ([bool]$expert.think)
@@ -1001,7 +1125,9 @@ function Traiter([string]$q) {
                         $fichierPage = Join-Path ([Environment]::GetFolderPath('Desktop')) ("oota_{0}_{1}.html" -f $nomPage, (Get-Date -Format 'yyyyMMdd_HHmm'))
                         if (-not $Simuler) {
                             [IO.File]::WriteAllText($fichierPage, $page, (New-Object Text.UTF8Encoding $false))
-                            if ($test.statut -eq 'ok') { Write-Host "  ✔ Page enregistrée et ouverte : $fichierPage" -ForegroundColor Green; Invoke-Item $fichierPage }
+                            if ($test.statut -eq 'ok') { Write-Host "  ✔ Page enregistrée et ouverte : $fichierPage" -ForegroundColor Green; Invoke-Item $fichierPage
+                                $sujetPage = $q.Trim(); if ($sujetPage.Length -gt 80) { $sujetPage = $sujetPage.Substring(0, 80) + '…' }
+                                Noter-Realisation "TOI (oOTA) as créé la page « $(Split-Path $fichierPage -Leaf) » sur le Bureau (demande : « $sujetPage »). C'est toi qui l'as faite, pas l'utilisateur." }
                             else { Write-Host "  (page enregistrée mais PAS ouverte, car elle a raté le test : $fichierPage)" -ForegroundColor Yellow }
                         } else { Write-Host "  (simulation : la page aurait été enregistrée dans $fichierPage)" -ForegroundColor DarkGray }
                     }
@@ -1134,6 +1260,20 @@ function Afficher-Logo {
 }
 
 if ($Question -or -not (Afficher-Logo)) { Write-Host "=== oOTA : je dirige tes IA locales. Pose ta question, je choisis qui répond ===" -ForegroundColor Green }
+# Tableau de bord (12/11/2026, demande de l'utilisateur) : s'ouvre dans sa propre fenêtre quand on lance oOTA en conversation.
+# Sessions, RAM, cœurs, carte graphique, place sur le disque. Pas avec -Question / -Test / -Simuler, ni si OOTA_SANS_TABLEAU=1.
+# Le serveur ne se lance qu'une fois : s'il tourne déjà, il ouvre seulement la fenêtre (sauf si elle est déjà ouverte).
+if (-not $Question -and -not $Test -and -not $Simuler -and -not $env:OOTA_SANS_TABLEAU) {
+    $serveurTableau = Join-Path $PSScriptRoot 'tableau-de-bord\serveur.ps1'
+    if (Test-Path $serveurTableau) {
+        $ouvrirTableau = $true
+        try { if ((Invoke-RestMethod 'http://localhost:8766/ping' -TimeoutSec 1).silence -le 5) { $ouvrirTableau = $false } } catch {}   # fenêtre déjà ouverte
+        if ($ouvrirTableau) {
+            try { Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$serveurTableau`"", '-Ouvrir' } catch {}
+            Write-Host "  (tableau de bord : il s'ouvre dans une autre fenêtre)" -ForegroundColor DarkGray
+        }
+    }
+}
 if (-not $Question -and (Activer-Couleurs)) {
     $e = [char]27; $c = "$e[38;2;0;255;231m"; $g = "$e[38;2;140;150;170m"; $f = "$e[0m"
     [Console]::Out.Write("`n  ${g}Forcer      ${c}!simple  !expert  !web  !conseil  !equipe  !goose  !chef  !8b  !docs  !modele <nom>${f}`n")
@@ -1142,13 +1282,9 @@ if (-not $Question -and (Activer-Couleurs)) {
 Write-Host "  Forcer : !simple  !expert  !web  !conseil  !equipe  !goose  !8b  !chef  !docs  !modele <nom>   |   !retiens <info sur toi>   |   'nouveau' = oublier   |   'quitter'" -ForegroundColor DarkGray
 }
 
-if ($Question) { Traiter $Question; return }
-while ($true) {
-    $q = Read-Host "`nToi"
-    if ($q -match '^\s*(quitter|exit|q)\s*$') { break }
-    if ($q -match '^\s*!retiens\s+(.+)$') {
+function Retenir([string]$fait) {
         # Idée n°7 (12/11/2026) : tri avant d'enregistrer (ajouter / mettre à jour / supprimer / rien), par equipe\memoire.py
-        $fait = $Matches[1].Trim(); $d = $null
+        $fait = $fait.Trim(); $d = $null
         $py = (Get-Command python -ErrorAction SilentlyContinue).Source
         $ancienEnc = [Console]::OutputEncoding
         try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}   # sinon les accents de la réponse de Python sont cassés
@@ -1160,7 +1296,14 @@ while ($true) {
         } else {
             try { [IO.File]::AppendAllText($fichierProfil, "`r`n- $fait", (New-Object Text.UTF8Encoding $true)); Write-Host "  Retenu dans profil_utilisateur.md (sans tri)." -ForegroundColor DarkGray } catch { Write-Host "  Impossible d'écrire le profil : $($_.Exception.Message)" -ForegroundColor Red }
         }
-        continue }
+}
+
+# 12/11/2026 : « !retiens » marche aussi avec -Question (avant, il partait comme une question normale)
+if ($Question) { if ($Question -match '^\s*!retiens\s+(.+)$') { Retenir $Matches[1] } else { Traiter $Question }; return }
+while ($true) {
+    $q = Read-Host "`nToi"
+    if ($q -match '^\s*(quitter|exit|q)\s*$') { break }
+    if ($q -match '^\s*!retiens\s+(.+)$') { Retenir $Matches[1]; continue }
     if ($q -match '^\s*nouveau\s*$') { $historique.Clear(); $script:sessionGoose = 'oota_' + (Get-Date -Format 'yyyyMMdd_HHmmss'); $script:gooseDemarre = $false; Write-Host "  Conversation oubliée." -ForegroundColor DarkGray; continue }
     if ($q.Trim()) { try { Traiter $q } catch { Write-Host "  Erreur : $($_.Exception.Message)" -ForegroundColor Red } }
 }
