@@ -1,35 +1,28 @@
 ---
 name: sauvegarder-oota-github
-description: Envoyer les dernières modifications du projet oOTA sur GitHub (dépôt privé oota-assistant-ia-locale). À utiliser quand on demande de sauvegarder, publier, pousser ou mettre oOTA sur GitHub.
+description: Envoyer le projet oOTA sur GitHub (dépôt privé oota-assistant-ia-locale) en copie ANONYMISÉE avec le script publier-github.ps1. À utiliser quand on demande de sauvegarder, publier, pousser ou mettre oOTA sur GitHub.
 ---
 
 # Sauvegarder oOTA sur GitHub
 
-Dépôt PRIVÉ : https://github.com/<compte-github>/oota-assistant-ia-locale
-Dossier local : `C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA`
+Le dossier `Assistant oOTA` n'est PAS un dépôt git. Le script fabrique une copie anonymisée
+(sans prénom, nom, chemins personnels, modèle du PC) dans `%LOCALAPPDATA%\oOTA\depot-github`, vérifie, puis l'envoie.
 ATTENTION : les dépôts `oOTA` et `oOTA-v2` sont des sites web, PAS l'assistant. Ne jamais y pousser.
 
-## Étapes (une commande à la fois)
+## Étapes
 
-1. Rendre git utilisable dans cette fenêtre :
-   `$env:Path += ";$env:LOCALAPPDATA\Programs\MinGit\cmd;$env:LOCALAPPDATA\Programs\GitHubCLI\bin"`
-2. Aller dans le dossier :
-   `Set-Location "C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA"`
-3. Voir ce qui a changé :
-   `git status --short`
-   Si rien ne s'affiche : rien à envoyer, dis-le et arrête.
-4. Ajouter les changements :
-   `git add -A`
-5. Enregistrer avec un message court en français (sans \") :
-   `git commit -m 'Mise à jour : <ce qui a changé>'`
-6. Envoyer sur GitHub :
-   `git push`
+1. Lancer le script avec un message court (sans \") :
+   `& "C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\publier-github.ps1" -Message 'Mise à jour : <ce qui a changé>'`
+2. Lire la fin du texte affiché :
+   - « Envoyé sur GitHub. » → réussi.
+   - « Rien de nouveau à envoyer. » → rien n'avait changé, c'est normal.
+   - « ARRÊT : il reste des informations personnelles » → rien n'est envoyé. Recopie la liste à l'utilisateur et arrête-toi.
 
-## Vérifier
-`git status -sb` doit afficher `## main...origin/main` sans `[ahead`.
+## Pour seulement préparer et vérifier la copie, sans l'envoyer
+`& "C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\publier-github.ps1" -SansEnvoi`
 
 ## Pièges
-- `git push` affiche son texte en rouge (sortie d'erreur) même quand tout va bien : lis le texte, `main -> main` = réussi.
-- Erreur « trust anchors » / certificat : `git config http.sslBackend schannel` puis refaire `git push`.
-- Les données personnelles (mémoire, conversations, rapports, carte du PC, fichiers .bak) sont exclues par `.gitignore`. Ne modifie jamais `.gitignore` pour les ajouter.
-- N'ajoute jamais de mot de passe ou de clé dans un fichier du dépôt.
+- Ne fais JAMAIS `git init` ni `git push` dans le dossier `Assistant oOTA` : seul le script envoie, sinon les infos personnelles partent sur GitHub.
+- Ne modifie pas la liste de remplacements ni la vérification du script pour « faire passer » un envoi.
+- `git push` écrit en rouge même quand tout va bien : fie-toi à « Envoyé sur GitHub. ».
+- N'ajoute jamais de mot de passe ou de clé dans un fichier du projet.

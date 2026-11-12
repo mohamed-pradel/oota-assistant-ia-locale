@@ -430,6 +430,8 @@ goose skills list
 - `.gitignore` : exclut les sauvegardes `.bak*`, `__pycache__`, raccourcis `.lnk`, et toutes les données personnelles (mémoire de l'équipe, conversations, rapports, journaux de missions, bac à sable, carte de la machine, `profil_utilisateur.md`, `dossier-perso`). Vérifié avant l'envoi : aucun mot de passe ni clé dans les fichiers suivis.
 - `README.md` ajouté (présentation pour GitHub). `core.autocrlf false` (fichiers envoyés tels quels) ; `http.sslBackend schannel` (MinGit ne trouvait pas ses certificats).
 - Nouvelle fiche `sauvegarder-oota-github` (commit + push) ajoutée à l'index de `.goosehints`.
+- **Puis copie anonymisée** (demande de l'utilisateur : retirer toute mention de lui et de sa machine). Nouveau script `publier-github.ps1` (UTF-8 avec BOM, lui-même jamais publié) : copie le projet sans les données personnelles dans `%LOCALAPPDATA%\oOTA\depot-github`, remplace prénom / nom / compte GitHub / `C:\Users\…` (→ `<utilisateur>`) / modèle du PC / villes des questions de test / détails de l'incident du 09/11, puis **vérifie** qu'il ne reste rien (sinon arrêt, rien n'est envoyé), et fait commit + push. `-SansEnvoi` = préparer et vérifier seulement. Les fichiers du dossier `Assistant oOTA` ne sont pas touchés : oOTA marche comme avant.
+- L'ancien historique (non anonymisé) a été remplacé sur GitHub par un seul commit anonymisé (`push --force`) ; le dépôt git du dossier `Assistant oOTA` a été supprimé (seul le script envoie). Le surnom « mon capitaine » est gardé (il fait partie de la personnalité d'oOTA et des tests du juge). Fiche `sauvegarder-oota-github` réécrite pour utiliser le script.
 
 ### 12/11/2026 (11 h 15) : test du jeu du serpent, failles corrigées
 - Test de l'utilisateur : le jeu du serpent créé par oOTA le 11/11 (`Bureau\jeu_serpent.html`) ne marchait pas. Relancé avec `assistant.ps1 -Question "!expert …"` : phi4:14b a trouvé 2 bugs sur 3 (pas les `\"`, qu'il a corrigés sans les voir), en a inventé un (score), en a laissé un (le serpent grandit de 2) ; 1 135 s au total.
@@ -728,4 +730,4 @@ goose skills list
 
 > **Pour transmettre le projet à quelqu'un** : donne-lui le dossier `Assistant oOTA` en entier (il contient ce journal, les scripts et `reconstruction\`). Le guide de la section 5 suffit pour tout réinstaller.
 >
-> **Copie sur GitHub** (privée) : `gh repo clone <compte-github>/oota-assistant-ia-locale`. Après chaque modification : `git add -A`, `git commit`, `git push` (fiche `sauvegarder-oota-github`).
+> **Copie sur GitHub** (privée, anonymisée) : `gh repo clone <compte-github>/oota-assistant-ia-locale` (remplacer `<utilisateur>` dans les chemins). Pour l'envoyer après une modification : `publier-github.ps1 -Message '…'` (fiche `sauvegarder-oota-github`). Jamais de `git push` depuis le dossier `Assistant oOTA`.
