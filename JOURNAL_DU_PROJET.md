@@ -1,0 +1,731 @@
+﻿# Journal du projet « oOTA » : IA locale multi-agents
+
+> Ce document garde la trace de tout ce qui a été fait, et explique **comment refaire le projet de zéro** sur un autre PC.
+> Il est **mis à jour à chaque nouvelle étape** (voir la section « Journal », complétée au fil du temps).
+>
+> Propriétaire : l'utilisateur · Début du projet : 09/11/2026 · Dernière mise à jour : 12/11/2026 (après-midi : projet envoyé sur GitHub, dépôt privé oota-assistant-ia-locale ; 11 h 15 : test du jeu du serpent, testeur de pages web, règle « jamais \" » pour Goose ; 10 h 30 : logo d'oOTA sur les raccourcis et l'interface ; 9 h 40 : idées 8 et 9, usages des souvenirs + recherche par mots exacts FTS5 ; 8 h 25 : idées 6 et 7, chef / exécutant + tri de la mémoire ; 6 h 20 : décisions du rapport de nuit, 14B déchargé après un expert ; nuit, 23 h 50 : juge 51/51, juge sans rechargement, correction du code avec escalade, journal des échecs nettoyé ; 23 h 05 : carte de la machine + outils ouvrir / chercher sur le PC ; 22 h 30, idées 3, 4 et 13 : outils vérifiés, détecteur de boucle, garde-fou ; 22 h 10, réflexes « mesurer et vérifier » ; 22 h 00, IDEES_AMELIORATIONS.md + outils.json réécrit pour le 4B ; 21 h 15 : identité approfondie + « mon capitaine » ; 20 h 25 : accents corrigés dans Goose et oOTA ; 19 h 40 : fiche enqueter-sur-le-pc ; 19 h 15 : juge IA)
+
+---
+
+## Sommaire
+1. [Le projet en bref](#1-le-projet-en-bref)
+2. [Matériel utilisé](#2-matériel-utilisé)
+3. [Ce qui est installé (inventaire)](#3-ce-qui-est-installé-inventaire)
+4. [Architecture : qui fait quoi](#4-architecture--qui-fait-quoi)
+5. [Refaire le projet de zéro (guide pas à pas)](#5-refaire-le-projet-de-zéro-guide-pas-à-pas)
+6. [Problèmes rencontrés et solutions](#6-problèmes-rencontrés-et-solutions)
+7. [Journal chronologique](#7-journal-chronologique)
+8. [À venir / idées](#8-à-venir--idées)
+9. [Règle de mise à jour de ce journal](#9-règle-de-mise-à-jour-de-ce-journal)
+
+---
+
+## 1. Le projet en bref
+
+**oOTA** est une « super IA » **100 % locale, gratuite, sans abonnement**, qui tourne sur le PC. On lui pose une question, et elle **choisit seule** quelle IA doit répondre :
+
+| Type de demande | Qui répond |
+|---|---|
+| Question simple, calcul, traduction | Réponse directe (Qwen 3.5) |
+| Actualité, météo, prix | Recherche Internet + Qwen 3.5 |
+| Conseil, choix, plan, explication importante | **Conseil d'IA** : Qwen + Gemma débattent, un juge fusionne |
+| Action sur le PC (fichiers, commandes, téléphone, installation) | **Goose** (agent qui exécute des commandes) |
+| Mission : bug à analyser, code à écrire, étude technique détaillée (`!equipe`) | **L'équipe** dirigée par oOTA : 5 modèles 14B travaillent un par un, se critiquent, oOTA fait la synthèse |
+
+Les IA tournent avec **Ollama** (le moteur qui fait tourner les modèles), et **Goose** est l'agent qui agit sur l'ordinateur.
+
+---
+
+## 2. Matériel utilisé
+
+| Élément | Valeur |
+|---|---|
+| Système | Windows 11 Pro 23H2 (build 22631) |
+| Processeur | Intel Core i7 (6 cœurs / 12 threads) |
+| RAM | 32 Go |
+| Carte graphique | NVIDIA 6 Go, **6 Go** de mémoire graphique (Pascal, compute 6.1), pilote 573.71 |
+| Shell | Windows PowerShell 5.1 |
+
+> La carte graphique Pascal fonctionne avec Ollama à condition d'avoir le **pilote NVIDIA 570 ou plus récent**.
+> Avec 6 Go, **un seul modèle tient sur la carte graphique** : le second agent tourne donc sur le processeur et la RAM.
+
+---
+
+## 3. Ce qui est installé (inventaire)
+
+### Logiciels (tous côté utilisateur, **sans droits administrateur**)
+
+| Logiciel | Version | Emplacement | Source officielle |
+|---|---|---|---|
+| Goose (CLI) | 1.58.0 | `C:\Users\<utilisateur>\.local\bin\goose.exe` | https://github.com/aaif-goose/goose/releases |
+| Ollama | 0.40.16 | `C:\Users\<utilisateur>\AppData\Local\Programs\Ollama` | https://github.com/ollama/ollama/releases |
+| Android Platform Tools (adb, fastboot) | 37.0.1 | `C:\Users\<utilisateur>\AppData\Local\Android\platform-tools` | https://dl.google.com/android/repository/platform-tools-latest-windows.zip |
+
+### Modèles d'IA (stockés dans `C:\Users\<utilisateur>\.ollama\models`)
+
+| Modèle | Taille | Rôle | Placement | Vitesse mesurée |
+|---|---|---|---|---|
+| `qwen3.5:4b` | 3,3 Go | Modèle principal, aiguilleur, juge, agent Qwen | 100 % carte graphique | ~22 tokens/s |
+| `gemma4:e2b-it-qat` | 4,3 Go | Agent Gemma du conseil (Google, autre famille) | 100 % processeur | plus lent, en parallèle |
+| `qwen3:8b` | 5,2 Go | Missions complexes, juge « expert » | 64 % carte graphique / 36 % processeur | ~6 tokens/s |
+| `qwen3:4b-instruct-2507-q4_K_M` | 2,5 Go | Ancien modèle principal, agent de secours | 100 % carte graphique | ~27 tokens/s |
+| `nomic-embed-text` | 274 Mo | Index de la base de connaissances + mémoire de l'équipe (vecteurs) | 100 % carte graphique | ~6 à 15 passages/s |
+| `qwen3:14b` | 8,6 Go | Équipe : cerveau d'oOTA (plan, comparaison, synthèse) + remplaçant de phi4 ; **expert « explication »** d'oOTA | 41 % GPU / 59 % CPU (10,2 Go chargé) | ~3,2 à 3,7 tokens/s |
+| `deepseek-r1:14b` | 8,4 Go | Équipe : agent Raisonnement (réflexion gardée dans le journal ; réfléchit même avec `think:false`) ; **expert « maths »** d'oOTA | 43 % GPU / 57 % CPU | ~3,3 à 3,5 tokens/s |
+| `phi4:14b` | 8,4 Go | Équipe : agent Technique (marche depuis le 11/11 grâce à `LLAMA_ATTN_ROT_DISABLE=1`, problème n°26, toujours nécessaire en 0.40.16 ; remplaçant prévu : qwen3:14b) ; **expert « code »** d'oOTA (2/2 codes testés réussis) | 41 % GPU / 59 % CPU (10,2 Go chargé) | ~3,6 à 3,9 tokens/s |
+| `gemma4:12b` | 7,5 Go | **Expert « rédaction »** d'oOTA ; n'est plus dans l'équipe depuis le 11/11 (rôle Documents retiré) | inconnu (Ollama annonce une taille fausse, problème n°29) | ~4,2 tokens/s |
+| `llama2:13b` | 6,9 Go | Équipe : agent Critique (2023, comparaison historique ; aucun Llama récent entre 12 et 14B) | 46 % GPU / 54 % CPU | ~3,6 tokens/s |
+
+Bibliothèque Python : `pypdf` 7.0.1 (`python -m pip install --user pypdf`), pour lire les PDF lors de l'indexation. Python 3.14 est déjà installé dans `C:\Python314`.
+
+### Variables d'environnement utilisateur
+
+| Variable | Valeur | Pourquoi |
+|---|---|---|
+| `OLLAMA_CONTEXT_LENGTH` | `16384` | Taille de la mémoire de conversation (16 000 tokens) |
+| `OLLAMA_FLASH_ATTENTION` | `1` | Divise par 2 la mémoire du contexte : le modèle tient entièrement dans les 6 Go |
+| `OLLAMA_KV_CACHE_TYPE` | `q8_0` | Idem (cache compressé en 8 bits) |
+| `OLLAMA_KEEP_ALIVE` | `15m` | Garde le modèle chargé 15 min, ce qui évite 20 à 70 s de rechargement |
+| `OLLAMA_MAX_LOADED_MODELS` | `2` | Permet 2 modèles en même temps (un sur la carte graphique, un sur le processeur) |
+| `GOOSE_SHELL` | `%LOCALAPPDATA%\oOTA\shell\powershell.exe` (depuis le 11/11 ; avant : `powershell`) | Goose utilise PowerShell au lieu de cmd.exe, via un lanceur qui passe la sortie en UTF-8 (`shell-utf8.cs`) |
+| `LLAMA_ATTN_ROT_DISABLE` | `1` | Désactive la « rotation » du cache q8_0 dans llama-server : sans ça, `phi4:14b` plante au chargement (problème n°26). Aucun effet mesuré sur la vitesse des autres modèles |
+
+### Place occupée sur le disque C: (mesurée le 11/11/2026)
+
+| Élément | Emplacement | Taille |
+|---|---|---|
+| Modèles d'IA (10 modèles) | `C:\Users\<utilisateur>\.ollama` | 54,4 Go |
+| Programme Ollama | `C:\Users\<utilisateur>\AppData\Local\Programs\Ollama` | 3,1 Go |
+| Mise à jour d'Ollama (installée le 11/11, 0.40.16) + journaux | `C:\Users\<utilisateur>\AppData\Local\Ollama` | 1,7 Go |
+| Goose | `C:\Users\<utilisateur>\.local\bin\goose.exe` | 0,16 Go |
+| `pypdf` | `C:\Users\<utilisateur>\AppData\Roaming\Python` | 0,04 Go |
+| Platform Tools (adb) | `C:\Users\<utilisateur>\AppData\Local\Android\platform-tools` | 0,02 Go |
+| Config Goose, index des connaissances, fiches, sauvegardes, dossier `Assistant oOTA` | (voir plus bas) | < 0,03 Go |
+| **Total** | | **≈ 59,4 Go** |
+
+Il restait 34,6 Go de libre sur C:. Python 3.14 n'est pas compté, car il était déjà installé avant le projet. Pour refaire la mesure, utilise `ollama list` pour les modèles, et `(Get-ChildItem <dossier> -Recurse -Force -File | Measure-Object Length -Sum).Sum / 1GB` pour chaque dossier.
+
+**PATH utilisateur** : ajout de `C:\Users\<utilisateur>\.local\bin`, `C:\Users\<utilisateur>\AppData\Local\Android\platform-tools` et `C:\Users\<utilisateur>\AppData\Local\Programs\Ollama` (ce dernier ajouté par Ollama lui-même).
+
+### Fichiers du projet
+
+```
+C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\
+├── assistant.ps1            ← oOTA (l'aiguilleur / super IA, chef d'orchestre de l'équipe)
+├── assistant.ps1.bak        ← copie d'avant l'équipe (11/11/2026) ; assistant.ps1.avant-plan.bak = d'avant le plan d'améliorations
+├── orthographe.cs           ← correcteur d'orthographe de Windows (fr-FR) : décide s'il faut corriger la demande
+├── experts.json             ← quel modèle répond seul selon le sujet (code, maths, rédaction, explication)
+├── outils.json              ← outils sûrs qu'oOTA lance lui-même (réglages, jeux, installation, veille, taille, documents, ouvrir, chercher sur le PC)
+├── outils\                  ← carte-machine.ps1 (carte du PC, lecture seule) + trouver-sur-pc.ps1 (chercher / ouvrir depuis la carte)
+├── connaissances\           ← carte_machine.md / .json (générées, propres à ce PC : pas copiées dans reconstruction\)
+├── PLAN_NUIT.md             ← plan de travail de la nuit du 11 au 12/11/2026 (RAPPORT_NUIT.md = son compte rendu)
+├── PLAN_AMELIORATIONS.md    ← plan du 11/11/2026 (exécuté)
+├── IDEES_AMELIORATIONS.md   ← 25 idées tirées d'Internet, une par jour (« NOTE » → prochaine idée)
+├── Anciens raccourcis\      ← raccourcis rangés le 11/11/2026
+├── conseil.ps1              ← le conseil d'IA multi-agents (mode rapide)
+├── Équipe IA.lnk            ← démarre l'équipe + l'interface web (equipe\demarrer.ps1)
+├── equipe\                  ← l'équipe d'IA dirigée par oOTA (voir equipe\LISEZ-MOI.md)
+│   ├── oota_equipe.py       (moteur : plan, agents un par un, désaccords, critique, synthèse ; ligne de commande)
+│   ├── ressources.py        (RAM, VRAM, CPU, chargement / déchargement des modèles)
+│   ├── memoire.py           (mémoire commune SQLite + recherche par le sens)
+│   ├── interface.py/.html   (interface web http://127.0.0.1:8765)
+│   ├── roles.json           (rôles, modèles, réglages ; profils complet et léger)
+│   ├── tests_equipe.py      (tests de collaboration, rapport dans amelioration\rapports\)
+│   ├── bac_a_sable.py       (exécute le code Python de l'équipe : python -I, 30 s max, tests comptés)
+│   ├── tester_code.py       (teste le code de l'expert : Python dans le bac à sable, page web avec tester_web.js)
+│   ├── tester_web.js        (Node : ouvre une page HTML/JS dans un faux navigateur — syntaxe, \" , chargement, partie finie toute seule, touches)
+│   ├── bac_a_sable\         (un dossier par mission et par essai)
+│   ├── installer_modeles.ps1 (téléchargement des modèles un par un)
+│   ├── demarrer.ps1 / arreter.ps1
+│   ├── memoire\equipe.db    (mémoire commune) + etat.json (mission en cours)
+│   ├── missions_logs\       (une mission = un fichier .md)
+│   └── journaux\            (journal des installations)
+├── oota_identite.md         ← qui est oOTA + description du projet (lue par tous les modèles)
+├── lancer.ps1               ← lanceur de Goose (précharge le modèle)
+├── LISEZ-MOI.md             ← guide d'utilisation
+├── MISSION_EQUIPE_IA.md     ← cahier des charges de l'équipe d'IA dirigée par oOTA (à venir)
+├── JOURNAL_DU_PROJET.md     ← ce fichier
+├── conseil_logs\            ← chaque débat du conseil, tour par tour
+├── amelioration\            ← système d'amélioration continue
+│   ├── commun.ps1           (lecture des sessions Goose, détection des échecs)
+│   ├── journal-echecs.ps1   (rapport des échecs des 7 derniers jours)
+│   ├── banc-essai.ps1/.json (banc d'essai : aiguillage oOTA + outils d'oOTA + tâches Goose)
+│   ├── juge-banc.ps1 + juge-jeu.json (banc du juge : 51 réponses justes / fausses / hors sujet)
+│   ├── connaissances.py     (base de connaissances : index, recherche, serveur MCP « documents »)
+│   ├── sauvegarde.ps1       (zip de la config/fiches/scripts, restauration)
+│   ├── entretien.ps1        (journal + index + sauvegarde, en une fois)
+│   ├── donnees\             (conversations analysées, réponses d'oOTA, derniers résultats du banc)
+│   └── rapports\            (journal-<date>.md, banc-<date>.md, historiques .csv, entretien.log)
+├── reconstruction\          ← COPIE de toute la config pour refaire le projet
+│   ├── goose-config\        (config.yaml, .goosehints, permission.yaml)
+│   └── fiches\              (toutes les fiches de procédure + scripts)
+└── *.lnk                    ← 7 raccourcis (oOTA, Équipe IA, Entretien, Banc, Journal des échecs, Rapports, Fiches)
+
+C:\Users\<utilisateur>\Desktop\oOTA.lnk                    ← raccourci principal sur le Bureau
+C:\Users\<utilisateur>\AppData\Roaming\Block\goose\config\ ← configuration de Goose
+C:\Users\<utilisateur>\.agents\skills\                     ← fiches de procédure (« ce que l'IA a appris »)
+C:\Users\<utilisateur>\GooseBackups\config-20261110\       ← sauvegarde de l'ancienne config de Goose
+C:\Users\<utilisateur>\GooseBackups\auto\                  ← sauvegardes .zip automatiques (30 dernières)
+C:\Users\<utilisateur>\AppData\Local\GooseConnaissances\   ← index de la base de connaissances (reconstructible)
+```
+
+### Fiches de procédure (ce que l'IA a « appris »)
+
+| Fiche | Rôle |
+|---|---|
+| `recherche-web` | Recherche DuckDuckGo et lecture de pages (`recherche.ps1`, et `mcp-web.ps1` pour l'extension Internet de Goose) |
+| `diagnostic-securite-windows` | Recherche de cryptominer et de processus suspects, Defender (lecture seule) |
+| `installer-logiciel-verifie` | Installer depuis la source officielle en vérifiant l'empreinte SHA256 |
+| `android-adb-diagnostic` | Téléphone Android en USB : infos, batterie, stockage, sauvegarde |
+| `trier-dossier-doublons` | Ranger un dossier par type, trouver les doublons (avec sauvegarde) |
+| `lister-jeux-installes` | Compter et lister les jeux (Steam, Epic, Xbox) avec `jeux.ps1` |
+| `conseil-ia` | Lancer le conseil multi-agents depuis Goose |
+| `mise-en-veille` | Désactiver, réactiver ou vérifier la mise en veille (`veille.ps1`, ajouté le 11/11) |
+| `parametres-windows` | Réglages Windows via `parametres.ps1` |
+| `chercher-documents` | Retrouver un document par le sens (outil `chercher_documents`) |
+| `equipe-ia` | Lancer une mission de l'équipe (dans sa propre fenêtre) ou consulter sa mémoire commune |
+| `installer-modele-ollama` | Télécharger un modèle Ollama (nom et espace disque vérifiés, `installer_modeles.ps1`), puis le tester (`--tester-modele`) |
+| `taille-projet-ia` | Mesurer la place que prend le projet sur le disque C: (modèles, Ollama, Goose…) (`taille.ps1`, ajouté le 11/11) |
+| `connaitre-ma-machine` | Répondre sur le PC (logiciels par catégorie, matériel, dossiers, démarrage, applis par défaut) à partir de la carte du PC (`outils\trouver-sur-pc.ps1`, ajouté la nuit du 11/11) |
+| `ouvrir-programme-ou-parametre` | Ouvrir un programme, un dossier, une page `ms-settings:` ou un panneau trouvé dans la carte (`trouver-sur-pc.ps1 -Ouvrir`, ajouté la nuit du 11/11) |
+| `creer-page-web` | Créer ou réparer une page web / un petit jeu HTML : écrire sans `\"`, tester avec `equipe\tester_web.js`, ouvrir (ajouté le 12/11) |
+
+---
+
+## 4. Architecture : qui fait quoi
+
+```
+                         ┌──────────────────────────────┐
+   Toi ───question────▶  │  oOTA (assistant.ps1)         │
+                         │  Aiguilleur : qwen3.5:4b      │
+                         │  → simple / recent /          │
+                         │    important / action + fiche │
+                         └──────────────┬───────────────┘
+        ┌───────────────┬───────────────┼────────────────────────┐
+        ▼               ▼               ▼                        ▼
+  Réponse directe  Recherche web   CONSEIL (conseil.ps1)     GOOSE (agent)
+   qwen3.5 (GPU)   recherche.ps1   Tour 1 en parallèle :     goose run --model …
+                   + qwen3.5       • Qwen 3.5 (GPU)          + fiche imposée
+                                   • Gemma 4 (CPU)           extensions : developer,
+                                   Tour 2 : débat croisé     internet, memory, todo
+                                   Juge : qwen3.5 / qwen3:8b (+ computercontroller
+                                                              pour Word/PDF/Excel)
+                         └─────────────── Ollama (localhost:11434) ───────────────┘
+```
+
+**Depuis le 11/11/2026 (plan d'améliorations)** : tri en 3 temps (mots-clés sûrs → correction seulement s'il y a des fautes → aiguilleur IA en cas de doute). Nouveau type **expert** : UNE seule IA selon le sujet (`experts.json`). Le conseil ne part que pour un vrai choix personnel. Les actions qui ont un **outil** dans `outils.json` sont lancées par oOTA lui-même (appel d'outils d'Ollama, qwen3.5:4b choisit les paramètres) ; si l'outil échoue, Goose prend le relais avec la fiche.
+
+**Type « mission »** (SEULEMENT avec `!equipe`) : `assistant.ps1` appelle `python -I equipe\oota_equipe.py --mission "…"`.
+```
+souvenirs (equipe.db) → PLAN (qwen3:14b) → agents UN PAR UN, chacun lit les précédents :
+  (les passages des documents, connaissances.py, sont donnés directement au cerveau ; 1 à 3 agents UTILES seulement)
+  Raisonnement (deepseek-r1:14b) · Technique (phi4:14b) · Goose (lecture seule)
+→ BAC À SABLE : le code Python est exécuté (30 s), un test raté → l'agent Technique corrige (3 fois max)
+→ comparaison (accords / désaccords) → vérification : maintenir ou corriger (2 tours max)
+→ critique croisée (llama2:13b, seulement si ≥ 2 avis ou du code) → correction du travail technique (retestée) → SYNTHÈSE (qwen3:14b) → equipe.db + missions_logs\
+Avant chaque appel : les autres modèles sont déchargés (keep_alive 0), RAM / VRAM / CPU mesurés.
+Interface web : equipe\interface.py → http://127.0.0.1:8765 (onglets discussion, mission, analyses, désaccords, synthèse, mémoire, réglages)
+```
+
+---
+
+## 5. Refaire le projet de zéro (guide pas à pas)
+
+> Toutes les commandes se tapent dans **Windows PowerShell** (pas besoin d'administrateur).
+> Si le nom d'utilisateur n'est pas `<utilisateur>`, remplace `C:\Users\<utilisateur>` par le bon chemin dans les fichiers de config et les fiches.
+> ⚠ PowerShell 5.1 : ajoute toujours cette ligne avant un téléchargement, sinon la connexion est coupée :
+> `[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12`
+
+### Étape 0 : prérequis
+- Pilote NVIDIA **570 ou plus récent** (vérifier : `nvidia-smi`).
+- ~25 Go d'espace disque libre (modèles + logiciels).
+- Désactiver la mise en veille pendant les gros téléchargements, ou rester devant le PC (voir problème n°7).
+
+### Étape 1 : installer Goose
+```powershell
+[Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+$d = "$env:TEMP\goose_dl"; New-Item -ItemType Directory -Force $d | Out-Null
+Invoke-WebRequest 'https://github.com/aaif-goose/goose/releases/download/v1.58.0/goose-x86_64-pc-windows-msvc.zip' -OutFile "$d\goose.zip" -UseBasicParsing
+(Get-FileHash "$d\goose.zip").Hash   # comparer avec le "digest" publié sur la page GitHub de la release
+Expand-Archive "$d\goose.zip" "$d\x" -Force
+New-Item -ItemType Directory -Force "$env:USERPROFILE\.local\bin" | Out-Null
+Copy-Item "$d\x\goose-package\goose.exe" "$env:USERPROFILE\.local\bin\goose.exe"
+```
+
+### Étape 2 : installer Ollama
+```powershell
+curl.exe -L -C - -o "$env:TEMP\OllamaSetup.exe" https://github.com/ollama/ollama/releases/download/v0.40.16/OllamaSetup.exe
+Get-AuthenticodeSignature "$env:TEMP\OllamaSetup.exe"   # doit être "Valid" + "Ollama Inc."
+Start-Process "$env:TEMP\OllamaSetup.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'
+```
+(Ne pas utiliser `-Wait` : l'installeur lance Ollama à la fin et l'attente ne finirait jamais.)
+
+### Étape 3 : installer adb / fastboot
+```powershell
+Invoke-WebRequest 'https://dl.google.com/android/repository/platform-tools-latest-windows.zip' -OutFile "$env:TEMP\pt.zip" -UseBasicParsing
+Expand-Archive "$env:TEMP\pt.zip" "$env:LOCALAPPDATA\Android"
+```
+
+### Étape 4 : variables d'environnement et PATH (utilisateur)
+```powershell
+# Lanceur PowerShell UTF-8 pour Goose (sinon les accents deviennent « � ») : compilé depuis Assistant oOTA\shell-utf8.cs
+New-Item -ItemType Directory -Force "$env:LOCALAPPDATA\oOTA\shell" | Out-Null
+Add-Type -TypeDefinition ([IO.File]::ReadAllText("$env:USERPROFILE\Desktop\All projects\Assistant oOTA\shell-utf8.cs")) -OutputAssembly "$env:LOCALAPPDATA\oOTA\shell\powershell.exe" -OutputType ConsoleApplication
+$v = @{ OLLAMA_CONTEXT_LENGTH='16384'; OLLAMA_FLASH_ATTENTION='1'; OLLAMA_KV_CACHE_TYPE='q8_0'; OLLAMA_KEEP_ALIVE='15m'; OLLAMA_MAX_LOADED_MODELS='2'; GOOSE_SHELL="$env:LOCALAPPDATA\oOTA\shell\powershell.exe"; LLAMA_ATTN_ROT_DISABLE='1' }
+foreach ($k in $v.Keys) { [Environment]::SetEnvironmentVariable($k, $v[$k], 'User') }
+$p = [Environment]::GetEnvironmentVariable('Path','User')
+[Environment]::SetEnvironmentVariable('Path', "$p;$env:USERPROFILE\.local\bin;$env:LOCALAPPDATA\Android\platform-tools", 'User')
+```
+Puis **fermer et relancer Ollama** (icône dans la barre des tâches > Quit, puis le relancer) et ouvrir un **nouveau** terminal.
+
+### Étape 5 : télécharger les modèles
+```powershell
+ollama pull qwen3.5:4b
+ollama pull gemma4:e2b-it-qat
+ollama pull qwen3:8b
+ollama pull qwen3:4b-instruct-2507-q4_K_M
+ollama pull nomic-embed-text
+```
+Modèles de l'équipe (≈ 40 Go, voir étape 7 bis) : `qwen3:14b`, `deepseek-r1:14b`, `phi4:14b`, `gemma4:12b`, `llama2:13b`.
+
+### Étape 6 : remettre la configuration et les fiches
+Depuis le dossier `reconstruction\` de ce projet :
+```powershell
+$r = '<chemin du projet>\Assistant oOTA\reconstruction'
+New-Item -ItemType Directory -Force "$env:APPDATA\Block\goose\config", "$env:USERPROFILE\.agents\skills" | Out-Null
+Copy-Item "$r\goose-config\*" "$env:APPDATA\Block\goose\config\" -Force
+Copy-Item "$r\goose-config\.goosehints" "$env:APPDATA\Block\goose\config\" -Force
+Copy-Item "$r\fiches\*" "$env:USERPROFILE\.agents\skills\" -Recurse -Force
+```
+
+### Étape 7 : copier les scripts et créer le raccourci oOTA
+Copier `assistant.ps1`, `conseil.ps1`, `oota_identite.md`, `lancer.ps1`, `orthographe.cs`, `experts.json` et `outils.json` dans un dossier (le correcteur `orthographe.cs` est compilé tout seul au 1er lancement dans `%LOCALAPPDATA%\oOTA\orthographe.dll`) (par exemple `Assistant oOTA`), puis :
+```powershell
+$ws = New-Object -ComObject WScript.Shell; $l = $ws.CreateShortcut("$env:USERPROFILE\Desktop\oOTA.lnk")
+$l.TargetPath = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+$l.Arguments = '-NoExit -NoProfile -ExecutionPolicy Bypass -File "<chemin>\Assistant oOTA\assistant.ps1"'
+$l.WorkingDirectory = $env:USERPROFILE; $l.Save()
+```
+⚠ Les scripts `.ps1` doivent être enregistrés en **UTF-8 avec BOM**, sinon PowerShell 5.1 abîme les accents.
+
+### Étape 7 bis : l'équipe d'IA (facultatif, ~40 Go de plus)
+Le dossier `equipe\` fait partie du projet (copie dans `reconstruction\equipe\`). Python 3.14 suffit, aucune bibliothèque à installer.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "<chemin>\Assistant oOTA\equipe\installer_modeles.ps1"   # 5 modèles un par un, ~1 h chacun à 2,6 Mo/s
+python -I "<chemin>\Assistant oOTA\equipe\oota_equipe.py" --mission "test" --leger   # essai rapide avec les petits modèles
+```
+Raccourci « Équipe IA » : cible `powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<chemin>\equipe\demarrer.ps1"`.
+
+### Étape 8 : vérifier
+```powershell
+goose --version; ollama list; adb version
+ollama ps                                   # après une question : qwen3.5:4b doit être "100% GPU"
+goose skills list
+& '<chemin>\Assistant oOTA\assistant.ps1' -Test -Question "Combien de jeux j'ai ?"   # doit afficher : Goose ... fiche : lister-jeux-installes
+```
+
+---
+
+## 6. Problèmes rencontrés et solutions
+
+| # | Problème | Cause | Solution |
+|---|---|---|---|
+| 1 | Téléchargements coupés (« connexion interrompue ») | PowerShell 5.1 n'active pas TLS 1.2 | Ligne `SecurityProtocol = Tls12`, ou `curl.exe` |
+| 2 | Le modèle déborde sur le processeur (21 % CPU) | Le contexte de 16k ne tenait pas dans 6 Go | `OLLAMA_FLASH_ATTENTION=1` + `OLLAMA_KV_CACHE_TYPE=q8_0` : 100 % GPU |
+| 3 | qwen3.5 ne répond jamais (réfléchit plus de 10 min) | La « réflexion » est activée par défaut et tourne en boucle | `GOOSE_THINKING_EFFORT: "off"` dans config.yaml ; `think:false` dans les scripts (`/no_think` et `PARAMETER think` ne marchent pas) |
+| 4 | Goose met 30 à 40 s avant le premier mot | 7 840 tokens d'instructions envoyés à chaque session | Extensions inutiles désactivées (computercontroller, skills, extensionmanager) : ~5 800 tokens ; préchargement du modèle |
+| 5 | La recherche Internet de Goose ne marchait pas | La skill intégrée `web-search` demande l'outil `uv`, non installé | Script maison `recherche.ps1` (DuckDuckGo, sans installation) + extension `internet` (`mcp-web.ps1`) |
+| 6 | Goose disait « Get-ChildItem n'est pas reconnu » | Goose utilisait cmd.exe par défaut | `GOOSE_SHELL: powershell` |
+| 7 | Téléchargements de modèles arrêtés au milieu | Le PC se met en veille après 15 min sans activité | Rester devant le PC, ou garder Windows éveillé avec `SetThreadExecutionState` ([uint32]2147483649) pendant le téléchargement |
+| 8 | Goose voyait les skills de Claude et s'y perdait | Goose lit aussi `~\.claude\skills` (codé en dur) | Extension Skills désactivée ; fiches listées à la main dans `.goosehints` |
+| 9 | Le modèle répondait « OTA » au lieu de « oOTA » | Il avalait le petit « o » | Orthographe exacte précisée dans les instructions d'oOTA |
+| 10 | oOTA : erreur « model 'True' not found » | En PowerShell, `$expert` = `$Expert` (pas de différence de casse) | Variables renommées `$modeleRapide` / `$modeleExpert` |
+| 11 | Goose n'utilisait pas les fiches | Un modèle 4B oublie de les consulter | oOTA choisit la fiche et oblige Goose à la lire (`Get-Content`) avant d'agir |
+| 12 | Deux sessions en même temps : tout ralentit | Ollama traite une seule demande à la fois | N'ouvrir qu'une fenêtre à la fois |
+| 13 | Lancer Goose en autonomie complète depuis Claude Code | Bloqué par les règles de sécurité de Claude Code | Les tests en mode auto sont faits par l'utilisateur |
+| 14 | Goose appelait une fiche comme un outil (« Tool 'lister-jeux-installes' is not available ») puis abandonnait | Le petit modèle confond le nom de la fiche avec un nom d'outil | `.goosehints` : « ce ne sont PAS des outils, lis-les avec Get-Content » |
+| 15 | Scripts : une liste JSON vue comme un seul élément | `ConvertFrom-Json` de PowerShell 5.1 renvoie le tableau d'un bloc dans un pipeline | `$x = ConvertFrom-Json $json; foreach ($e in $x) { $e }` |
+| 16 | Erreur « impossible de convertir en SwitchParameter » | Une variable a le même nom qu'une option du script (`$Goose` / `-Goose`, `$liste` / `-Liste`), sans différence de casse | Noms différents (`$GooseExe`, `$aCopier`) |
+| 17 | Les PDF n'étaient pas indexés (ModuleNotFoundError) | `python -I` ignore les bibliothèques installées avec `--user` | `connaissances.py` ajoute lui-même le dossier utilisateur à `sys.path` |
+| 18 | Le serveur MCP « documents » ignorait le premier message | Caractère invisible (BOM) en tête du flux | Le BOM est retiré de chaque ligne lue |
+| 19 | Claude Code ne peut pas créer les tâches planifiées | Règle de sécurité (persistance) | L'utilisateur les crée lui-même ; en attendant, raccourci « Entretien maintenant » |
+| 20 | « Tu penses quoi de mon projet oOTA ? » : réponse à côté (« je suis Qwen d'Alibaba », « qu'est-ce que oOta ? »), et Qwen et Gemma se disputaient sur leur identité | Le conseil ne recevait ni l'identité d'oOTA, ni la description du projet, ni la conversation | `oota_identite.md` lu par tous les modèles ; les questions sur oOTA passent en réponse directe ; le conseil reçoit la fin de la conversation |
+| 21 | « Retrouve dans mes documents… » envoyé vers Internet | Le modèle 4B confond « chercher » (dans mes documents) avec une recherche en ligne | Consigne + filet de sécurité : « mes documents / fichiers / dossiers » + « cherche / retrouve » = action |
+| 22 | Mémoire de l'équipe : des souvenirs sans rapport remontaient (ex. carte graphique pour une question sur l'algorithme de Luhn) | `nomic-embed-text` est faible en français : des textes sans rapport obtiennent 0,60 à 0,68 de proximité | Score mixte : sens + 0,05 par mot important en commun (sur la demande seulement pour une mission), seuil 0,70. Reste imparfait (un mot commun comme « carte » suffit parfois) |
+| 23 | Ajouter le type « mission » a déréglé l'aiguilleur (« Que penses-tu du télétravail ? » passait en réponse directe au lieu du conseil) | Une consigne de plus change les choix du petit modèle, même à température 0 | Consigne « mission » courte et centrée sur le technique + 2 filets de sécurité (mission sans mot technique → conseil ; analyse des causes d'un bug/script → mission). Banc 29/29 |
+| 24 | Placement GPU parfois « None » dans les mesures | Juste après une réponse, `/api/ps` ne liste parfois pas encore le modèle | Second relevé 1,5 s plus tard |
+| 25 | Goose ne peut pas attendre une mission (5 à 20 min) | Chaque commande Goose est coupée après 120 s, et Ollama est occupé pendant la mission | Fiche `equipe-ia` : la mission s'ouvre dans sa propre fenêtre (`--depuis-goose`), Goose ne la surveille pas |
+| 26 | `phi4:14b` ne se charge pas : « llama-server process has terminated: exit status 0xc0000409 » (même sur processeur seul, même avec `num_gpu` imposé) | Trouvé le 11/11 (8 h 50) : la « rotation d'attention » que llama-server applique au cache compressé `q8_0` (`OLLAMA_KV_CACHE_TYPE`) plante avec phi4 (taille de tête K 128 ≠ V 64), d'abord à l'étape « fit », puis dans `sched_reserve`. Avec un cache `f16` ou sans rotation, il se charge. Le fichier était intact | **Corrigé** : variable utilisateur `LLAMA_ATTN_ROT_DISABLE=1`, puis relancer Ollama (icône de la barre des tâches → Quit, puis relancer Ollama). Le journal d'Ollama affiche alors « attention rotation force disabled ». Le repli automatique vers `qwen3:14b` reste en place si un modèle plante |
+| 27 | deepseek-r1 coupait sa propre réponse par « […] » | Il imitait la marque de coupure qu'oOTA mettait dans le contexte | Marque remplacée par « (extrait raccourci par oOTA) » + consigne « ne coupe jamais ta réponse » |
+| 28 | deepseek-r1 rendait parfois une réponse vide | Il réfléchit même avec `think:false`, et la réflexion consommait toute la longueur permise | +600 tokens de marge pour deepseek-r1 ; si la réponse reste vide, la fin de la réflexion est gardée (et signalée) |
+| 29 | `ollama ps` annonce `gemma4:12b` à 772 Mo « 100 % GPU » (il pèse 7,5 Go et prend ~5 Go de RAM) | Mesure fausse d'Ollama 0.40.15 pour ce modèle | `ressources.py` : taille retenue = maximum avec la taille sur le disque ; placement noté « inconnu » si la taille annoncée est < 60 % de celle du disque |
+| 30 | Le correcteur d'orthographe de Windows signale « Explique-moi » : une phrase propre partait chez `Corriger` (qui changeait « tu » en « vous ») | ISpellChecker ne connaît pas l'impératif + pronom | `A-Des-Fautes` : un mot à trait d'union est revérifié partie par partie |
+| 31 | Pendant un gros calcul (14B), le tri d'oOTA tombe en « simple » après 60 ou 120 s | Ollama occupé : `Corriger` / `Classer` dépassent leur délai et prennent la valeur de repli | Ne pas lancer le banc pendant une mission ; les mots-clés sûrs (0 s) ne sont pas touchés |
+| 32 | « Est-ce que VLC est installé ? » → « non » alors qu'il l'est | Le modèle passe le NOM (« VLC ») à `installer.ps1 -Verifier`, qui attend l'identifiant exact (`VideoLAN.VLC`) | `-Verifier` cherche aussi par nom (`winget list --name`) ; description de l'outil précisée (jamais `-Etat` pour ça) |
+| 33 | Le bac à sable a lancé un simple exemple sans tests qui copiait des fichiers (`shutil.copy("C:/source/…")`), heureusement inexistants | Tout code Python était exécuté | Exécution SEULEMENT avec des tests, et jamais si le code touche aux fichiers hors du bac à sable, lance des commandes, utilise le réseau ou attend une saisie (`bac_a_sable.risque()`) |
+| 34 | Mission Luhn : 2 tests sur 6 restent faux après 3 corrections, alors que la fonction est juste | phi4 ne remet pas en cause les VALEURS des tests (`1234567812345670` est en fait valide) | Le bac à sable donne la ligne exacte du test raté ; si les mêmes tests échouent deux fois, oOTA dit à l'agent que ce sont sûrement les valeurs attendues qui sont fausses |
+| 35 | Sans agent Documents, la synthèse ne citait plus le cas documenté (Hola VPN) | Les passages utiles étaient noyés parmi des passages hors sujet (billets de train) | Le petit modèle rapide trie les passages utiles avant le plan ; section « Ce que disent tes documents » obligatoire, ajoutée par oOTA si le cerveau l'oublie |
+| 36 | oOTA invente le nom, le prénom et la date de naissance de l'utilisateur, et dit « j'ai lancé la commande » ou « copie terminée » sans rien faire | La réponse directe n'a ni outil ni information sur l'utilisateur, et le 4B comble les trous | `profil_utilisateur.md` + `!retiens`, règle « aucun outil, n'invente rien » et avertissement jaune si la réponse prétend avoir agi |
+| 37 | `Corriger` répond à la question ou passe de « je » à « vous » | Le petit modèle confond corriger et répondre | La phrase d'origine est gardée si la correction passe au « vous », perd le « ? » ou garde moins de 25 % des mots |
+| 39 | Pendant les recherches de Goose : accents remplacés par « � », caractères manquants, traits « ─── » abîmés | Le PowerShell caché de Goose écrit en ibm850 alors que Goose lit de l'UTF-8 ; la fenêtre d'oOTA relisait Goose en ibm850 ; fiches lues sans `-Encoding UTF8` | Lanceur UTF-8 (`shell-utf8.cs` → `GOOSE_SHELL`), sortie d'oOTA en UTF-8, `-Encoding UTF8` sur les lectures de fiches |
+| 38 | Goose : « Le terme <utilisateur> n'est pas reconnu » | Il écrit `powershell -Command "$env:USERNAME"` alors que le shell est déjà PowerShell (le `$` est remplacé avant) | Règle dans `.goosehints` : taper la commande directement, `powershell -File` seulement pour un .ps1 |
+| 40 | Pendant le banc `-Outils`, « Installe VLC » a VRAIMENT installé VLC 3.0.24 (21 h 43) | Quand un outil échoue, le relais `Lancer-Goose` ignorait `-Simuler` | `Lancer-Goose` ne lance jamais Goose avec `-Simuler` : il affiche seulement « Goose aurait pris le relais » |
+| 41 | oOTA devine au lieu de vérifier : heure cherchée sur Internet (16 à 45 s), « place sur le disque C » envoyée à l'outil de taille du projet IA, calculs faits de tête, code jamais testé, faits faux acceptés | Rien ne lui faisait mesurer le PC ni vérifier ses réponses | Type `mesure` (horloge, calcul PowerShell, disque, batterie, RAM, PC lent mesuré 2 s), date du jour dans les consignes, code de l'expert passé au bac à sable (`tester_code.py`), juge avec `fait_faux`/`verifier` → vérification sur Internet, règle « ne rien inventer sur l'utilisateur » |
+| 42 | « Est-ce que VLC est installé sur mon PC ? » partait à l'enquête sur le PC au lieu de l'outil installer_logiciel | `$reInfoPC` attrape « mon PC ? » dans Trier-Rapide | Règle « est installé / ai-je installé » placée avant `$reInfoPC` → installer-logiciel-verifie |
+| 43 | `sauvegarde.ps1` échouait quand l'interface de l'équipe était ouverte | `equipe.db` ouverte par interface.py : Get-FileHash et Copy-Item ne pouvaient pas la lire | Lecture partagée (`FileShare.ReadWrite`) pour l'empreinte ; copie de la base par l'API de sauvegarde de SQLite (`python -I`), fichiers -wal/-shm ignorés |
+| 44 | Toutes les valeurs passaient pour fausses dans Verifier-Arguments | Sous PowerShell, `@($null).Count` vaut 1 : un paramètre sans liste semblait en avoir une vide | `@($p.Value.enum \| Where-Object { $_ })` |
+| 45 | Le nouveau lanceur ne pouvait pas remplacer l'ancien (« en cours d'utilisation ») | Goose l'utilisait au même moment | Renommer l'ancien (`powershell.exe.ancien-HHmmss`) puis copier le nouveau |
+| 46 | `carte-machine.ps1` bloqué plus de 10 min sur les raccourcis du Bureau | Sous PowerShell 5.1, `Get-ChildItem -Recurse -Depth 0` fouille TOUT le dossier (ici « All projects ») | Pas de `-Recurse` pour le Bureau et la barre des tâches |
+| 47 | Une réponse directe jugée coûtait ~9 s de plus | Le juge appelait qwen3.5:4b avec `num_ctx 8192` (16384 partout ailleurs) : Ollama recharge le modèle à chaque changement (4,5 s mesurées) | Juge en 16384 (idée n°19) |
+| 48 | Le juge acceptait des calculs faux (« 14 h + 2 h 30 = 17 h », « 1 200 minutes par jour », « 300 000 km/h ») | Le 4B juge l'allure de la réponse, sans refaire le calcul | Consigne : refaire le calcul ou rappeler la vraie valeur dans `raison`, vérifier l'unité ; `num_predict` 160. Banc du juge 46/51 → 51/51 |
+| 49 | Correction de code sans effet : phi4 renvoyait EXACTEMENT le même code (Luhn faux, 2 tests réussis sur 5, 3 fois) | Le message « le test a échoué » ne suffit pas à le faire changer de logique | oOTA compare le code ; s'il est identique, il le dit et demande un calcul à la main d'un test ; la dernière correction passe au remplaçant (qwen3:14b) |
+| 51 | Jeu du serpent créé par oOTA (11/11) : page blanche, rien ne marche | Goose a écrit le fichier avec une commande PowerShell pleine de `\"` (en PowerShell l'échappement est `` ` ``) : les barres obliques sont restées dans le HTML et le JavaScript. En plus : direction de départ (0,0) qui bloque toutes les flèches (`0 === -0`), Game Over immédiat en boucle, et oOTA a affirmé « fichier créé et ouvert » sans outil | `.goosehints` : jamais `\"`, outil d'écriture ou here-string `@' '@`, relire le fichier ; fiche `creer-page-web` ; détecteur de fausse action élargi (« le fichier a déjà été créé ») |
+| 52 | Correction du jeu par l'expert (phi4) : 19 min dont ~12 perdues, tests « ratés » sans rapport | `tester_code.py` ne savait tester que le Python : phi4 a écrit des tests Python (faux) pour un jeu en JavaScript, puis 2 corrections inutiles | `equipe\tester_web.js` (Node, faux navigateur) appelé par `tester_code.py` dès qu'il y a un bloc html/js ; consigne code : une page = un bloc ```html, aucun test Python ; message de correction adapté au web |
+| 53 | « Crée-moi un jeu en HTML » : réponse de l'expert explication, code jamais testé ni enregistré | `Sujet-Expert` exigeait « écris / corrige… » (pas « crée ») ; l'expert ne fait que répondre du texte | `$reCreerWeb` → expert code ; la page testée est enregistrée sur le Bureau et ouverte si le test est réussi |
+| 50 | Le journal des échecs comptait les simulations du banc comme de vraies demandes réussies, et ignorait les refus du juge | `Noter` ne distinguait pas `-Simuler` ; `journal-echecs.ps1` ne lisait pas les types `juge-*` | Champ `banc` dans `oota-reponses.jsonl` (ignoré) ; `juge-refus`, `juge-verif`, `expert-code-test-rate` deviennent des incidents |
+---
+
+## 7. Journal chronologique
+
+### 09/11/2026 : diagnostic de sécurité (point de départ)
+- Soupçon de cryptominer : le ventilateur s'emballait sans rien d'ouvert.
+- Diagnostic en lecture seule : processus, réseau, démarrage auto, extensions, Defender. **Aucun miner trouvé.**
+- Causes probables trouvées et supprimées : une extension de navigateur à risque et des logiciels de source douteuse.
+- Analyse complète Defender : les éléments suspects ont été mis en quarantaine.
+
+### 09/11/2026 : installation de l'IA locale
+- Vérification des sources officielles (GitHub). Carte Pascal compatible (pilote 573.71 ≥ 570).
+- Installation de **Goose 1.58.0** (empreinte SHA256 vérifiée), **Ollama 0.40.15** (signé « Ollama Inc. ») et **Platform Tools 37.0.1** (signés Google).
+- Premier modèle : `qwen3:4b-instruct-2507`, 27 tokens/s, 100 % GPU après les réglages Flash Attention et cache q8.
+- Configuration de Goose (`config.yaml`, `.goosehints` en français), PATH utilisateur.
+- Création du dossier `All projects\Assistant Goose` (raccourcis + LISEZ-MOI).
+
+### 10/11/2026 : apprentissage et nouveaux modèles
+- Système de **fiches de procédure** (`~\.agents\skills`) : Claude écrit une fiche après chaque tâche réutilisable (règle inscrite dans `All projects\CLAUDE.md`).
+- Fiches créées : diagnostic-securite-windows, installer-logiciel-verifie, android-adb-diagnostic, trier-dossier-doublons.
+- Ajout de **qwen3.5:4b** (devenu le modèle principal) et de **qwen3:8b**.
+- Réglages : réflexion coupée, maintien en mémoire 15 min, extension Todo.
+- Lors d'une session parallèle : passage en mode **auto** (autonomie totale, `permission.yaml` en « always_allow »), identité de Goose dans `.goosehints`, `GOOSE_SHELL=powershell`, fiche `lister-jeux-installes` (+ `jeux.ps1`), extension MCP `internet` (`mcp-web.ps1`), raccourci « Lancer Goose (administrateur) ». Ancienne config sauvegardée dans `~\GooseBackups\config-20261110`.
+
+### 10/11/2026 : optimisation de la vitesse
+- Mesure du coût de chaque extension (base 3 500 tokens, developer +1 000, computercontroller +1 900, memory +750).
+- Allègement : 7 840 → ~5 800 tokens. Lanceur `lancer.ps1` avec préchargement du modèle. Raccourci « documents » pour Word/PDF/Excel.
+- Script de recherche web `recherche.ps1` (remplace la skill `web-search` qui demandait `uv`).
+
+### 10/11/2026 : conseil d'IA multi-agents
+- Ajout de **Gemma 4 E2B** (Google) comme second agent, qui tourne sur le processeur en parallèle de Qwen sur la carte graphique.
+- `conseil.ps1` : tour 1 en parallèle, tour 2 de débat croisé, puis un juge qui fusionne. Environ 110 s par question. Journal de chaque débat dans `conseil_logs\`.
+- `OLLAMA_MAX_LOADED_MODELS=2`. Le PC ne se met pas en veille pendant un conseil.
+
+### 10/11/2026 : oOTA, la super IA unique
+- `assistant.ps1` : un aiguilleur (JSON imposé) qui choisit entre réponse directe, recherche web, conseil et Goose. 12 bons choix sur 12 au test.
+- Nommée **oOTA** (raccourci sur le Bureau).
+- Correction du bug « model 'True' not found ». oOTA choisit maintenant **la fiche** et l'impose à Goose, tient compte de la demande précédente, et relance automatiquement Goose en cas d'erreur.
+- Création de ce **journal** et du dossier `reconstruction\`.
+
+<!-- NOUVELLES ENTRÉES CI-DESSOUS : une section par session de travail, format « ### JJ/MM/AAAA : titre » -->
+
+### 12/11/2026 (après-midi) : le projet sur GitHub
+- Dépôt Git créé dans `Assistant oOTA` et envoyé sur GitHub, en **privé** : `<compte-github>/oota-assistant-ia-locale` (branche `main`). Sans lien avec les dépôts `oOTA` / `oOTA-v2` (sites Symfony).
+- `.gitignore` : exclut les sauvegardes `.bak*`, `__pycache__`, raccourcis `.lnk`, et toutes les données personnelles (mémoire de l'équipe, conversations, rapports, journaux de missions, bac à sable, carte de la machine, `profil_utilisateur.md`, `dossier-perso`). Vérifié avant l'envoi : aucun mot de passe ni clé dans les fichiers suivis.
+- `README.md` ajouté (présentation pour GitHub). `core.autocrlf false` (fichiers envoyés tels quels) ; `http.sslBackend schannel` (MinGit ne trouvait pas ses certificats).
+- Nouvelle fiche `sauvegarder-oota-github` (commit + push) ajoutée à l'index de `.goosehints`.
+
+### 12/11/2026 (11 h 15) : test du jeu du serpent, failles corrigées
+- Test de l'utilisateur : le jeu du serpent créé par oOTA le 11/11 (`Bureau\jeu_serpent.html`) ne marchait pas. Relancé avec `assistant.ps1 -Question "!expert …"` : phi4:14b a trouvé 2 bugs sur 3 (pas les `\"`, qu'il a corrigés sans les voir), en a inventé un (score), en a laissé un (le serpent grandit de 2) ; 1 135 s au total.
+- **Jeu refait** (`Bureau\jeu_serpent.html`) : départ à l'arrêt, demi-tour impossible (même en tapant vite), nourriture jamais sur le serpent, +1 case par repas, accélération, pause (Espace), rejouer (Entrée), record, touches ZQSD. 14 tests de règles sur 14.
+- **Nouveau** `equipe\tester_web.js` (Node) branché dans `tester_code.py` : les pages web de l'expert sont testées dans un faux navigateur. Il repère les 3 versions cassées et accepte la bonne.
+- `assistant.ps1` : consigne code (page = un bloc html, pas de test Python, rien ne bouge avant une touche), message de correction web, comparaison du code html/js, détecteur de fausse action élargi (« le fichier a déjà été créé »). Syntaxe vérifiée (0 erreur).
+- `.goosehints` : règle « jamais `\"` pour écrire un fichier » + fiche `creer-page-web` dans l'index. Problèmes n°51 et 52.
+- Test de contrôle : « crée-moi un jeu du serpent en HTML et JavaScript » partait chez l'expert **explication** (qwen3:14b, 326 s, aucun test). Ajout de `$reCreerWeb` (créer / faire un jeu, une page web, un site → expert code) dans `Trier-Rapide` et `Sujet-Expert` ; `$reCode` connaît html, css, page web. « combien de jeux », « lance le jeu », « installe le jeu » ne changent pas. Banc d'aiguillage 76/76 → 78/78 (2 cas ajoutés).
+- Une page web testée est maintenant **enregistrée sur le Bureau** (`oota_jeu_serpent_<date>.html`) et **ouverte seulement si elle a passé le test** (pas en `-Simuler`). Problème n°53.
+- Test de bout en bout (11 h 31) : « … qui s'ouvre dans le navigateur » échappait encore à la règle (le mot « ouvre » était exclu) → Goose + fiche `creer-page-web` : fichier propre, testé « ok », ouvert en 148 s, MAIS jeu faux (touches inversées `!== 0`, départ contre le mur, traînée). Exclusion limitée à « lance / ouvre / joue » en début de phrase → expert code ; banc 78/78. Le testeur et la fiche ont été complétés en parallèle par une autre session (touches inversées, clic sur « Commencer »).
+
+### 12/11/2026 (10 h 30) : logo d'oOTA
+- Demande de l'utilisateur : reprendre le logo de son site Symfony `oOTA-v2` (dépôt GitHub privé, projet SANS lien avec l'assistant) pour l'assistant. Le logo est une feuille crème → turquoise avec un bocal, un œil et deux bulles (SVG, `assets/images/favicon.svg`).
+- Nouveau dossier `Assistant oOTA\image\` : `logo-oota.svg`, `logo-oota-512.png`, `logo-oota-256.png`, `logo-oota.ico` (16 à 256 px, fond transparent). Le PNG est rendu par Edge sans fenêtre (`msedge --headless=new --default-background-color=00000000 --screenshot`), puis l'icône est faite par Pillow.
+- Icône appliquée aux raccourcis `Bureau\oOTA.lnk`, `oOTA (super IA).lnk` et `Équipe IA.lnk` (avant : shell32.dll,43 et imageres.dll,74).
+- `equipe\interface.html` (copie `.bak-logo`) : logo dans l'onglet (favicon SVG intégré) et dans l'en-tête ; l'œil bouge un peu au survol.
+- **Logo au démarrage d'oOTA** (comme Claude Code) : `assistant.ps1` (copie `.bak-chef` de 8 h, puis modifié) a `Afficher-Logo`, qui dessine le logo en demi-blocs couleur (▀▄ avec couleurs 24 bits, 28 colonnes × 14 lignes), avec à côté « oOTA · ta super IA locale », « Bonjour mon capitaine ! », les modèles et le dossier. Le dessin vient de `image\logo-console.ans`, généré depuis `image\logo-oota-console.svg`, une version aux traits plus épais (sinon les contours disparaissent en 28 px). `Activer-Couleurs` active les séquences VT si la console ne les gère pas (SetConsoleMode). Le logo ne s'affiche qu'en mode conversation : avec `-Question` (bancs), l'ancienne ligne de titre reste.
+- **4e version (11 h 15, « retire le flou, garde le pixel, rétrécis »)** : 32 px (16 lignes), vrai pixel art SANS couleur de mélange. Rendu géant ×8 lissé, puis `image\reduire-pixels.py` classe chaque bloc en trait / blanc / remplissage : le trait gagne s'il domine, le blanc s'il bat le remplissage, et le remplissage prend la couleur MÉDIANE (pas la moyenne, qui salissait les bords). Ensuite, les pixels de trait « en cul-de-sac » sont retirés (plus d'encoches). Dessin retouché pour cette taille : reflet de la pupille recentré (37,4 ; 35,6), sinon il faisait un « Pac-Man » ; petite bulle plus basse et qui monte moins (elle se collait au contour) ; bulles visibles ou non, sans demi-transparence (pixels gris). Une tentative « remplissage pur seulement » a rendu le turquoise violet : annulée. Vérifié en vrai à 11 h 13. `assistant.ps1` n'a pas changé (seuls les fichiers `image\logo-*.ans` ont changé).
+- **3e version (11 h, « améliore un peu le pixel »)** : logo en 44 px (22 lignes × 44 colonnes). Rendu Edge 6 fois plus grand et lissé (`image\fabriquer-animation.py 264 … aa`), puis réduit par moyenne de blocs 6×6 (`Image.reduce(6)`, transparence ≥ 128). Les deux autres essais étaient moins bons : `crispEdges` en 48 px laissait des marches autour du bocal, et le choix « couleur dominante » (`image\reduire-pixels.py`) laissait des encoches aux 4 points cardinaux des cercles. Le texte est recentré à côté du logo (décalage `($h - 16) / 2`). Vérifié en vrai à 11 h 02 par le raccourci : net, et sans texte PowerShell grâce à `-NoLogo`. Bancs : 76/76 et 23/23.
+- **2e version (10 h 45, « le logo a l'air flou »)** : pixel art 32 px rendu SANS lissage (`shape-rendering="crispEdges"`) avec un contour éclairci (`#4a3f8c` au lieu de `#1c1a2e`, invisible sur fond noir), donc 16 lignes. **Animation** reprise du CSS du site (`app.css` : `.brand:hover .logo-mark` rotate(-8deg) scale(1.08), `@keyframes bubble` -8 px et opacité 0, `@keyframes blink` scaleY) : apparition avec rebond, 2 montées de bulles, regard à droite, clignement, soit 34 images en ~2,7 s. Les images viennent d'un rendu Edge en une seule capture (toutes les frames côte à côte), puis sont converties en demi-blocs dans `image\logo-anim.ans` (frames séparées par `#`) ; l'image fixe reste dans `image\logo-console.ans`. Lecture : curseur caché, `ESC[16A` pour redessiner par-dessus, un seul `Write` par image. `OOTA_SANS_ANIMATION=1` donne le logo fixe. Vérifié en vrai à 10 h 59 en ouvrant le raccourci du Bureau (Windows Terminal) ; `-NoLogo` est ajouté aux raccourcis `oOTA.lnk` et `oOTA (super IA).lnk` pour retirer le texte « Windows PowerShell / Copyright » au-dessus du logo. L'accueil est revu : titre, trait, « Bonjour mon capitaine ! », modèles, date, puis les raccourcis en turquoise sur 2 lignes. Bancs : 76/76 et 23/23.
+
+### 12/11/2026 (9 h 40) : idées n°8 (usages des souvenirs) et n°9 (mots exacts FTS5)
+- `equipe\memoire.py` (copie `.bak-8-9`) et `oota_equipe.py`. Copie de la vraie base avant : `equipe\memoire\equipe.db.bak-20261112` (faite avec l'API de sauvegarde SQLite, à cause du mode WAL).
+- **Mise à niveau automatique** à la 1re connexion (`_mettre_a_niveau`) : colonnes `utilisations` et `derniere_utilisation` dans `souvenirs`, index FTS5 `souvenirs_fts` / `missions_fts` (tokenize unicode61 remove_diacritics 2) tenus à jour par des déclencheurs, remplis avec l'existant. Vraie base mise à niveau à 9 h 35 : le souvenir « chameau bleu… Merzouga » est toujours retrouvé.
+- **N°9** : `chercher` garde le score par le sens, plus : un résultat FTS qui contient un nombre / code de la question, ou au moins la moitié de ses mots, passe le seuil. Piège : « œ » n'est pas décomposé par NFD ni par FTS5 → « soeur » ne trouvait pas « sœur » ; corrigé (œ → oe côté Python, et les deux formes dans la requête FTS). Banc de 10 recherches : 10/10 contre 6/10 avec l'ancienne version (Clio, sœur, Inès, « quelle boisson j'aime ? » ratés avant ; Peugeot et couscous bien sans résultat).
+- **N°8** : chaque souvenir renvoyé par `chercher` (missions) est compté ; +0,01 par usage (0,03 au maximum). `--memoire chercher` et le tri n°7 ne comptent pas (`compter=False`). `--memoire nettoyer [jours]` LISTE les souvenirs jamais utilisés depuis 90 jours, sans rien supprimer (décision laissée à l'utilisateur).
+- Tri n°7 revérifié : 11/12, comme avant.
+
+### 12/11/2026 (8 h 25) : idées n°6 (chef / exécutant) et n°7 (tri de la mémoire)
+- **N°7** : `equipe\memoire.py` (copie `.bak-20261112`) a maintenant `decider` (qwen3.5:4b, JSON imposé, num_ctx 16384 : ajouter / mettre_a_jour / supprimer / rien), `trier_souvenir` et `trier_profil`, et une ligne de commande `--trier-profil`. Branché sur `!retiens` (assistant.ps1 ; sans Python : ajout tel quel comme avant), `oota_equipe.py --souvenir` et l'ajout depuis `interface.py` (copies `.bak-20261112`). Filets : « supprimer » seulement si la phrase dit d'oublier / que ce n'est plus vrai (sinon on remplace) ; presque les mêmes mots qu'un souvenir = doublon ; lignes « - ( » et « mon capitaine » du profil jamais modifiées ni effacées ; mots de passe refusés. Test sur une base d'essai : 11/12 (le 12e = mise à jour au lieu de « rien », sans dégât), profil : 5/5.
+- **N°6** : Goose 1.58 n'a plus de mode lead/worker (aucune variable GOOSE_LEAD_* dans goose.exe). `assistant.ps1` (copie `.bak-chef`) : `Plan-Chef` demande à qwen3:14b (sinon qwen3:8b) un plan de 2 à 6 étapes {action, commande} avec `keep_alive = 0`, puis `Lancer-Goose -Plan` le passe au 4B. Se déclenche pour une tâche « complexe » SANS fiche, ou avec le préfixe `!chef` ; `!8b` garde l'ancien mode. Piège : avec une simple liste de textes, le 14B mettait la phrase et la commande dans 2 étapes → schéma objet. Plans de 48 à 118 s, 14B bien déchargé ensuite (`ollama ps`).
+- **Tests réels (9 h 15, demandés par l'utilisateur)** : « !chef Prépare sur le Bureau un dossier Projet2027… » → réussi en 204 s, mais le 4B a mal recopié 2 commandes du plan (« $env:…\Projet2027 -New-Item », « [Text.Encoding]::UTF8 -OutFile ») avant de se corriger seul. Consigne ajoutée : « copie EXACTEMENT tout ce qui suit Commande : ». 2e essai (Projet2028) : 5 commandes sur 5 copiées sans erreur, vérification faite, 188 s. Tri des souvenirs en vrai via `--souvenir` (base d'essai) : ajouter → rien → mettre à jour → ajouter → oublier, tous justes. Les dossiers d'essai Projet2027 et Projet2028 sont restés sur le Bureau.
+- Bancs : aiguillage 76/76, outils 23/23.
+
+### 12/11/2026 (6 h 20) : décisions de l'utilisateur sur RAPPORT_NUIT.md (à distance)
+- Veille sur secteur : l'utilisateur garde « jamais » (`powercfg /change standby-timeout-ac 0`, vérifié ; batterie : 10 min).
+- Ouverture de programmes ou de pages sans demander : validée. Nom du Wi-Fi et IP locale dans la carte : gardés.
+- Idée n°20 faite : `assistant.ps1`, bloc 'expert', décharge l'expert 14B (et le remplaçant s'il a corrigé) juste après la réponse (`/api/generate` avec `keep_alive = 0`). Copie `assistant.ps1.bak-20261112`. Bancs : 76/76 et 23/23.
+- Abandonnés par l'utilisateur : tâche planifiée pour la carte (elle se refait seule après 7 jours) et vérification des catégories de logiciels (gardées telles quelles).
+
+### 11/11/2026 (nuit, 23 h 05 → 23 h 50) : PLAN_NUIT tâches B, C et D (réflexes du 11/11, échecs passés, idées sans risque)
+- **B.1, expert code (Luhn, phi4:14b, ~200 s par réponse)** : phi4 écrit bien 5 `assert`, et `tester_code.py` les lance et trouve les erreurs. Mais la correction automatique échouait : au 1er essai, phi4 a renvoyé EXACTEMENT le même code deux fois (2 tests réussis sur 5) ; au 2e essai, il hésitait entre doubler les positions paires ou impaires, et un de ses tests était faux (`1234567812345670` est valide). **Corrections** : oOTA compare le code ; s'il est identique, il le dit à l'expert et lui demande de calculer un test à la main. Si une correction ne gagne aucun test, la dernière correction passe au remplaçant (qwen3:14b), c'est l'escalade automatique. Accents du compte rendu (« test rat� ») : `python -I` ignore `PYTHONIOENCODING`, d'où `-X utf8` dans `bac_a_sable.py` et l'encodage réglé autour de l'appel dans `assistant.ps1`. 3e essai (23 h 41) : 5 tests sur 5 du premier coup, en 226 s ; tests revérifiés avec un vrai Luhn, tous justes. phi4 varie d'un essai à l'autre : l'escalade vers qwen3:14b n'a donc pas encore été vue en vrai.
+- **B.2, juge** : nouveau banc `amelioration\juge-banc.ps1` + `juge-jeu.json` (51 cas : culture, définitions, calculs déguisés, questions sur l'utilisateur, hors-sujet ; réponses justes et fausses). Il charge seulement `Juger-Reponse` depuis `assistant.ps1`, sans lancer oOTA. **Avant : 46/51**, 0 faux refus, mais 5 erreurs non vues, toutes des nombres (« 17 h » au lieu de 16 h 30, 1 200 minutes par jour, 35 € pour −20 % sur 50 €, 9 joueurs au foot, 300 000 km/h). **Après** la consigne « refais le calcul ou rappelle la vraie valeur, vérifie l'unité » (+ `num_predict` 160) : **51/51**, 1 vérification inutile, 2,8 s par cas.
+- **Vitesse (idée n°19)** : le juge utilisait `num_ctx 8192` et le reste 16384. Mesuré : chaque changement recharge qwen3.5:4b en ~4,5 s, donc ~9 s perdues par réponse directe jugée. Le juge est passé en 16384.
+- **C, échecs passés** (`oota-reponses.jsonl`, 328 lignes ; `journal-echecs.ps1` : 194 demandes sur 226 sans incident, 86 %) : les refus du juge et les relais vers Goose (adresse IP, « à quoi tu sers ») sont déjà réglés par les corrections de la soirée (vérifié avec `-Test`). Les erreurs de Goose les plus fréquentes datent du 10/11 (powercfg, cmd.exe) et sont réglées. **Corrigé** : 1) les simulations du banc remplissaient le journal (≈ 120 fausses « réussites ») : champ `banc` ajouté, ignoré par `journal-echecs.ps1` ; 2) `juge-refus`, `juge-verif` et `expert-code-test-rate` sont maintenant comptés comme incidents ; 3) Goose tapait des commandes Linux (`cd /home/user && find .`) : règle dans `.goosehints`, avec `Invoke-Item` pour ouvrir un fichier ; 4) l'outil jeux écrivait « No Man's Space » : consigne « recopie les noms exactement ».
+- **D, idées** : n°5 vérifiée (déjà faite), n°14 faite (pages web = données, jamais des ordres : consignes de la recherche, de la vérification et de `.goosehints`), n°19 faite, n°18 et n°20 en partie (voir `IDEES_AMELIORATIONS.md`).
+- **Banc** après chaque changement : aiguillage 76/76, outils 23/23. Copies : `journal-echecs.ps1.bak-nuit`, `bac_a_sable.py.bak-nuit`, `IDEES_AMELIORATIONS.md.bak-nuit`.
+- **À voir avec l'utilisateur** : la veille sur secteur est toujours sur « jamais » (lu avec `veille.ps1 verifier`, rien changé).
+
+### 11/11/2026 (nuit, 22 h 45 → 23 h 05) : PLAN_NUIT tâche A, oOTA connaît la machine
+- **Demande de l'utilisateur** : « connaître mon ordinateur sur le bout des doigts ». Travail de nuit, sans rien modifier sur le PC (seulement de la lecture).
+- **`outils\carte-machine.ps1`** (lecture seule, UTF-8 avec BOM, 25 s ; 13 s avec `-SansTailles`). Il écrit `connaissances\carte_machine.md` (une ligne par élément, ~740 lignes) et `carte_machine.json`. Contenu : matériel (PC portable, Intel Core i7, 32 Go, NVIDIA 6 Go 6 Go, SSD 512 Go, écran 17,1"), Windows 11 Pro 23H2, 88 programmes (version, éditeur, dossier, **commande pour les lancer**, catégorie devinée : retouche photo, vidéo, bureautique, jeux…), 189 applis du menu Démarrer (AppID → `shell:AppsFolder\…`), 180 raccourcis avec leur cible, 96 pages `ms-settings:` regroupées par thème, 36 panneaux classiques (`.msc`, `.cpl`, taskmgr…), dossiers avec leur taille, lecteurs, démarrage, imprimantes, périphériques, réseau (nom du Wi-Fi seulement, jamais la clé), navigateurs, applications par défaut (.pdf, .mp4, http…). Aucun contenu de fichier, mot de passe, mail ni historique.
+- **`outils\trouver-sur-pc.ps1 -Quoi "…" [-Ouvrir]`** : cherche dans la carte sans tenir compte des accents ni de la casse, avec des synonymes (« retoucher » → retouche, « réglages » → paramètres) et un classement (le nom compte plus que le thème). Il régénère la carte si elle a plus de 7 jours. Avec `-Ouvrir`, il lance le meilleur résultat par `Start-Process -FilePath` (jamais `Invoke-Expression`, car un nom de raccourci pourrait contenir du code). regedit, cmd, powershell et diskpart ne sont jamais ouverts tout seuls. Le premier résultat était juste pour 14 demandes sur 14. Vrai essai : la calculatrice s'est ouverte, puis a été refermée.
+- **Fiches** `connaitre-ma-machine` et `ouvrir-programme-ou-parametre` (index `.goosehints`) ; `enqueter-sur-le-pc` cite la carte comme source de plus.
+- **oOTA** : 2 outils sûrs dans `outils.json` : `ouvrir_sur_pc` (nouveau champ `ouvre_seulement` : simulé pendant le banc, affiché « ouvre seulement une fenêtre ») et `chercher_sur_pc` (lecture). Le tri rapide reconnaît « ouvre / lance X » et « quels logiciels j'ai pour… », ce qui donne 0 s au lieu de 3 à 5 s avec l'IA. Garde-fou : ouvrir un FICHIER précis (« ouvre rapport.docx ») va chez Goose sans fiche. La description de `parametres_windows` précise que « ouvre les paramètres X » veut dire `ouvrir X` : avant, « ouvre les paramètres Bluetooth » lisait seulement l'état du Bluetooth.
+- **Pièges** : sous PowerShell 5.1, `Get-ChildItem -Recurse -Depth 0` fouille TOUT le dossier (plus de 10 min sur le Bureau) ; `String.Normalize()` plante sur un nom de programme au caractère Unicode cassé (SimCity) ; la catégorie d'une appli web Chrome venait de l'éditeur « Google\Chrome » (Gmail rangé dans les navigateurs) ; « (git 31056c6) » dans le nom de Krita le classait en développement.
+- **Banc** (simulé) : avant 65/65 et 17/17 → après **76/76** (11 cas ajoutés) et **23/23** (6 cas ajoutés). Copies : `assistant.ps1.bak-nuit`, `outils.json.bak-nuit`, `banc-essai.json.bak-nuit`, `sauvegarde.ps1.bak-nuit`, `.goosehints.bak-20261112`. `sauvegarde.ps1` copie maintenant aussi `outils\*.ps1` dans `reconstruction\`.
+
+### 11/11/2026 (22 h 30) : idées n°3, 4 et 13 (outils vérifiés, détecteur de boucle, garde-fou) + 2 bugs
+- **Idée n°3** (`assistant.ps1`, `Verifier-Arguments` et `Appel-Dans-Texte`, utilisées par `Lancer-Outil`) : avant de lancer un outil, oOTA vérifie que les paramètres requis sont là et que les valeurs font partie de la liste permise (la casse est corrigée : « Luminosite » → « luminosite »). Si c'est faux, il redemande UNE fois au modèle en lui disant ce qui ne va pas. Si le modèle écrit l'appel comme du texte (`<tool_call>{…}`, `{…}`), oOTA le récupère. S'il n'appelle pas l'outil du tout, oOTA le redemande une fois avant de passer la main à Goose.
+- **Idée n°4** : si le même appel revient 3 fois de suite avec les mêmes paramètres, oOTA ne le lance pas une 3e fois. Il demande au modèle de répondre avec ce qu'il a déjà.
+- **Tests** (faux modèle, rien n'est lancé sur le PC) : 13/13. Banc après les changements : outils **17/17** (« veille cette nuit » et « VLC est installé ? » réussissent maintenant), aiguillage **65/65**.
+- **Idée n°13** (`shell-utf8.cs` → `%LOCALAPPDATA%\oOTA\shell\powershell.exe`, le lanceur de toutes les commandes de Goose) : garde-fou EN DEHORS du modèle. Une commande qui peut détruire (suppression récursive ou avec `*`, `rd /s`, `del /s`, formatage, disques, `reg delete`, suppression dans le registre, arrêt ou redémarrage du PC, `vssadmin`/`bcdedit`/`cipher /w`, vidage de la corbeille, arrêt de processus système, commande cachée en base64) ouvre une fenêtre Oui/Non « oOTA - garde-fou ». Non par défaut ; sans réponse en 2 min = refus. En cas de refus, Goose reçoit « BLOQUÉ PAR LE GARDE-FOU D'oOTA… ». Décisions notées dans `%LOCALAPPDATA%\oOTA\garde-fou.log`. Désactivation possible avec `OOTA_GARDE_FOU=0` (déconseillé). Motifs testés sur 19 commandes dangereuses + 12 commandes normales : 31/31. Essai réel (`Remove-Item` récursif sur un dossier inexistant) : la fenêtre s'est ouverte, l'utilisateur a cliqué Oui, la décision est notée « AUTORISÉ » dans le journal.
+- **22 h 20, garde-fou en français explicite** (demande de l'utilisateur) : la fenêtre dit maintenant en clair CE QUI va être fait et SUR QUOI. Exemples : « SUPPRIMER DÉFINITIVEMENT « C:\…\Projet », avec tous les sous-dossiers et fichiers qu'il y a dedans… », « FORMATER LE DISQUE « D: » », « les fichiers trouvés dans « Téléchargements » (seulement ceux du type « *.tmp ») », la clé du registre visée, « ÉTEINDRE LE PC »… Une phrase par danger (23 règles), la commande exacte en dessous pour information. L'explication est aussi notée dans `garde-fou.log` et renvoyée à Goose en cas de refus. Toujours 31/31 sur les exemples. Essai réel du refus : l'utilisateur a cliqué Non → « BLOQUÉ PAR LE GARDE-FOU », code de sortie 1, rien n'est lancé, « REFUSÉ » noté dans le journal. 22 h 28 : la même suppression n'apparaît plus en double (récursif + joker *), et une note signale les commandes avec `-WhatIf` (seulement simulées). 32/32 sur les exemples ; essai réel avec 2 dangers dans une commande (suppression + redémarrage, en -WhatIf) : 2 lignes affichées, refus correct. Limite : une commande volontairement déguisée peut passer, c'est un filet. Ancien lanceur gardé : `powershell.exe.bak-20261111`.
+- **Bugs corrigés** (signalés par l'autre session) : n°42 (vérifier si un logiciel est installé partait à l'enquête sur le PC) et n°43 (sauvegarde bloquée par `equipe.db` ouverte). Sauvegarde testée : 177 fichiers, `equipe.db` copiée et intacte (`integrity_check` = ok).
+
+### 11/11/2026 (20 h 50 → 22 h 10) : réflexes « mesurer et vérifier au lieu de deviner » (problèmes 40 et 41)
+- **Demande de l'utilisateur** : comme pour la fiche d'enquête, oOTA doit aller chercher les réponses dans le PC par défaut. Les 7 réflexes proposés ont tous été cochés.
+- **1. Heure et date** : nouveau type `mesure`, sujet `horloge` (`$reHorloge`), qui lit l'horloge du PC (~1 s au lieu de ~1 min). `Maintenant` ajoute la date et l'heure aux consignes des types simple, expert et du juge.
+- **2. Calculs** : `Calculer` traduit la phrase en expression (fois, divisé par, plus, moins, %, au carré, racine carrée, virgule) ; seuls les chiffres et les opérateurs sont acceptés avant le calcul PowerShell. « 1234 fois 5678 » donne 7 006 652, « 15 % de 80 » donne 12, « racine carrée de 144 » donne 12.
+- **3. État du PC** : `Mesurer-PC` mesure disque (place libre par lecteur), batterie (%, secteur ou batterie) et RAM utilisée (avec les 5 programmes qui en prennent le plus). « Combien de RAM j'ai » reste à `enqueter-sur-le-pc` (le matériel).
+- **4. PC lent / chauffe / ventilateur** (seulement avec « mon », « j'ai », « en ce moment »… ; une question générale va à l'expert ; un virus va à `diagnostic-securite-windows`) : 2 s de mesure (processeur par programme, RAM, disque, place sur C:, dernier redémarrage), puis qwen3.5:4b explique à partir des chiffres et de repères (70 %, 85 %…). Nouvelle fiche Goose `diagnostic-lenteur-pc`.
+- **5. Tester le code** : `equipe\tester_code.py` reprend `bac_a_sable.py` (mêmes règles de risque). Le Python de l'expert est lancé ; s'il échoue, l'expert corrige 2 fois au maximum. Un code sans assert est lancé pour vérifier qu'il ne plante pas. La consigne code demande maintenant 3 à 5 assert vérifiés à la main.
+- **6. Vérifier les faits** : le juge écrit sa `raison` en premier, puis `fait_faux`, `repond` et `verifier`. Sans cet ordre, il écrivait « Canberra n'est pas la 2e ville » tout en disant que tout allait bien. Un fait douteux déclenche `Rechercher-Internet`, puis une réponse corrigée qui utilise uniquement les chiffres trouvés. Test : 8/8 sur le jeu du juge. « Canberra 407 000 habitants » a été corrigé en 466 566 (Wikipédia, 2023).
+- **7. Ne rien inventer sur l'utilisateur** : `$regleSurToi` ajoutée aux types simple et expert. « Quelle est ma date de naissance ? » donne maintenant « pas trouvée dans le PC », au lieu d'une date inventée.
+- **Problème 40** : `Lancer-Goose` ne fait plus rien avec `-Simuler` (VLC avait été vraiment installé pendant le banc).
+- **Banc** : 11 cas ajoutés à `banc-essai.json`, type `mesure` reconnu par `banc-essai.ps1`. Résultat : aiguillage 65/65, outils 16/17. Le seul raté, « Est-ce que VLC est installé sur mon PC ? », part chez `enqueter-sur-le-pc` à cause de `$reInfoPC` (« mon PC ? ») ; il ne vient pas de ces changements.
+- `sauvegarde.ps1` a échoué, car `equipe.db` est verrouillée par `interface.py` : la copie dans `reconstruction\` a été faite à la main (assistant.ps1, tester_code.py, fiche, .goosehints).
+
+### 11/11/2026 (22 h 00) : liste d'idées (recherche Internet) + idée n°1, outils.json réécrit pour le 4B
+- **Demande** : chercher sur Internet ce que font les autres qui se créent un assistant local, puis réaliser les idées une par une, une par jour.
+- **Liste** : `IDEES_AMELIORATIONS.md` (25 idées, cases à cocher). Quand l'utilisateur dit « NOTE », Claude relit cette liste et propose la prochaine idée pas encore faite.
+- **Idée n°1 faite** : descriptions de `outils.json` réécrites pour le petit modèle. Verbe d'action en tête, « N'utilise PAS cet outil pour… », exemples de phrase → valeur, description pour chaque paramètre. Les commandes ne changent pas. Sauvegarde : `outils.json.bak-20261111`.
+- **Mesure** (premier appel d'outil seulement, rien n'est exécuté, qwen3.5:4b, température 0, les 15 demandes du banc qui ont des paramètres) : avant **13/15** (« Installe VLC » sans aucun appel ; « veille cette nuit » → verifier au lieu de desactiver), après **15/15**. Piège : des exemples trop généraux (« affiche / active X » -> on) ont fait tomber le score à 12/15. Il faut des exemples précis.
+- **Bug trouvé pendant le banc** : avec `-Simuler`, quand l'outil échouait, Goose prenait quand même le relais pour de vrai. VLC 3.0.24 a ainsi été vraiment installé vers 21 h 43. L'autre session l'a corrigé dans `assistant.ps1` (Lancer-Goose s'arrête tout de suite avec -Simuler). À vérifier avec l'utilisateur : la veille sur secteur est sur « jamais », peut-être à cause du banc.
+
+### 11/11/2026 (21 h 15) : identité d'oOTA approfondie + « mon capitaine »
+- **Demande** : oOTA ne savait pas bien dire qui il est. Il doit savoir qu'il est un **assistant de bureau qui sait tout faire** et qui s'entraîne au fur et à mesure en notant tout ce qu'il peut. Il doit aussi toujours appeler l'utilisateur « mon capitaine » (surnom choisi par l'utilisateur).
+- **`oota_identite.md` réécrit** : qui tu es, ta mission d'assistant de bureau (fichiers, documents, rédaction, Internet, PC, enquête, Android, code, réflexion ; « si c'est nouveau, essaie »), comment tu apprends (`!retiens`, fiches, journaux, banc, mémoire de l'équipe), comment tu fonctionnes (juge, experts, équipe, outils), les commandes, tes règles de travail (ne rien inventer, aller chercher dans le PC, pas de « fait » sans preuve, agir sans redemander), comment te présenter (3 à 5 phrases, sans réciter la fiche) et ton style. Les parties « projets à venir », dépassées, sont retirées.
+- **« Mon capitaine »** : écrit dans l'identité, `profil_utilisateur.md`, la consigne de bavardage, la recherche Internet, `.goosehints` et la consigne envoyée à Goose. Il y a aussi un rappel à la fin des consignes, plus un rappel ajouté (sans toucher l'historique) au dernier message de l'utilisateur (`Avec-Style`). Filet sûr dans `Repondre` : les ~120 premiers caractères sont gardés en attente, et s'il n'y a pas « capitaine », la réponse commence par « Mon capitaine, » (`Ajouter-Capitaine`, jamais devant `[AGIR]`).
+- **Corrections au passage** : « tu es qui », « présente-toi », « à quoi tu sers » et « ton rôle » sont reconnus comme des questions sur oOTA. Le juge ne juge plus ces questions (il prenait « je suis ton assistant… » pour du hors-sujet et appelait qwen3:8b). `[AGIR]` est reconnu n'importe où dans la réponse (avant : seulement au début, ce qui faisait travailler qwen3:8b puis qwen3:14b pour rien).
+- **Tests** : « tu es qui ? » et « à quoi tu sers ? » donnent une présentation claire avec « mon capitaine ». « Explique-moi… la RAM » → « Mon capitaine, la RAM est… ». « salut » → « Salut mon capitaine ! ». `!simple quelle est mon adresse IP ?` → `[AGIR]` → Goose → la bonne adresse IP, sans modèle intermédiaire. Banc d'aiguillage 53/53, et 2 cas ajoutés.
+
+### 11/11/2026 (20 h 25) : affichage bizarre et caractères manquants pendant les recherches de Goose
+- **Causes** (mesurées) : 1) Goose lance chaque commande avec `powershell -NoProfile -NonInteractive -Command`, dans un PowerShell caché qui écrit en **ibm850**, alors que Goose lit de l'UTF-8 : é, è, ç, œ devenaient « � » (le profil PowerShell est ignoré à cause de `-NoProfile`, et `HKCU\Console\CodePage` est sans effet, essayé puis retiré). 2) La fenêtre d'oOTA (raccourci, console en ibm850) relisait la sortie UTF-8 de Goose en ibm850 : accents et traits « ─── » abîmés. 3) `Get-Content -Raw` sans `-Encoding UTF8` lisait les fiches sans BOM en ANSI (« EnquǦter »).
+- **Corrections** : lanceur `shell-utf8.cs`, compilé en `%LOCALAPPDATA%\oOTA\shell\powershell.exe`, qui ajoute `[Console]::OutputEncoding=UTF8` devant la commande puis lance le vrai PowerShell. `GOOSE_SHELL` pointe dessus (`config.yaml` + variable utilisateur). `assistant.ps1` passe sa propre sortie en UTF-8 dès le démarrage. `-Encoding UTF8` ajouté aux lectures de fiches (`assistant.ps1`, `.goosehints`). `enquete.ps1` écrit en UTF-8 même quand il est lancé par un autre PowerShell.
+- **Tests** : dans Goose, `'é è ç œ à'`, « Équipe IA.lnk » et la commande imbriquée `enquete.ps1` (« Mémoire vive », « 6 cœurs ») s'affichent correctement. Test complet d'oOTA dans une console ibm850 : tout est lisible. Banc d'aiguillage 53/53.
+- **Reste** : un programme non-PowerShell lancé par une commande (ex. `ipconfig`, `winget`) peut encore sortir ses accents en ibm850. Les scripts .ps1 des fiches doivent commencer par `[Console]::OutputEncoding = [Text.Encoding]::UTF8`.
+
+### 11/11/2026 (19 h 40) : oOTA enquête lui-même sur le PC (au lieu de recevoir la réponse)
+- **Demande de l'utilisateur** : ne pas écrire son nom dans oOTA, mais qu'il se débrouille comme Claude : fouiller l'ordinateur, recouper les sources, et ça pour n'importe quel sujet.
+- **Nouvelle fiche `enqueter-sur-le-pc`** + script `enquete.ps1` (UTF-8 avec BOM), avec `-Sujet identite|materiel|systeme|reseau|logiciels`. Il rassemble toutes les sources (compte Windows, compte Microsoft, Office, Git, profils Chrome/Edge, CIM, registre…) en lignes « source : valeur ». La fiche apprend la méthode : choisir le sujet, lancer le script, recouper (2 sources = sûr), chercher ailleurs si besoin, puis répondre avec les sources et le niveau de confiance.
+- **Aiguillage** : une question sur soi ou sur son PC (nom, mail, RAM, processeur, IP…) → action + `enqueter-sur-le-pc` (tri rapide + consigne de `Classer`). En réponse directe, si la réponse est dans le PC, le modèle répond `[AGIR]` et oOTA passe **tout seul** la main à Goose. Même chose si la réponse prétend avoir agi. L'ancien message « retape avec !goose » est supprimé.
+- `profil_utilisateur.md` ne contient plus le nom : il ne sert qu'à `!retiens`. Le garde-fou de `Corriger` compare maintenant les 3 premières lettres des mots (« ficgeir » = « fichier »), au seuil de 40 %. Nouveau garde-fou : un renommage, une copie ou une suppression de fichier n'a jamais de fiche (sauf les doublons).
+- **Tests** : banc d'aiguillage 53/53. « comment je m'appelle et quel est mon nom de famille ? » → Goose lance l'enquête et recoupe compte Windows, compte Microsoft, nom du PC et Chrome : « Prénom Nom, sûr ». `!simple quel est le modèle exact de mon ordinateur ?` → `[AGIR]` → Goose → « PC portable».
+- Reste à faire : Goose affiche mal les accents des sorties de commandes (page de code de la console). Le modèle comprend quand même.
+
+### 11/11/2026 (19 h 15) : juge IA sur les réponses directes
+- **Demande de l'utilisateur** : quand la réponse de qwen3.5:4b est à côté de la plaque, un juge IA la repère et une IA plus forte reprend la question toute seule.
+- **Ajout** (`assistant.ps1`) : fonction `Juger-Reponse`, placée avant `Traiter`. D'abord des règles sûres (réponse vide, « euh non », « pardon, c'est… » = il se contredit), puis qwen3.5:4b en juge (JSON `repond`/`raison`, température 0, ~1,5 s). Bloc `simple` hors bavardage : réponse refusée → **qwen3:8b** reprend avec le même message système (profil + règle sans outil), puis **qwen3:14b** si elle est encore refusée. Pas de juge avec `!modele`. Chaque refus est noté `juge-refus` dans `oota-reponses.jsonl`. En cas d'erreur du juge, la réponse est gardée.
+- **Vérifié** : 6/6 sur un jeu de test (3 mauvaises réponses refusées, dont les vraies de 16 h 48 ; 3 bonnes acceptées) ; banc d'aiguillage 51/51.
+- **Limite constatée** : le juge 4B voit bien le hors-sujet et le bafouillage, mais pas toujours une erreur de fait subtile (« Canberra, seconde ville du pays » accepté).
+
+### 11/11/2026 (19 h) : « il répond à côté de la plaque » (revue des conversations)
+- **Constats** (fichier `oota-reponses.jsonl` + mission n° 6 de l'équipe) : en réponse directe, qwen3.5:4b **inventait** un nom, un prénom et une date de naissance, et **prétendait avoir agi** (« j'ai rouvert ton profil », « la copie est terminée ») alors que ce mode n'a aucun outil. `Corriger` **répondait** à la question au lieu de la corriger (« Tu sais comment je m'appelle ? » → « Je ne connais pas votre nom… ») et passait de « je » à « vous ». « Tu peux lancer les commandes » partait en discussion. L'équipe a mis 3 min pour « comment je m'appelle », parce que Goose écrivait `powershell -Command "$env:USERNAME"` dans un shell qui est déjà PowerShell (le `$env` est remplacé avant et la commande casse).
+- **Corrections** : nouveau fichier `profil_utilisateur.md`, relu à chaque question et injecté dans les réponses directes et expertes, plus la commande `!retiens <info>` pour l'enrichir. Les réponses directes ont une règle « tu n'as aucun outil, n'invente rien, sinon renvoie vers !goose », et un avertissement jaune s'affiche si la réponse prétend avoir agi. Tri rapide : question sur soi → réponse directe ; « lance les commandes », « vas-y » ou « fais-le » après une action → Goose. `Corriger` est protégé : il garde la phrase d'origine si la correction passe au « vous », perd le « ? » ou partage moins de 25 % des mots. `.goosehints` : ne jamais envelopper une commande dans `powershell -Command`, et des indications pour trouver le nom de l'utilisateur.
+- **Tests** : banc d'aiguillage 47/47, plus 4 nouveaux cas ajoutés à `banc-essai.json`. « comment je m'appelle ? » → « Prénom Nom ». La date de naissance n'est plus inventée, et une demande de copie en réponse directe renvoie vers !goose.
+
+### 11/11/2026 (17 h) : « oOTA dit qu'il ne peut pas se connecter à Internet »
+- **Cause** : la recherche marchait (résultats DuckDuckGo avec Penélope Cruz), mais la consigne ne disait pas au modèle que c'est oOTA qui venait de chercher : qwen3.5:4b répondait « je n'ai pas accès à Internet, j'utilise les données que vous m'avez fournies ».
+- **Corrections** : consigne explicite (« oOTA VIENT DE FAIRE la recherche… ne dis jamais que tu n'as pas accès à Internet ») ; requête courte fabriquée par le modèle (les nombres de la question sont gardés) ; si rien n'est trouvé, le modèle doit le dire au lieu d'inventer ; `recherche.ps1` passe par **l'interface de Wikipédia** quand DuckDuckGo bloque (page « anomaly » après 2 ou 3 recherches rapprochées ; Bing et Mojeek bloquent aussi) ; nouvelle fonction `Rechercher-Internet` (lecture de la 1re page, extraction de faits, 2e recherche si une partie manque).
+- **Escalade automatique** (demande de l'utilisateur) : si l'extraction des faits ne donne rien de satisfaisant (pas de fait nouveau, ni réponse complète, ni nouvelle piste), oOTA passe tout seul au modèle au-dessus : qwen3.5:4b → qwen3:8b → qwen3:14b. Une fois monté, il y reste pour la suite de la question (le 4B revenu au 2e tour comptait le frère comme une sœur), et la réponse finale est écrite par ce modèle.
+- **Vrai coupable trouvé** : le tri des passages de la page gardait les lignes qui répètent le titre (« Pirates des Caraïbes… », box-office, références). Maintenant un mot présent dans plus de 5 % des lignes ne compte plus, les mots rares pèsent plus, et les références et doublons sont retirés. Les lignes gardées vont jusqu'à 900 caractères (la phrase sur la famille était coupée à 400). DuckDuckGo injoignable → secours Wikipédia aussi.
+- **Résultat** sur la question de l'utilisateur (DuckDuckGo bloqué, donc Wikipédia seulement) : Penélope Cruz, une sœur Mónica, un frère Eduardo, une demi-sœur Salma (faits justes), en 183 s avec escalade jusqu'à qwen3:14b. Défaut restant : la phrase finale annonce « trois sœurs » en n'en citant que deux. Diagnostic : variable `OOTA_DEBUG_WEB=1`.
+
+### 11/11/2026 (17 h) : réponses directes à côté de la plaque (salutations, nom)
+- **Problème** : « salut comment ça va ? » → long paragraphe sur les fiches, le conseil d'IA, les « frais cachés » ; « Comment s'appelle-t-on ? » → « oOT**a**… euh non, pardon… ». Cause : qwen3.5:4b recevait toute la fiche `oota_identite.md` même pour une salutation et la récitait, et la consigne « exactement oOTA, petit o minuscule, jamais OTA » le faisait épeler et bafouiller.
+- **Correction** (`assistant.ps1`, type `simple`) : salutation ou petite discussion (moins de 60 caractères, bonjour/salut/merci/ça va/ok…) → consigne courte **sans l'identité**, 1 ou 2 phrases, 120 tokens max, 4 derniers messages. Autres questions simples : consigne du nom réduite à « Tu t'appelles oOTA » + « ne parle de toi que si la question porte dessus ». Sauvegarde : `assistant.ps1.bak`.
+- **Vérifié** : « salut comment ça va ? » → « Salut ! Ça va bien… Comment se passe ton jour ? » (4 s) ; « Comment t'appelles-tu ? » → « Je m'appelle oOTA. » ; banc 47/47 aiguillage, 17/17 outils.
+- **Non fait, à la demande de l'utilisateur** : prénom dans l'identité, mise à jour de `oota_identite.md` (l'équipe et l'interface y sont encore « à venir »).
+
+### 11/11/2026 (10 h 45 → 16 h 30) : plan d'améliorations, étapes 3 à 6 + vérification
+- **Étape 3** (outils) : `outils.json` (parametres_windows, lister_jeux_installes, installer_logiciel, mise_en_veille, taille_projet_ia, chercher_documents) + `Lancer-Outil` dans `assistant.ps1` (appel d'outils d'Ollama, qwen3.5:4b ; relais Goose + fiche si échec ; option `-Simuler`). Nouveaux scripts `mise-en-veille\veille.ps1` et `taille-projet-ia\taille.ps1` (UTF-8 avec BOM). Banc outils **17/17** ; jeux 8 s (Goose 40 s), luminosité 9 s (21 s), VLC 15 s (24 s). Bug n°32 corrigé (`installer.ps1 -Verifier` par nom).
+- **Étape 4** (code exécuté) : `equipe\bac_a_sable.py`. Problèmes n°33 (exemple sans tests exécuté) et n°34 (tests faux) traités : seul le code avec tests est lancé, jamais s'il touche au PC ; chaque `assert` est vérifié séparément (toutes les erreurs d'un coup) ; historique des échecs donné à l'agent ; code réparti sur 2 sous-tâches assemblé ; bloc de code coupé lu quand même (limite des corrections 900 → 1 800 tokens). Essai « deepseek-r1 corrige quand un échec revient » : délai de 600 s dépassé → abandonné. Test ciblé sur le vrai code Luhn : **14/20 → 18/20** tests réussis, mais phi4 invente à chaque fois un nouveau numéro d'exemple faux : l'équipe voit et corrige en partie, pas entièrement (limite du modèle).
+- **Étape 5** (sans agent Documents) : 1er essai, synthèse sans le cas documenté (n°35) → tri des passages par qwen3.5:4b + section « Ce que disent tes documents ». 2e essai : le cerveau cite lui-même Hola VPN / JOURNAL_DU_PROJET.md, confiance « Moyen ». 12 appels au lieu de 13, mais pas de gain de temps mesurable (vitesse 2,4 tokens/s au lieu de 3,7 : Chrome occupait le processeur).
+- **Étape 6** : 14 raccourcis rangés dans `Anciens raccourcis\`, 7 gardés ; LISEZ-MOI mis à jour.
+- Tests de l'équipe (base de test, critères adaptés : `plan_utile`, `code_teste`, `documents_cites`) : 5/7 au 1er passage ; mission 1 refaite réussie (documents cités). Rapport complet : `amelioration\rapports\ameliorations-2026-11-11.md`.
+- **Vérification finale** : aiguillage **47/47** (tri 1 s en moyenne), outils **17/17**, Goose **13/14** (départ 9/12). Bug introduit puis corrigé : le paramètre `-Outils` du banc écrasait la variable `$outils` (casse ignorée par PowerShell, même piège que `$Expert`) → renommée `$outilsUtilises`.
+
+### 11/11/2026 (9 h 50 → 10 h 45) : plan d'améliorations, étapes 0 à 2 bis (PLAN_AMELIORATIONS.md)
+- **Étape 0** : sauvegarde `sauvegarde-2026-11-11_0951.zip` ; copies `.bak` / `.avant-plan.bak` des fichiers modifiés. Banc de départ : aiguillage **29/29** (~7 s par question), Goose **9/12** (échecs déjà connus : `jeux-seul`, `disque` — le 4B a répondu « 0 Mo libre » alors qu'il reste 42 Go —, `telephone` > 300 s).
+- **Étape 1** : Ollama était déjà passé en **0.40.16** (la mise à jour téléchargée s'est installée au redémarrage d'Ollama). Signature « Ollama Inc. » valide. qwen3.5:4b : 23,6 tokens/s, 100 % GPU. phi4:14b **sans** `LLAMA_ATTN_ROT_DISABLE` plante toujours (0xc0000409) → la variable reste. Les 5 modèles de l'équipe passent `--tester-modele` (2,7 à 3,5 tokens/s).
+- **Étape 2** (tri plus rapide) : `Trier-Rapide` (mots-clés sûrs, décision en ~0 s sans IA) passe avant l'IA ; `Corriger` n'est appelé que s'il y a des fautes, repérées par le **correcteur d'orthographe de Windows** (ISpellChecker fr-FR, nouveau fichier `orthographe.cs`, compilé une fois dans `%LOCALAPPDATA%\oOTA\orthographe.dll`). Piège : il ne connaît pas « Explique-moi » → les mots à trait d'union sont vérifiés partie par partie. Banc : 37/37.
+- **Étape 2 bis** (une seule IA par défaut) : nouveau type **expert** + fichier `experts.json` (code → phi4:14b, maths → deepseek-r1:14b, rédaction → gemma4:12b, explication → qwen3:14b). Le conseil ne part que pour un vrai choix personnel, l'équipe seulement avec `!equipe`. Nouveau préfixe `!expert`. Mesures : phi4 a réussi 2/2 codes exécutés (≈225 s) contre 1/2 pour qwen3:14b (≈160 s) ; deepseek-r1 sans réflexion résout le problème des trains (≈300 s). Une explication de 1 400 tokens prenait **489 s** : réponses limitées à ~300 mots → **148 s** (explication) et **165 s** (code). Banc : **47/47**, tri moyen **1 s** par question (contre ~7 s).
+
+### 11/11/2026 (8 h 40 → 9 h 40) : phi4:14b réparé et intégré à l'équipe
+- **Cause trouvée** (problème n°26) : phi4 plantait (0xc0000409) à cause de la « rotation d'attention » que llama-server applique au cache compressé `q8_0`. Ce n'était ni le fichier ni la carte graphique. Les tests ont été faits sur un 2e Ollama temporaire (port 11500) : il plante avec `q8_0`, mais marche avec `f16` ou avec la rotation désactivée.
+- **Correction** : variable utilisateur `LLAMA_ATTN_ROT_DISABLE=1`, puis relance d'Ollama (pas du PC). Le code de l'équipe n'a pas changé : phi4 reprend sa place d'agent Technique, et le repli vers qwen3:14b reste en place.
+- **Mesures** : phi4 tourne à 3,6 tokens/s, 41 % GPU (10,2 Go chargé). qwen3.5:4b n'a pas bougé : 24,7 tokens/s, 100 % GPU.
+- **Mission de contrôle** (fonction IPv4 + 3 tests, base de test, 2 859 s ≈ 48 min) : phi4 a fait 4 étapes (2 sous-tâches et 2 corrections) sans planter. La synthèse est complète.
+- **Code de l'équipe vérifié** sur 14 cas : 12 sont bons, mais 2 sont faux à cause de `isdigit()`. Une adresse avec un chiffre arabe-indien (« 1.2.3.٣ ») est acceptée, et « ² » fait planter la fonction (ValueError). Il faudrait ajouter `octet.isascii()`. Leçon : il faut toujours relire et tester le code de l'équipe.
+- Fiche `installer-modele-ollama` mise à jour : vérifier `LLAMA_ATTN_ROT_DISABLE` si un modèle plante au chargement.
+
+### 11/11/2026 : mesure de la place occupée sur le disque
+- Le projet complet prend **≈ 59,4 Go**, dont 54,4 Go pour les modèles. Il reste 34,6 Go de libre sur C:. Le détail est dans la section 3, « Place occupée sur le disque ».
+- Une mise à jour d'Ollama est déjà téléchargée (`AppData\Local\Ollama\updates_v2\…\OllamaSetup.exe`, 1,7 Go), mais elle n'est pas encore installée.
+- Nouvelle fiche `taille-projet-ia`, qui refait cette mesure. Elle est ajoutée à `.goosehints` et copiée dans `reconstruction\`.
+
+### 11/11/2026 (00 h 45 → 7 h) : l'équipe d'IA dirigée par oOTA (MISSION_EQUIPE_IA.md, étapes 1 à 11)
+- Nuit en autonomie, avec l'accord donné à l'avance par l'utilisateur. Rien supprimé, pilotes NVIDIA non touchés, pas de redémarrage. Rapport complet : `amelioration\rapports\equipe-2026-11-11.md`.
+- **Modèles** (noms vérifiés sur registry.ollama.ai, un par un, espace disque vérifié, PC gardé éveillé) : `qwen3:14b`, `deepseek-r1:14b`, `phi4:14b`, `gemma4:12b` (Gemma 4 existe en 12B), `llama2:13b` (aucun Llama récent entre 12 et 14B). ~40 Go, 77 → 35 Go libres. Vitesses : 3,3 à 4,2 tokens/s, ~41-46 % GPU.
+- **phi4:14b ne se charge pas** avec Ollama 0.40.15 (problème n°26) : remplacé automatiquement par qwen3:14b pendant les missions, et signalé dans la réponse.
+- **Nouveau dossier `equipe\`** (Python standard, sans LangGraph) : moteur `oota_equipe.py`, `ressources.py` (un seul gros modèle chargé à la fois), `memoire.py` (SQLite `equipe.db`), interface web `interface.py/.html` (127.0.0.1:8765, 7 onglets), `roles.json` (profils complet et léger), `tests_equipe.py`, `installer_modeles.ps1`, `demarrer.ps1` / `arreter.ps1`, `LISEZ-MOI.md`. Raccourci « Équipe IA ».
+- **assistant.ps1** (copie `assistant.ps1.bak`) : type `mission`, `!equipe`, `!modele <nom>`, 2 filets de sécurité. Banc d'aiguillage **29/29** (22 anciens + 7 nouveaux ; une régression « télétravail » trouvée puis corrigée).
+- **Tests de collaboration** (14B, mémoire réelle) : **5/5** (analyse, programmation, contradiction, synthèse, ressources) en 75 min, ~23 à 28 min par mission. 1505 relevés indépendants de `/api/ps` : jamais plus d'un gros modèle chargé. Le code des missions a été exécuté pour de vrai : nombres premiers OK ; Luhn : fonction correcte mais un numéro de test « valide » inventé était faux, et personne dans l'équipe ne l'a vu.
+- Test 5 (mémoire après redémarrage) préparé : souvenir n°1 dans `equipe.db`, à faire par l'utilisateur.
+- Problèmes n°22 à 29 ajoutés (score de la mémoire, aiguillage, placement GPU, Goose et 120 s, phi4, deepseek qui imite « […] » et réfléchit malgré `think:false`, taille fausse de gemma4).
+- Fiches Goose : `equipe-ia` et `installer-modele-ollama` (index `.goosehints`). Copie `reconstruction\` rafraîchie (avec `reconstruction\equipe\`).
+
+### 11/11/2026 (00 h 30) : dossier renommé en « Assistant oOTA » + aiguillage 22/22
+- Dossier `All projects\Assistant Goose` renommé en `All projects\Assistant oOTA` (par Claude Code, oOTA et Goose fermés : impossible tant qu'un programme tourne dedans).
+- Chemins corrigés : `assistant.ps1`, `banc-essai.json`, LISEZ-MOI, MISSION_EQUIPE_IA, ce journal (sauf les entrées historiques), 13 raccourcis .lnk (Bureau `oOTA.lnk` + 12 dans le dossier), `.goosehints`, `config.yaml` de Goose, fiches `conseil-ia` et `chercher-documents`, `GooseConnaissances\index.json` (51), `CLAUDE.md`, réglages et mémoire de Claude Code, copies `reconstruction\`. Non modifiés : anciens rapports du banc et `banc-dernier.json` (archives, réécrits au prochain banc). Aucune tâche planifiée ni démarrage automatique ne pointait vers le dossier.
+- `.goosehints` : 2 règles ajoutées : Goose ne peut pas renommer le dossier d'oOTA (dire de fermer oOTA et demander à Claude Code) ; ne jamais écrire « OK » sans preuve (`-ErrorAction Stop` puis vérification réelle).
+- Aiguillage : le filet « réglages Windows » réagissait au mot « son » de « son dossier » (→ `\b(le|du|au|ce) son\b`) ; le repère « projet » de `Corriger` ne contient plus le chemin (le modèle en faisait un ordre) ; `Corriger` garde la personne (« mon PC » devenait « ton ordinateur ») ; nouveaux filets : phrase sur oOTA sans verbe d'action → simple, « combien / quels jeux » → `lister-jeux-installes`.
+- Banc d'aiguillage : 17/19 → 19/19, puis 3 tests ajoutés (renommer avec fautes, supprimer un dossier « démarrage », monter le son) → 22/22.
+
+### 10/11/2026 : bug des guillemets dans les demandes envoyées à Goose
+- Problème : une demande contenant un chemin entre guillemets avec un espace (ex. `"C:\Users\<utilisateur>\Desktop\All projects"`) plantait avec `error: unexpected argument 'projects ...' found`.
+- Cause : PowerShell 5.1 n'échappe pas les `"` quand il passe un texte à un .exe ; la demande était coupée en plusieurs arguments pour `goose.exe`.
+- Correction : `assistant.ps1`, fonction `Lancer-Goose` : les `"` sont échappés en `\"` (règles Windows) avant `-t`. Testé : la phrase arrive entière en un seul argument.
+- Mauvaise fiche imposée : « renomer le ficgeir dur projet » partait avec la fiche `parametres-windows`. Ajouts : le filet « réglages Windows » ne se déclenche plus pour renommer/copier/déplacer/supprimer/créer un fichier ou dossier, et un garde-fou retire `parametres-windows` si l'aiguilleur la choisit quand même pour ce genre de demande.
+- `Corriger` ajoutait « du projet oOTA » partout (« supprime le dossier Musique » → « … du projet oOTA », « mets le thème sombre » partait en réponse directe). Le repère « projet = oOTA » n'est plus donné que si la demande parle de projet / toi / oOTA, et la consigne « n'ajoute jamais de mot absent » a été ajoutée.
+- Ajouts faits dans la même soirée par une autre session Claude : fonction `Corriger` (réécrit la demande avant `Classer` et affiche « (compris : …) »), règle de fiche « renommer/déplacer = aucune, dans le doute aucune », message d'origine transmis à Goose, `num_ctx` 16384 dans `Corriger` (4096 faisait recharger le modèle), 3 lignes dans `.goosehints` (où est le projet, comprendre les fautes de frappe, vérifier avant de renommer un dossier). Banc d'aiguillage avant le repère conditionnel : 17/19 (échecs : « je parle de toi oota » → action + parametres-windows ; « Combien de jeux j'ai sur mon PC ? » → simple).
+- Renommage `Assistant Goose` → `Assistant oOTA` échoué à 00 h 10 : `Move-Item` refusé (« utilisé par un autre processus », oOTA tournait depuis ce dossier), mais la commande de Goose affichait « OK » quoi qu'il arrive, et Goose a annoncé un succès.
+- Tests en mode `-Test` : renommage du projet → Goose sans fiche ; suppression de dossier → sans fiche ; thème sombre, luminosité, Bluetooth → `parametres-windows`. Piège pour les tests : passer une phrase avec `"` à `powershell -File` la coupe aussi, il faut écrire `\"`.
+
+### 10/11/2026 (23 h 55) : oOTA sait enfin qui il est
+- Problème signalé par l'utilisateur : « tu penses quoi de mon projet oOTA ? » puis « je parle de toi, oOTA ». Réponses complètement à côté : le conseil a répondu « je suis Qwen3.5 d'Alibaba », « qu'est-ce que oOta, un outil de récupération de données ? », avec du jargon d'entreprise (« objectif métier »). Qwen et Gemma se sont disputés sur leur identité, et le juge en a fait « un désaccord fondamental ».
+- Causes : (1) les agents du conseil n'avaient aucune identité oOTA ni aucune description du projet ; (2) le conseil ne recevait pas la conversation, donc « je parle de toi » n'avait aucun sens pour lui ; (3) une question sur soi-même était envoyée en débat.
+- Corrections :
+  - nouveau fichier `oota_identite.md` (qui est oOTA, son fonctionnement, ses points forts, ses limites, les projets à venir, son style : tutoiement, simple, sans jargon). Il est lu par la réponse directe, par les deux agents du conseil et par le juge ;
+  - consigne : « ne te présente jamais comme un modèle d'Alibaba ou de Google, ne débats jamais de l'identité des modèles » ;
+  - aiguillage : une question sur oOTA ou sur le projet passe en réponse directe (consigne + filet de sécurité par mots-clés) ;
+  - le conseil reçoit les 4 derniers messages (option `-Contexte`), et sa réponse est gardée dans l'historique et notée dans `oota-reponses.jsonl`.
+- Effet de bord corrigé : « Retrouve dans mes documents… » partait vers Internet, d'où une nouvelle consigne et un filet de sécurité vers « action ».
+- Tests : la même question donne maintenant un avis concret (ce qui marche, les limites, 2 idées). Le conseil répond au nom d'oOTA et connaît le projet. Banc d'aiguillage : **19/19**, avec 2 nouveaux cas sur oOTA lui-même.
+
+### 10/11/2026 (22 h 50) : premier vrai test d'oOTA en mode action
+- « Combien de jeux j'ai ? » : ✅ réussi. oOTA a imposé la fiche `lister-jeux-installes`, Goose l'a suivie et a trouvé 3 jeux (Overcooked, No Man's Sky, Spacewar).
+- « Retire la mise en veille » : ❌ Goose a tourné en rond, en inventant une dizaine de commandes `powercfg` invalides (aucune n'a rien modifié).
+- Correction : veille désactivée par Claude avec `powercfg /change standby-timeout-ac 0` et `hibernate-timeout-ac 0`, sur secteur uniquement (sur batterie, la veille reste à 10 min). Valeurs d'origine sur secteur : veille 15 min, veille prolongée 180 min.
+- Nouvelle fiche `mise-en-veille` (désactiver / réactiver / vérifier), ajoutée à l'index de `.goosehints`.
+- Leçon : sans fiche, le modèle 4B invente des commandes. Chaque nouvelle tâche système mérite une fiche.
+
+### 10/11/2026 (23 h) : autonomie sur les paramètres Windows
+- But : qu'oOTA règle seul les paramètres, sans l'aide de Claude.
+- Nouvelle fiche `parametres-windows`, avec des commandes testées sans admin sur ce PC : luminosité (WMI), thème sombre/clair (registre HKCU), écran éteint (powercfg), mode d'alimentation, volume (SendKeys), notifications, Wi-Fi (netsh), fond d'écran (SystemParametersInfo), fuseau horaire (Set-TimeZone), et les liens `ms-settings:` pour ouvrir chaque page.
+- Nouvelle règle dans `.goosehints` : « N'INVENTE JAMAIS une commande ». Si la commande est inconnue, chercher d'abord sur Internet ; après 2 échecs, changer de méthode ; après 3 échecs, s'arrêter et expliquer.
+- Fiche `mise-en-veille` : ajout de l'ouverture de la page Paramètres pour montrer le résultat (`explorer.exe "ms-settings:powersleep"` ; `Start-Process` échouait).
+- Test de routage : 6 demandes de réglages sur 6 envoyées vers la bonne fiche.
+- Limite connue : oOTA ne clique pas dans les fenêtres (modèle trop petit pour piloter l'écran) ; il passe par des commandes, ce qui revient au même. Bluetooth, Windows Update et la sécurité n'ont pas de commande simple sans admin.
+
+### 10/11/2026 (23 h 30) : boîte à outils complète des paramètres
+- Nouveau script `~\.agents\skills\parametres-windows\parametres.ps1`, environ 40 actions sans admin. Chacune fait le réglage, le relit et affiche « Avant -> Après » :
+  - système : luminosité (WMI), volume précis et muet (API audio Windows CoreAudio), extinction de l'écran, veille, mode d'alimentation, notifications, presse-papiers ;
+  - appareils : **Bluetooth** on/off (API Windows.Devices.Radios, sans admin), souris (vitesse, boutons, molette), imprimante par défaut ;
+  - réseau : **Wi-Fi** on/off, **mode avion**, réseaux connus, connexion et déconnexion ;
+  - personnalisation : thème, transparence, fond d'écran, barre des tâches (alignement, recherche, widgets, vue des tâches, secondes), icônes du bureau ;
+  - Explorateur : extensions, fichiers cachés ;
+  - applications au démarrage (HKCU, via StartupApproved) ;
+  - fuseau horaire, format régional, mode jeu, confidentialité (localisation, webcam, micro) ;
+  - `ouvrir "<page en français>"` vers environ 70 pages `ms-settings:` ; `etat` (résumé) ; `liste` (aide).
+- Tests réels avec retour à l'état d'origine : volume, souris, luminosité, thème sombre et Bluetooth. Tous OK et vérifiés.
+- Fiche `parametres-windows` réécrite : elle appelle le script au lieu de recopier des commandes.
+- Filet de sécurité dans oOTA : si une demande d'action contient un mot-clé de réglage et qu'aucune fiche n'a été choisie, la fiche `parametres-windows` est imposée. Test de routage : 12 demandes de réglages sur 12.
+- Pas couvert par une commande (la page Paramètres est alors ouverte) : éclairage nocturne, résolution et mise à l'échelle, sortie audio par défaut, ne pas déranger, Windows Update, Defender et pare-feu (admin).
+
+### 10/11/2026 (23 h 15) : installation de PowerToys et nouveau script d'installation
+- Demande à oOTA : « installe PowerToys ». La fiche `installer-logiciel-verifie` a bien été choisie, mais Goose a bloqué pour 3 raisons :
+  1. il a pris `PowerToysSetup` (machine, admin) au lieu de `PowerToysUserSetup` (utilisateur) ;
+  2. chaque commande shell de Goose est un nouveau PowerShell, donc `$downloadDir` était vide à la commande suivante (chemin cassé, que Goose a cru être un problème de permission) ;
+  3. le fichier fait 324 Mo et Goose coupe chaque commande à 120 s.
+- Installation faite par Claude avec **winget** : `winget install --id Microsoft.PowerToys --exact --scope user --silent`. Empreinte vérifiée par winget. **PowerToys 0.102.3101** est installé dans `%LOCALAPPDATA%\PowerToys`.
+- Nouveau script `~\.agents\skills\installer-logiciel-verifie\installer.ps1` :
+  - `-Rechercher`, `-Verifier`, `-Installer` (en **arrière-plan**, PC gardé éveillé, en version utilisateur puis repli sans `--scope`), `-Etat` (suivi), `-Desinstaller` ;
+  - journaux dans `%LOCALAPPDATA%\oota_installations` ;
+  - fiche réécrite : tout en une seule commande, ne jamais télécharger soi-même.
+- Reste laissé par Goose : `Downloads\PowerToys\PowerToysSetup-…-x64.exe` (0 octet) et le dossier vide `C:\Temp\PowerToys`, à supprimer.
+
+### 10/11/2026 (23 h 40) : leçons générales et fiche PowerToys
+- Les 3 erreurs de l'installation de PowerToys deviennent des **règles générales** dans `.goosehints`, valables pour toutes les tâches et pas seulement les installations :
+  1. chaque commande shell est un nouveau PowerShell, donc les variables sont perdues : tout mettre en une seule commande ; un chemin qui commence par « \ » signale une variable vide, pas un problème de droits ;
+  2. une commande est coupée après 120 s : les longs travaux passent par `Start-Process` avec un `.log`, puis une vérification toutes les 30 s ; les installations passent toujours par `installer.ps1` ;
+  3. entre une version « utilisateur » et une version « machine », prendre la version utilisateur.
+- Nouvelle fiche **`powertoys`**, faite à partir de la version réellement installée (0.102). Elle contient :
+  - la gestion des modules avec `PowerToys.Settings.CLI.exe list/enable/disable` (testé) ;
+  - Image Resizer CLI, File Locksmith CLI (testé : trouve bien les processus qui bloquent un fichier), Awake (`--time-limit`), Advanced Paste CLI (`image-to-text`, `plain-text`, conversions), FancyZones CLI ;
+  - le tableau des **raccourcis réellement configurés**, lus dans `%LOCALAPPDATA%\Microsoft\PowerToys\*\settings.json`.
+- Test de routage : 5 demandes PowerToys sur 5 envoyées vers la fiche (redimensionner, fichier bloqué, extracteur de texte, garder éveillé, raccourcis).
+- À savoir : TextExtractor (OCR, Win+Maj+T) est désactivé par défaut ; FancyZones n'a pas encore de disposition (ouvrir l'éditeur une première fois).
+
+### 10/11/2026 : cahier des charges de l'équipe d'IA (rien exécuté)
+- Nouveau document `MISSION_EQUIPE_IA.md` : la mission « système multi-IA avec orchestrateur central », complétée pour l'intégrer au projet.
+- Décision : **oOTA devient le chef d'orchestre**. Nouveau type d'aiguillage `mission` (et `!equipe`). L'équipe (qwen3:14b, deepseek-r1:14b, phi4:14b, Gemma ~12B, Llama) travaille un modèle à la fois. Goose reste le seul à agir sur le PC, et `conseil.ps1` reste le mode rapide.
+- Choix prévus : Python standard sans LangGraph, mémoire SQLite, interface web sur 127.0.0.1:8765, tests ajoutés au banc d'essai.
+- Points relevés : la carte est une NVIDIA 6 Go. Un 14B (~9 Go) ne tient pas en entier dans 6 Go, donc compter ~3 à 6 tokens/s et ~45 à 50 Go de disque.
+- Statut : **à exécuter plus tard**, étape par étape, avec un point d'arrêt après chacune.
+
+### 10/11/2026 (23 h 30) : système d'amélioration continue (dossier `amelioration\`)
+- **Journal des échecs** (`journal-echecs.ps1`) : il lit les sessions Goose (`goose session export --format json`) et les réponses directes d'oOTA (nouvelle fonction `Noter` dans `assistant.ps1`, fichier `donnees\oota-reponses.jsonl`). Il repère les refus, les outils inventés, les commandes en erreur, les boucles, les réponses qui ne sont pas en français et les corrections de l'utilisateur. Premier rapport : 14 demandes sans incident sur 25 (56 %). Principal défaut trouvé : Goose appelait les fiches comme des outils, d'où une consigne ajoutée dans `.goosehints`.
+- **Banc d'essai** (`banc-essai.ps1` + `banc-essai.json`) : 17 questions d'aiguillage, avec **17/17** pour oOTA, et 12 tâches Goose en lecture seule, avec **10/12** puis 11/12 après correction. Le banc a tout de suite détecté une régression : le nouvel outil documents était utilisé pour chercher un fichier par son nom. C'est corrigé. Échec restant : `jeux-seul`, quand Goose est utilisé sans oOTA et ne lit pas la fiche ; via oOTA, ça réussit.
+- **Base de connaissances** (`connaissances.py`) : modèle `nomic-embed-text` et `pypdf`. Index de 494 fichiers (3 030 passages) du Bureau, de Documents et de Téléchargements, dans `%LOCALAPPDATA%\GooseConnaissances`. La mise à jour est incrémentale, environ 7 min pour 100 PDF. Nouvelle extension MCP `documents` (outil `chercher_documents`) et nouvelle fiche `chercher-documents`.
+- **Sauvegarde** (`sauvegarde.ps1`) : zip dans `~\GooseBackups\auto`, créé seulement si quelque chose a changé ; les 30 dernières sont gardées et `-Restaurer` remet une version. Elle rafraîchit aussi `reconstruction\`.
+- `entretien.ps1` enchaîne les trois. Nouveaux raccourcis : Banc d'essai, Journal des échecs, Entretien maintenant, Rapports d'amélioration, Sauvegardes automatiques.
+- Tâches planifiées (entretien chaque jour à 21 h, banc le dimanche) : leur création a été refusée par la sécurité de Claude Code, donc c'est à l'utilisateur de les créer.
+
+---
+
+## 8. À venir / idées
+
+- [ ] Tester oOTA en mode action, par l'utilisateur (ex. « combien de jeux j'ai ? »).
+- [ ] Ajouter de nouvelles fiches au fil des tâches réussies.
+- [ ] Idée : un modèle en ligne gratuit (Gemini / Groq) comme « cerveau » optionnel pour les tâches très difficiles (ce ne serait plus 100 % local).
+- [ ] Idée : une interface graphique (fenêtre) pour oOTA à la place du terminal (prévue dans `MISSION_EQUIPE_IA.md`, §6 : interface web locale).
+- [x] Réaliser `MISSION_EQUIPE_IA.md` : l'équipe d'IA dirigée par oOTA (fait la nuit du 10 au 11/11/2026, voir `amelioration\rapports\equipe-2026-11-11.md`).
+- [ ] Test 5 de l'équipe (mémoire après redémarrage), par l'utilisateur.
+- [x] ~~Retester `phi4:14b`~~ : corrigé le 11/11 avec `LLAMA_ATTN_ROT_DISABLE=1` (problème n°26). Après une mise à jour d'Ollama, on pourra essayer de retirer cette variable.
+- [ ] Tester le relais vers Goose pendant une mission (rôle « goose », lecture seule), par l'utilisateur.
+- [ ] Missions plus rapides : ~20 à 30 min avec les 14B (3,3 tokens/s). Pistes : profil « léger » pour les missions moyennes, ou un « mode mixte » (cerveau 14B, agents 8B).
+- [ ] Penser à mettre à jour Goose (`goose update`) et à vérifier les nouvelles versions de modèles Qwen et Gemma.
+
+---
+
+## 9. Règle de mise à jour de ce journal
+
+À **chaque modification du projet** (installation, nouveau modèle, nouveau script, nouvelle fiche, réglage, bug corrigé) :
+1. Ajouter une entrée datée dans la section **7. Journal chronologique** (ce qui a été fait, et pourquoi).
+2. Mettre à jour l'**inventaire** (section 3) et, si besoin, le **guide de reconstruction** (section 5) et les **problèmes** (section 6).
+3. Rafraîchir la copie de sauvegarde :
+   ```powershell
+   $r = 'C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\reconstruction'
+   Copy-Item "$env:APPDATA\Block\goose\config\config.yaml","$env:APPDATA\Block\goose\config\.goosehints","$env:APPDATA\Block\goose\config\permission.yaml" "$r\goose-config\" -Force
+   Copy-Item "$env:USERPROFILE\.agents\skills\*" "$r\fiches\" -Recurse -Force
+   ```
+4. Changer la date de « Dernière mise à jour » en haut du fichier.
+
+> **Pour transmettre le projet à quelqu'un** : donne-lui le dossier `Assistant oOTA` en entier (il contient ce journal, les scripts et `reconstruction\`). Le guide de la section 5 suffit pour tout réinstaller.
+>
+> **Copie sur GitHub** (privée) : `gh repo clone <compte-github>/oota-assistant-ia-locale`. Après chaque modification : `git add -A`, `git commit`, `git push` (fiche `sauvegarder-oota-github`).

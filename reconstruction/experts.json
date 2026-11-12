@@ -1,0 +1,10 @@
+{
+  "_aide": "Qui répond quand oOTA choisit UN SEUL expert (type « expert »). sujet = ce que l'aiguilleur reconnaît ; modele = le modèle Ollama qui répond ; think = mode réflexion ; num_predict = longueur maximale de la réponse (tokens). Si le modèle n'est pas installé, oOTA prend son 'remplacant', sinon 'secours'. Modifiable sans toucher à assistant.ps1. Les questions simples (discussion, traduction, petite question) restent sur le modèle rapide qwen3.5:4b.",
+  "secours": "qwen3:8b",
+  "experts": {
+    "code":        { "libelle": "Code, script, programmation",           "modele": "phi4:14b",        "remplacant": "qwen3:14b", "think": false, "num_predict": 1100, "_mesure": "11/11/2026 : phi4 2/2 codes testés réussis (≈225 s), qwen3:14b 1/2 (≈160 s)" },
+    "maths":       { "libelle": "Maths, logique, raisonnement pas à pas", "modele": "deepseek-r1:14b", "think": false, "num_predict": 1400, "_mesure": "11/11/2026 : problème des trains juste (16 h 10) en ≈300 s sans réflexion ; avec réflexion bien plus long" },
+    "redaction":   { "libelle": "Rédaction, résumé, texte long",          "modele": "gemma4:12b",      "think": false, "num_predict": 900 },
+    "explication": { "libelle": "Explication approfondie, avis argumenté","modele": "qwen3:14b",       "think": false, "num_predict": 800, "_mesure": "11/11/2026 : 1 400 tokens = 489 s, trop long ; limité à ~300 mots" }
+  }
+}

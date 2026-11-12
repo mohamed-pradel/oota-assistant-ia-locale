@@ -1,0 +1,73 @@
+﻿# ============================================================================
+#  installer.ps1 : installer un logiciel depuis la source officielle (winget)
+#  winget = installeur officiel de Microsoft : il vérifie l'empreinte SHA256 du fichier.
+#
+#  1) installer.ps1 -Rechercher "powertoys"        -> trouve l'identifiant officiel
+#  2) installer.ps1 -Installer "Microsoft.PowerToys" -> lance l'installation EN ARRIÈRE-PLAN
+#  3) installer.ps1 -Etat                          -> où en est l'installation ? (à relancer toutes les 30 s)
+#     installer.ps1 -Verifier "Microsoft.PowerToys" -> est-il installé ? quelle version ?
+#     installer.ps1 -Desinstaller "Id"             -> désinstaller
+# ============================================================================
+param([string]$Rechercher, [string]$Installer, [switch]$Etat, [string]$Verifier, [string]$Desinstaller, [switch]$TousUtilisateurs)
+
+$journal = Join-Path $env:LOCALAPPDATA 'oota_installations'
+New-Item -ItemType Directory -Force $journal | Out-Null
+$commun = @('--accept-source-agreements', '--disable-interactivity')
+
+function Nettoyer($lignes) { $lignes | ForEach-Object { "$_" } | Where-Object { $_ -match '\w' -and $_ -notmatch '^[\s\-\\|/█▒■]+$' } }
+
+if ($Rechercher) {
+    Nettoyer (winget search $Rechercher --source winget @commun 2>&1) | Select-Object -First 12
+    "`nÉtape suivante : installer.ps1 -Installer `"<Id de la 2e colonne>`" (choisis l'éditeur officiel)."
+    exit 0
+}
+
+if ($Installer) {
+    $id = $Installer
+    $infos = Nettoyer (winget show --id $id --exact @commun 2>&1)
+    if (($infos -join ' ') -match 'Aucun package|No package') { "ÉCHEC : identifiant '$id' introuvable. Utilise -Rechercher d'abord."; exit 1 }
+    $infos | Where-Object { $_ -match '^(Trouvé|Found|Version|Publisher|Éditeur|URL du programme|Installer Url|SHA256)' } | ForEach-Object { "  $_" }
+    $log = Join-Path $journal ("{0}_{1}.log" -f ($id -replace '[^\w.-]', '_'), (Get-Date -Format 'yyyyMMdd_HHmmss'))
+    $portee = if ($TousUtilisateurs) { '' } else { '--scope user' }
+    # Tâche de fond : garde le PC éveillé, installe, et si la version "utilisateur" n'existe pas, réessaie sans --scope
+    $script = @"
+Add-Type -Namespace W -Name P -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
+[void][W.P]::SetThreadExecutionState([uint32]2147483649)
+"DEBUT `$(Get-Date)" | Out-File '$log' -Encoding utf8
+winget install --id '$id' --exact $portee --silent --accept-package-agreements --accept-source-agreements --disable-interactivity *>> '$log'
+if (`$LASTEXITCODE -ne 0 -and '$portee' -ne '') { "Nouvel essai sans --scope user (peut afficher une demande d'autorisation Windows)" | Out-File '$log' -Append -Encoding utf8
+  winget install --id '$id' --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity *>> '$log' }
+"FIN code=`$LASTEXITCODE `$(Get-Date)" | Out-File '$log' -Append -Encoding utf8
+[void][W.P]::SetThreadExecutionState([uint32]2147483648)
+"@
+    $ps1 = "$log.ps1"; [IO.File]::WriteAllText($ps1, $script, (New-Object Text.UTF8Encoding $true))
+    Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$ps1`"" -WindowStyle Hidden
+    "OK : installation de $id lancée en arrière-plan (elle peut durer plusieurs minutes)."
+    "Suivi : installer.ps1 -Etat   (relance toutes les 30 secondes jusqu'à « TERMINÉ »)"
+    exit 0
+}
+
+if ($Etat) {
+    $dernier = Get-ChildItem $journal -Filter *.log -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if (-not $dernier) { "Aucune installation lancée."; exit 0 }
+    $c = Get-Content $dernier.FullName -Encoding UTF8 -ErrorAction SilentlyContinue
+    $prog = ($c | Select-String '(\d+(,\d+)?\s*[MG]o\s*/\s*\d+(,\d+)?\s*[MG]o|\d+\s*%)' -AllMatches | Select-Object -Last 1).Matches | Select-Object -Last 1
+    "Installation : $($dernier.BaseName)"
+    if ($c -match '^FIN code=0') { "TERMINÉ : installé avec succès." }
+    elseif ($c -match '^FIN code=') { "TERMINÉ AVEC ERREUR :"; Nettoyer ($c | Select-Object -Last 8) }
+    else { "EN COURS... $(if ($prog) { "progression : $($prog.Value)" })"; Nettoyer ($c | Select-Object -Last 3) | Where-Object { $_ -notmatch '^\s*\d' } }
+    exit 0
+}
+
+if ($Verifier) {
+    $l = Nettoyer (winget list --id $Verifier --exact @commun 2>&1)
+    if (($l -join ' ') -match [regex]::Escape($Verifier)) { "INSTALLÉ :"; $l | Select-Object -Last 2; exit 0 }
+    # un NOM (« VLC ») au lieu d'un identifiant (« VideoLAN.VLC ») : recherche par nom parmi les logiciels installés
+    $n = Nettoyer (winget list --name $Verifier @commun 2>&1)
+    if (($n -join ' ') -match [regex]::Escape($Verifier) -and ($n -join ' ') -notmatch 'Aucun package|No installed package') { "INSTALLÉ (trouvé par son nom) :"; $n | Select-Object -Last 3 } else { "PAS INSTALLÉ : $Verifier" }
+    exit 0
+}
+
+if ($Desinstaller) { Nettoyer (winget uninstall --id $Desinstaller --exact --silent @commun 2>&1) | Select-Object -Last 4; exit 0 }
+
+"Usage : -Rechercher ""nom""  |  -Installer ""Id""  |  -Etat  |  -Verifier ""Id""  |  -Desinstaller ""Id"""

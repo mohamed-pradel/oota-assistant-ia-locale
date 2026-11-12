@@ -1,0 +1,50 @@
+---
+name: parametres-windows
+description: Faire N'IMPORTE QUEL réglage des Paramètres Windows (luminosité, volume, Bluetooth, Wi-Fi, mode avion, thème sombre, fond d'écran, barre des tâches, souris, notifications, alimentation, applications au démarrage, fuseau, confidentialité webcam/micro/localisation, Explorateur : afficher les fichiers cachés et les extensions, icônes du bureau, imprimante par défaut, mode jeu, ouvrir une page Paramètres…). À utiliser pour toute demande « change / règle / active / désactive / ouvre … ».
+---
+
+# Paramètres Windows : utilise la boîte à outils
+
+Script : `C:\Users\<utilisateur>\.agents\skills\parametres-windows\parametres.ps1`
+Il fait le réglage, le VÉRIFIE et affiche « Avant -> Après ». N'écris pas tes propres commandes.
+
+## Étape 1 — Lancer l'action
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.agents\skills\parametres-windows\parametres.ps1" <action> <valeur>
+```
+
+## Actions (exemples)
+| Demande | action valeur |
+|---|---|
+| luminosité à 40 | `luminosite 40` |
+| monte / baisse le son | `volume +10` / `volume -10` / `volume 50` / `muet on` |
+| mode sombre / clair | `theme sombre` / `theme clair` |
+| Bluetooth on/off | `bluetooth on` / `bluetooth off` |
+| Wi-Fi on/off, mode avion | `wifi off` / `mode-avion on` |
+| se connecter à un Wi-Fi | `wifi-reseaux` puis `wifi-connecter "Nom"` |
+| écran éteint après 5 min | `ecran-extinction 5` (ajoute `batterie` pour sur batterie) |
+| plus de veille | `veille 0` |
+| mode performances | `mode-alimentation liste` puis `mode-alimentation performances` |
+| fond d'écran | `fond-ecran "C:\Users\<utilisateur>\Pictures\image.jpg"` |
+| barre des tâches à gauche | `barre-alignement gauche` |
+| cacher la recherche / widgets | `barre-recherche masquer` / `widgets off` |
+| vitesse de la souris | `souris-vitesse 15` (1 à 20) |
+| notifications off | `notifications off` |
+| afficher extensions / fichiers cachés | `extensions on` / `fichiers-caches on` |
+| appli au démarrage | `demarrage liste` puis `demarrage desactiver "Nom"` |
+| fuseau horaire | `fuseau liste Paris` puis `fuseau "Romance Standard Time"` |
+| localisation / webcam / micro | `localisation off` / `webcam off` / `micro on` |
+| mode jeu | `mode-jeu on` |
+| tout le reste (éclairage nocturne, résolution, son par défaut, Windows Update…) | `ouvrir "éclairage nocturne"` |
+| voir tous les réglages | `etat` |
+| liste complète des actions | `liste` |
+
+## Étape 2 — Répondre
+Recopie la ligne « Avant -> Après » à l'utilisateur.
+- `OK : réglage modifié et vérifié.` = réussi.
+- `ÉCHEC : ...` = explique la raison. Si c'est « nécessite admin » ou si l'action n'existe pas : lance `ouvrir "<nom du réglage>"` et dis à l'utilisateur où cliquer.
+
+## Pièges
+- N'invente pas d'action : lance `liste` si tu as un doute.
+- Mets les noms et chemins avec espaces entre guillemets.
+- Après `icones-bureau`, lance `redemarrer-explorateur` pour voir le changement.

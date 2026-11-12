@@ -1,0 +1,134 @@
+# Configuration Goose - assistant local (Ollama + Qwen3)
+active_provider: ollama
+providers:
+  ollama:
+    enabled: true
+    model: qwen3.5:4b
+    configured: true
+OLLAMA_HOST: http://localhost:11434
+
+# Contexte envoyé à Ollama (num_ctx). 16k tient dans les 6 Go de VRAM avec qwen3:4b.
+GOOSE_INPUT_LIMIT: 16384
+GOOSE_TEMPERATURE: 0.6
+# Coupe la "réflexion" des modèles hybrides (qwen3.5, qwen3:8b) : sans ça qwen3.5 peut réfléchir
+# plusieurs minutes avant de répondre. Pour la réactiver ponctuellement : $env:GOOSE_THINKING_EFFORT='medium'
+GOOSE_THINKING_EFFORT: "off"
+
+# auto : autonomie totale, Goose agit sans demander de confirmation.
+# Pour revenir aux confirmations : /mode smart_approve dans une session.
+GOOSE_MODE: auto
+GOOSE_MAX_TURNS: 100
+# Les commandes passent par PowerShell (par défaut Goose utilise cmd.exe, qui ne connaît pas Get-ChildItem)
+# 11/11/2026 : lanceur qui passe la sortie en UTF-8 (sinon les accents devenaient « � ») ; source : Assistant oOTA\shell-utf8.cs
+# Pour revenir en arrière : remettre « GOOSE_SHELL: powershell » (et la variable utilisateur GOOSE_SHELL)
+GOOSE_SHELL: C:\Users\<utilisateur>\AppData\Local\oOTA\shell\powershell.exe
+GOOSE_TELEMETRY_ENABLED: false
+GOOSE_CLI_THEME: ansi
+
+GOOSE_SEARCH_PATHS:
+  - "C:\\Users\\<utilisateur>\\AppData\\Local\\Android\\platform-tools"
+  - "C:\\Users\\<utilisateur>\\.local\\bin"
+
+extensions:
+  developer:
+    type: builtin
+    name: developer
+    enabled: true
+    bundled: true
+    timeout: 300
+  # Désactivé par défaut (coûte ~1900 tokens à chaque session) : il ne sert qu'aux fichiers Word/PDF/Excel.
+  # Raccourci "Lancer Goose - documents" ou : goose session --with-builtin computercontroller
+  computercontroller:
+    type: builtin
+    name: computercontroller
+    display_name: Computer Controller
+    enabled: false
+    bundled: true
+    timeout: 300
+  # Recherche Internet : mini serveur MCP local (PowerShell + DuckDuckGo, aucune installation)
+  internet:
+    type: stdio
+    name: internet
+    display_name: Internet
+    description: Recherche Internet et lecture de pages web
+    enabled: true
+    bundled: false
+    cmd: powershell
+    args:
+      - -NoProfile
+      - -ExecutionPolicy
+      - Bypass
+      - -File
+      - C:\Users\<utilisateur>\.agents\skills\recherche-web\mcp-web.ps1
+    envs: {}
+    env_keys: []
+    timeout: 120
+  # Base de connaissances : recherche par le sens dans les documents (index nomic-embed-text, mis à jour chaque soir)
+  documents:
+    type: stdio
+    name: documents
+    display_name: Documents
+    description: Recherche dans les documents de l'utilisateur
+    enabled: true
+    bundled: false
+    cmd: C:\Python314\python.exe
+    args:
+      - -I
+      - C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\amelioration\connaissances.py
+      - mcp
+    envs: {}
+    env_keys: []
+    timeout: 120
+  memory:
+    type: builtin
+    name: memory
+    enabled: true
+    bundled: true
+    timeout: 300
+  # Extensions de plateforme désactivées pour économiser le contexte du petit modèle
+  # (réactivables avec : goose configure > Toggle Extensions)
+  apps:
+    type: platform
+    name: apps
+    display_name: Apps
+    enabled: false
+    bundled: true
+  scheduler:
+    type: platform
+    name: scheduler
+    display_name: Scheduler
+    enabled: false
+    bundled: true
+  summon:
+    type: platform
+    name: summon
+    display_name: Summon
+    enabled: false
+    bundled: true
+  tom:
+    type: platform
+    name: tom
+    display_name: Top Of Mind
+    enabled: false
+    bundled: true
+  # Skills désactivé : il chargeait aussi les ~15 skills de Claude (~2000 tokens inutiles à chaque session).
+  # Les fiches de C:\Users\<utilisateur>\.agents\skills sont indexées dans .goosehints et lues avec Get-Content.
+  skills:
+    type: platform
+    name: skills
+    display_name: Skills
+    enabled: false
+    bundled: true
+  extensionmanager:
+    type: platform
+    name: Extension Manager
+    display_name: Extension Manager
+    enabled: false
+    bundled: true
+  # Liste de tâches : aide le modèle à suivre les étapes d'une mission longue
+  todo:
+    type: platform
+    name: todo
+    display_name: Todo
+    enabled: true
+    bundled: true

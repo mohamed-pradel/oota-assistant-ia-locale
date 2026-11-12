@@ -1,0 +1,42 @@
+---
+name: installer-logiciel-verifie
+description: Installer, mettre à jour, vérifier ou désinstaller un logiciel sous Windows depuis la source officielle (winget, l'installeur de Microsoft qui vérifie l'empreinte SHA256), sans droits admin. À utiliser pour toute demande « installe … », « télécharge le logiciel … », « désinstalle … ».
+---
+
+# Installer un logiciel : utilise le script
+
+Script : `C:\Users\<utilisateur>\.agents\skills\installer-logiciel-verifie\installer.ps1`
+Lance TOUJOURS la commande complète en une seule fois (les variables ne sont pas gardées d'une commande à l'autre).
+
+## Étape 1 — Trouver l'identifiant officiel
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.agents\skills\installer-logiciel-verifie\installer.ps1" -Rechercher "nom du logiciel"
+```
+Choisis la ligne de l'éditeur officiel (ex. : PowerToys → `Microsoft.PowerToys`, VLC → `VideoLAN.VLC`, Discord → `Discord.Discord`).
+
+## Étape 2 — Vérifier s'il est déjà installé
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.agents\skills\installer-logiciel-verifie\installer.ps1" -Verifier "Id"
+```
+S'il est installé, dis-le à l'utilisateur (et la version) au lieu de réinstaller.
+`-Verifier` accepte aussi un nom (« VLC ») : il cherche alors par nom. Pour « est-ce que X est installé ? », n'utilise JAMAIS `-Etat` (qui sert seulement à suivre une installation lancée).
+
+## Étape 3 — Lancer l'installation (en arrière-plan, pas de délai dépassé)
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.agents\skills\installer-logiciel-verifie\installer.ps1" -Installer "Id"
+```
+
+## Étape 4 — Suivre jusqu'à la fin
+```powershell
+Start-Sleep 30; powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.agents\skills\installer-logiciel-verifie\installer.ps1" -Etat
+```
+Répète cette commande tant que la réponse est « EN COURS ». Stop quand c'est « TERMINÉ ».
+
+## Étape 5 — Compte rendu
+Refais l'étape 2 pour confirmer, puis dis : nom, version installée, source (winget = officielle et vérifiée).
+
+## Pièges
+- Ne télécharge PAS le fichier toi-même avec curl ou Invoke-WebRequest : un gros fichier dépasse le délai de 120 s.
+- « TERMINÉ AVEC ERREUR » : recopie l'erreur. Si elle parle d'administrateur, dis à l'utilisateur de relancer avec le raccourci « Lancer Goose (administrateur) ».
+- Une fenêtre Windows peut demander « Autoriser cette application ? » : dis à l'utilisateur de cliquer Oui.
+- Désinstaller : `installer.ps1 -Desinstaller "Id"`.

@@ -1,0 +1,98 @@
+{
+  "_aide": "Outils sûrs qu'oOTA lance LUI-MÊME (sans Goose) quand une demande d'action correspond. Seuls ces outils peuvent être lancés ainsi. fiche = fiche de procédure correspondante (même nom que dans ~\\.agents\\skills). commande = programme + arguments ; {fiches} = dossier des fiches, {projet} = dossier d'oOTA, {nom_du_parametre} = valeur choisie par le modèle (un argument vide est retiré). modifie_pc = true : oOTA affiche ce qu'il va faire avant de le faire. lecture_si = expression : si les arguments la vérifient, c'est une simple lecture. Si l'outil échoue, la demande repart chez Goose avec la fiche.",
+  "outils": [
+    {
+      "nom": "parametres_windows",
+      "fiche": "parametres-windows",
+      "description": "Change ou lit UN réglage de Windows, puis montre « Avant -> Après ». Exemples (action valeur) : luminosite 40 | volume +10 | volume 50 | muet on | theme sombre | bluetooth off | wifi etat | mode-avion on | veille 0 | ecran-extinction 5 | notifications off | barre-alignement gauche | souris-vitesse 15 | demarrage liste | webcam off | ouvrir \"éclairage nocturne\" | etat. « Ouvre les paramètres de X » ou « ouvre la page X » = action ouvrir avec valeur X (ex. ouvrir bluetooth), jamais etat. N'utilise PAS cet outil pour installer un logiciel, ni pour la mise en veille toute la nuit (outil mise_en_veille).",
+      "parametres": {
+        "action": { "type": "string", "description": "le nom exact du réglage, choisi dans la liste. Ex. « baisse le son » -> volume ; « mode sombre » -> theme ; « coupe le wifi » -> wifi.", "enum": ["luminosite", "volume", "muet", "ecran-extinction", "veille", "mode-alimentation", "notifications", "presse-papiers", "bluetooth", "souris-vitesse", "souris-boutons", "molette-lignes", "imprimante", "wifi", "mode-avion", "wifi-reseaux", "wifi-connecter", "wifi-deconnecter", "theme", "transparence", "fond-ecran", "barre-alignement", "barre-recherche", "widgets", "vue-taches", "secondes-horloge", "icones-bureau", "extensions", "fichiers-caches", "redemarrer-explorateur", "demarrage", "fuseau", "format-regional", "mode-jeu", "localisation", "webcam", "micro", "ouvrir", "etat", "liste"] },
+        "valeur": { "type": "string", "description": "la valeur, sans phrase : on | off | etat | un nombre (40) | +10 | -10 | sombre | clair | gauche | centre | liste | le nom de la page pour ouvrir. Ex. « monte le son de 10 » -> +10 ; « luminosité à 40 % » -> 40 ; « affiche les extensions des fichiers » -> on ; « le wifi est-il activé ? » -> etat. Laisse vide si action vaut etat ou liste." }
+      },
+      "requis": ["action"],
+      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{fiches}\\parametres-windows\\parametres.ps1", "{action}", "{valeur}"],
+      "modifie_pc": true,
+      "lecture_si": "^(etat|liste|wifi-reseaux)\\b|\\b(etat|liste)$"
+    },
+    {
+      "nom": "lister_jeux_installes",
+      "fiche": "lister-jeux-installes",
+      "description": "Liste les jeux installés sur le PC (Steam, Epic Games, Xbox) et donne le total. Pas pour les autres logiciels (outil installer_logiciel, opération Verifier).",
+      "parametres": {},
+      "requis": [],
+      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{fiches}\\lister-jeux-installes\\jeux.ps1"],
+      "modifie_pc": false
+    },
+    {
+      "nom": "installer_logiciel",
+      "fiche": "installer-logiciel-verifie",
+      "description": "Installe, vérifie ou désinstalle un logiciel depuis la source officielle (winget, empreinte SHA256 vérifiée). Appels dans cet ordre : 1) Rechercher \"vlc\" -> donne l'identifiant (ex. VideoLAN.VLC) ; 2) Verifier \"VideoLAN.VLC\" ; 3) Installer \"VideoLAN.VLC\" ; 4) Etat. Pour savoir si un logiciel est DÉJÀ installé : Rechercher puis Verifier, jamais Etat. N'utilise PAS cet outil pour les jeux (outil lister_jeux_installes) ni pour un réglage Windows.",
+      "parametres": {
+        "operation": { "type": "string", "enum": ["Rechercher", "Verifier", "Installer", "Etat", "Desinstaller"], "description": "Rechercher = trouver l'identifiant ; Verifier = est-il déjà installé ? ; Installer = installer l'identifiant trouvé ; Etat = SEULEMENT pour suivre une installation que tu viens de lancer ; Desinstaller = enlever un logiciel" },
+        "nom": { "type": "string", "description": "Rechercher : le nom simple (ex. vlc, firefox). Verifier / Installer / Desinstaller : l'identifiant donné par Rechercher (ex. VideoLAN.VLC, Mozilla.Firefox). Etat : vide." }
+      },
+      "requis": ["operation"],
+      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{fiches}\\installer-logiciel-verifie\\installer.ps1", "-{operation}", "{nom}"],
+      "modifie_pc": true,
+      "lecture_si": "^-(Rechercher|Verifier|Etat)\\b",
+      "attendre_tant_que": "EN COURS",
+      "attente_s": 20,
+      "attente_max_s": 900
+    },
+    {
+      "nom": "mise_en_veille",
+      "fiche": "mise-en-veille",
+      "description": "Empêche le PC de se mettre en veille sur secteur (pour qu'il travaille toute la nuit), remet la veille comme avant, ou affiche l'état. Pour régler seulement l'extinction de l'écran, utilise parametres_windows.",
+      "parametres": {
+        "action": { "type": "string", "enum": ["desactiver", "reactiver", "verifier"], "description": "desactiver = le PC ne se met plus en veille ; reactiver = remettre la veille d'origine ; verifier = afficher l'état sans rien changer. Ex. « laisse le PC allumé cette nuit » -> desactiver." }
+      },
+      "requis": ["action"],
+      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{fiches}\\mise-en-veille\\veille.ps1", "{action}"],
+      "modifie_pc": true,
+      "lecture_si": "^verifier$"
+    },
+    {
+      "nom": "taille_projet_ia",
+      "fiche": "taille-projet-ia",
+      "description": "Mesure la place que prend le projet d'IA locale (Ollama, modèles, Goose, oOTA) sur le disque C: et la place libre (1 à 2 min). Seulement pour la taille du projet d'IA, pas pour un autre dossier.",
+      "parametres": {},
+      "requis": [],
+      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{fiches}\\taille-projet-ia\\taille.ps1"],
+      "modifie_pc": false
+    },
+    {
+      "nom": "chercher_documents",
+      "fiche": "chercher-documents",
+      "description": "Retrouve un document de l'utilisateur d'après son sujet (Bureau, Documents, Téléchargements : txt, md, csv, docx, pdf). N'utilise PAS cet outil pour chercher sur Internet.",
+      "parametres": {
+        "requete": { "type": "string", "description": "2 à 5 mots-clés du sujet, sans phrase. Ex. « retrouve mon contrat d'assurance auto » -> contrat assurance voiture" }
+      },
+      "requis": ["requete"],
+      "commande": ["python", "-I", "{projet}\\amelioration\\connaissances.py", "chercher", "{requete}"],
+      "modifie_pc": false
+    },
+    {
+      "nom": "ouvrir_sur_pc",
+      "fiche": "ouvrir-programme-ou-parametre",
+      "description": "OUVRE un programme, une application, un dossier, une page des Paramètres Windows ou un panneau (gestionnaire des tâches…) trouvé dans la carte du PC. Ouvrir ne modifie rien. Exemples (demande -> quoi) : « ouvre la calculatrice » -> calculatrice | « lance VLC » -> vlc | « ouvre mes téléchargements » -> téléchargements | « ouvre le gestionnaire des tâches » -> gestionnaire des tâches | « ouvre Windows Update » -> windows update. N'utilise PAS cet outil pour CHANGER un réglage (outil parametres_windows), ni pour installer un logiciel, ni pour ouvrir un fichier précis.",
+      "parametres": {
+        "quoi": { "type": "string", "description": "le nom de ce qu'il faut ouvrir, 1 à 4 mots, sans verbe. Ex. « tu peux me lancer Steam stp » -> steam ; « ouvre les réglages du son » -> réglages du son" }
+      },
+      "requis": ["quoi"],
+      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\trouver-sur-pc.ps1", "{quoi}", "-Ouvrir"],
+      "modifie_pc": true,
+      "ouvre_seulement": true
+    },
+    {
+      "nom": "chercher_sur_pc",
+      "fiche": "connaitre-ma-machine",
+      "description": "Cherche dans la carte du PC (lecture seule) : les logiciels installés par catégorie (retouche photo, vidéo, bureautique, jeux, développement…), un programme précis, le matériel, les dossiers et leur taille, les programmes au démarrage, l'application par défaut d'un type de fichier. Exemples (demande -> quoi) : « quels logiciels j'ai pour retoucher des photos ? » -> retoucher photos | « est-ce que j'ai un logiciel de montage vidéo ? » -> montage vidéo | « qu'est-ce qui se lance au démarrage ? » -> démarrage | « quel programme ouvre les PDF ? » -> par défaut pdf. N'utilise PAS cet outil pour ouvrir quelque chose (outil ouvrir_sur_pc).",
+      "parametres": {
+        "quoi": { "type": "string", "description": "1 à 4 mots-clés du sujet, sans phrase. Ex. « j'ai quoi comme logiciel pour dessiner ? » -> dessin" }
+      },
+      "requis": ["quoi"],
+      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\trouver-sur-pc.ps1", "{quoi}"],
+      "modifie_pc": false
+    }
+  ]
+}
