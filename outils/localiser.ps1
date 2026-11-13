@@ -1,0 +1,298 @@
+﻿# localiser.ps1 : LE seul outil d'oOTA pour savoir OÙ est quelque chose (dossier, fichier, programme, page de Paramètres, site web).
+#
+# Pourquoi (13/11/2026, demande de l'utilisateur) : depuis le début du projet, oOTA disait « je n'arrive pas à aller là-bas »,
+# demandait le chemin, et Claude lui donnait juste le lien. La fois suivante, elle ne savait toujours pas. Causes :
+#   1. aucune mémoire des lieux : un chemin donné ou trouvé était oublié (conversation effacée au bout de 24 h) ;
+#   2. la recherche ne regardait qu'une carte figée (programmes) ou des Get-ChildItem au hasard, avec le mot mal écrit ;
+#   3. rien ne la faisait chercher sur Internet quand la chose est en ligne.
+# Ce script cherche PARTOUT, dans l'ordre, et RETIENT ce qu'il trouve dans le carnet des lieux (connaissances\lieux.json) :
+#   1. carnet des lieux (ce qu'oOTA a déjà trouvé ou ce qu'on lui a donné une fois)  2. index de recherche Windows (fichiers, rapide)
+#   3. parcours des disques (dossiers, même hors index)  4. carte du PC (programmes, Paramètres)  5. Internet (sites, liens)
+# Tolère les fautes : accents, majuscules, lettres doublées (« programation » = « programmation »), début de mot.
+#
+# Usage :
+#   localiser.ps1 -Quoi "mes jeux du serpent"            -> les meilleurs endroits, le meilleur en premier (et retenu)
+#   localiser.ps1 -Quoi "site de la caf" -Web             -> force aussi la recherche Internet
+#   localiser.ps1 -Retenir -Chemin "C:\<ancien-PC>" -Nom "ancien PC de <utilisateur>"   -> ajoute au carnet
+#   localiser.ps1 -Apprendre "texte avec C:\chemins et https://liens"          -> retient tous les chemins / liens qui existent
+#   localiser.ps1 -Liste                                  -> affiche le carnet
+param([string]$Quoi, [switch]$Web, [switch]$Retenir, [string]$Chemin, [string]$Nom, [string]$Apprendre, [switch]$Liste,
+      [int]$Max = 8, [switch]$SansRetenir, [switch]$Indexer, [switch]$Ouvrir, [string]$Action = 'trouver')
+if ($Action -eq 'ouvrir') { $Ouvrir = $true }
+
+$ErrorActionPreference = 'Stop'
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
+$projet = Split-Path $PSScriptRoot
+$fichierCarnet = if ($env:OOTA_CARNET) { $env:OOTA_CARNET } else { Join-Path $projet 'connaissances\lieux.json' }
+$rech = "$env:USERPROFILE\.agents\skills\recherche-web\recherche.ps1"
+$fichierIndex = Join-Path $projet 'connaissances\index_disque.txt'
+
+# Index de TOUS les chemins des disques (sauf Windows, AppData, caches) : « dir /s /b » natif, ~45 s pour ~400 000 chemins
+function Construire-Index {
+    $exclu = '^(Windows|ProgramData|\$.*|System Volume Information|Recovery|Boot|Documents and Settings|PerfLogs|Temp|OneDriveTemp|system\.sav|SWSetup|Config\.Msi)$'
+    $bruit = '(?i)\\(AppData|node_modules|\.git|__pycache__|site-packages|\.ollama|\.cache|\.nuget|\.gradle|WinSxS|\$Recycle\.Bin|Media Cache Files)(\\|$)'
+    $tmp = "$fichierIndex.tmp"
+    $w = New-Object IO.StreamWriter($tmp, $false, (New-Object Text.UTF8Encoding $false))
+    try {
+        foreach ($disque in @(Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -ne $null })) {
+            foreach ($r in @(Get-ChildItem $disque.Root -Directory -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -notmatch $exclu })) {
+                $w.WriteLine($r.FullName)
+                foreach ($ligne in @(cmd /c "chcp 65001>nul & dir `"$($r.FullName)`" /s /b 2>nul")) { if ($ligne -and $ligne -notmatch $bruit) { $w.WriteLine($ligne) } }
+            }
+        }
+    } finally { $w.Close() }
+    Move-Item -LiteralPath $tmp -Destination $fichierIndex -Force
+}
+if ($Indexer) {
+    $c = [Diagnostics.Stopwatch]::StartNew(); Construire-Index
+    Write-Output "Index du disque refait : $(@([IO.File]::ReadLines($fichierIndex)).Count) chemins en $([int]$c.Elapsed.TotalSeconds) s ($fichierIndex)"
+    exit 0
+}
+
+# ---------- texte ----------
+function Simple([string]$t) {
+    $t = [regex]::Replace("$t", '[\uD800-\uDFFF]', '')
+    try { $n = $t.Normalize([Text.NormalizationForm]::FormD) } catch { return $t.ToLower() }
+    (-join ($n.ToCharArray() | Where-Object { [Globalization.CharUnicodeInfo]::GetUnicodeCategory($_) -ne 'NonSpacingMark' })).ToLower()
+}
+# forme tolérante aux fautes : sans accents, sans lettres doublées, sans s/x final
+function Ecrase([string]$t) { ((Simple $t) -replace '(\p{L})\1+', '$1') -replace '(?<=\p{L}{3})[sx]$', '' }
+$vides = '^(ou|est|sont|se|trouve|trouver|trouves|retrouve|retrouver|cherche|chercher|va|vas|aller|alle|allez|dans|sur|les|des|une|un|le|la|de|du|mes|mon|ma|moi|pour|avec|quel|quels|quelle|quelles|ce|cet|cette|ces|que|qui|j|ai|je|tu|il|elle|peux|peut|stp|svp|et|en|a|au|aux|me|m|l|d|c|y|n|s|t|qu|ne|pas|plus|son|sa|ses|ton|ta|tes|nos|vos|leur|dossier|dossiers|fichier|fichiers|repertoire|chemin|lien|liens|adresse|endroit|emplacement|ouvre|ouvrir|lance|montre|affiche|donne|dis|voir|regarde|arrive|arriver|acceder|acces|faire|fait|svp|merci|bien|tout|toute|tous|vers|chez|par|ici|la-bas|labas|bas|celui|celle|appele|appelle|nomme|sappelle|capitaine|site|page|web|internet|url|officiel|ligne)$'
+function Mots([string]$t) {
+    @((Simple $t) -split "[^a-z0-9+#]+" | Where-Object { $_ -and $_.Length -ge 2 -and $_ -notmatch $vides } | ForEach-Object { Ecrase $_ } | Select-Object -Unique)
+}
+# un mot cherché est-il dans ce texte ? (début de mot, forme tolérante ; « programation » trouve « programmation »)
+function Contient([string]$texteEcrase, [string]$mot) {
+    if ($texteEcrase -match ('(^|[^a-z0-9])' + [regex]::Escape($mot))) { return $true }
+    if ($mot.Length -ge 6) { return ($texteEcrase -match ('(^|[^a-z0-9])' + [regex]::Escape($mot.Substring(0, $mot.Length - 2)))) }
+    return $false
+}
+function Note([string]$nom, [string]$parents, $mots) {
+    if (-not $mots.Count) { return 0 }
+    $n = Ecrase $nom; $p = Ecrase $parents; $s = 0; $dansNom = 0
+    foreach ($m in $mots) { if (Contient $n $m) { $s += 2; $dansNom++ } elseif (Contient $p $m) { $s += 0.7 } }
+    if (-not $dansNom) { return 0 }                                   # au moins un mot dans le NOM lui-même
+    $couverture = $s / (2 * $mots.Count)
+    return [math]::Round(10 * $couverture, 2)
+}
+
+# ---------- carnet des lieux ----------
+function Lire-Carnet {
+    if (-not (Test-Path -LiteralPath $fichierCarnet)) { return @() }
+    try { @(([IO.File]::ReadAllText($fichierCarnet, [Text.Encoding]::UTF8) | ConvertFrom-Json).lieux) } catch { @() }
+}
+function Ecrire-Carnet($lieux) {
+    $o = [ordered]@{ _aide = "Carnet des lieux d'oOTA : tout endroit trouvé une fois (ou donné par l'utilisateur / Claude) est retenu ici pour toujours. Écrit par outils\localiser.ps1 ; ne pas éditer à la main sauf pour corriger."; lieux = @($lieux) }
+    $dir = Split-Path $fichierCarnet; if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
+    [IO.File]::WriteAllText($fichierCarnet, ($o | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $true))
+}
+function Type-De([string]$c) {
+    if ($c -match '^(?i)https?://') { return 'site' }
+    if (Test-Path -LiteralPath $c -PathType Container) { return 'dossier' }
+    if (Test-Path -LiteralPath $c -PathType Leaf) { return 'fichier' }
+    return 'inconnu'
+}
+function Ajouter-Lieu([string]$chemin, [string]$nom, [string]$source, [string[]]$motsEnPlus = @()) {
+    $chemin = $chemin.Trim().TrimEnd('\')
+    if ($chemin -match '^[a-zA-Z]:$') { $chemin += '\' }
+    $type = Type-De $chemin
+    if ($type -eq 'inconnu') { return $null }
+    if (-not $nom) { $nom = if ($type -eq 'site') { ([uri]$chemin).Host } else { Split-Path $chemin -Leaf } }
+    $lieux = [Collections.ArrayList]@(Lire-Carnet)
+    $mots = @(@(Mots $nom) + @($motsEnPlus | ForEach-Object { Ecrase $_ }) | Where-Object { $_ } | Select-Object -Unique)
+    $deja = $lieux | Where-Object { $_.chemin -eq $chemin } | Select-Object -First 1
+    $auj = Get-Date -Format 'yyyy-MM-dd'
+    if ($deja) {
+        $deja.vu = $auj
+        $deja.mots = @(@($deja.mots) + $mots | Select-Object -Unique)
+        if ($nom -and $deja.nom -notlike "*$nom*" -and ($deja.nom.Length + $nom.Length) -lt 160) { $deja.nom = "$($deja.nom) / $nom" }
+    } else {
+        [void]$lieux.Add([pscustomobject][ordered]@{ nom = $nom; chemin = $chemin; type = $type; mots = $mots; source = $source; ajoute = $auj; vu = $auj })
+    }
+    Ecrire-Carnet $lieux
+    return $chemin
+}
+# mots utiles autour d'un chemin dans une phrase (« mes deux jeux du serpent dans C:\<ancien-PC> » -> jeux, serpent)
+function Contexte([string]$texte, [int]$debut, [int]$long) {
+    $avant = $texte.Substring([math]::Max(0, $debut - 60), [math]::Min(60, $debut))
+    $apres = $texte.Substring([math]::Min($texte.Length, $debut + $long))
+    if ($apres.Length -gt 40) { $apres = $apres.Substring(0, 40) }
+    @(Mots "$avant $apres" | Where-Object { $_.Length -ge 4 } | Select-Object -First 6)
+}
+
+if ($Liste) {
+    $l = @(Lire-Carnet)
+    if (-not $l.Count) { Write-Output "Carnet des lieux vide ($fichierCarnet)."; exit 0 }
+    Write-Output "CARNET DES LIEUX d'oOTA ($($l.Count) lieux) :"
+    $l | ForEach-Object { Write-Output ("- [{0}] {1} : {2}" -f $_.type, $_.nom, $_.chemin) }
+    exit 0
+}
+if ($Retenir) {
+    if (-not $Chemin) { Write-Output "ÉCHEC : -Retenir demande -Chemin."; exit 1 }
+    $r = Ajouter-Lieu $Chemin $Nom 'donné par l''utilisateur'
+    if ($r) { Write-Output "RETENU dans le carnet : $Nom -> $r" ; exit 0 } else { Write-Output "ÉCHEC : « $Chemin » n'existe pas (ni dossier, ni fichier, ni lien http)."; exit 1 }
+}
+if ($Apprendre) {
+    $appris = @()
+    foreach ($m in [regex]::Matches($Apprendre, '(?i)\bhttps?://[^\s"<>«»)\]]+')) {
+        $u = $m.Value.TrimEnd('.', ',', ';', ':')
+        $r = Ajouter-Lieu $u '' 'donné dans la conversation' (Contexte $Apprendre $m.Index $m.Length); if ($r) { $appris += $r }
+    }
+    foreach ($m in [regex]::Matches($Apprendre, '(?i)\b[a-z]:\\[^"«»<>|?*\r\n]*')) {
+        $c = $m.Value.TrimEnd(' ', '.', ',', ';', ':', ')')
+        # un chemin peut contenir des espaces : on raccourcit mot par mot jusqu'à un chemin qui existe
+        while ($c -and -not (Test-Path -LiteralPath $c)) { $i = $c.LastIndexOfAny(' ,;'.ToCharArray()); if ($i -lt 3) { $c = $null; break }; $c = $c.Substring(0, $i).TrimEnd(' ', '.', ',', ';', ':') }
+        if ($c -and $c.Length -gt 3) { $r = Ajouter-Lieu $c '' 'donné dans la conversation' (Contexte $Apprendre $m.Index $m.Length); if ($r) { $appris += $r } }
+    }
+    if ($appris.Count) { Write-Output ("RETENU dans le carnet : " + (($appris | Select-Object -Unique) -join ' | ')) }
+    exit 0
+}
+
+# ---------- recherche ----------
+if (-not $Quoi) { Write-Output "Usage : localiser.ps1 -Quoi `"ce que tu cherches`""; exit 1 }
+$mots = @(Mots $Quoi)
+$veutWeb = $Web -or ((Simple $Quoi) -match '\b(site|lien|url|internet|en ligne|web|page web|adresse web|telecharger|telechargement de)\b')
+$veutDossier = (Simple $Quoi) -match '\bdossier|repertoire|projet'
+$veutFichier = (Simple $Quoi) -match '\bfichier|\.\w{2,4}\b|document|photo|image|video|musique|pdf'
+if (-not $mots.Count -and -not $veutWeb) { Write-Output "Rien à chercher dans « $Quoi » : donne au moins un nom (ex. « serpent », « factures »)."; exit 1 }
+$resultats = New-Object System.Collections.ArrayList
+function Ajouter-Resultat([string]$chemin, [string]$type, [double]$note, [string]$source) {
+    if (-not $chemin -or $note -le 0) { return }
+    # dossiers techniques cachés (.claude, .agents, .vscode…) et copies de sauvegarde : rarement ce que l'utilisateur cherche
+    if ($chemin -match '\\\.[^\\]+(\\|$)' -and $Quoi -notmatch '\.\w') { $note -= 1.5 }
+    if ($chemin -match '(?i)\\(sauvegardes?|backups?|reconstruction|\.bak)(\\|$)' -and $Quoi -notmatch '(?i)sauvegard|backup|reconstruction') { $note -= 1 }
+    $ex =$resultats | Where-Object { $_.chemin -eq $chemin } | Select-Object -First 1
+    if ($ex) { if ($note -gt $ex.note) { $ex.note = $note; $ex.source = $source }; return }
+    [void]$resultats.Add([pscustomobject]@{ chemin = $chemin; type = $type; note = $note; source = $source })
+}
+$cherche = @()
+
+# 1. carnet des lieux
+$carnet = @(Lire-Carnet); $cherche += "carnet des lieux ($($carnet.Count))"
+foreach ($l in $carnet) {
+    $n = Note "$($l.nom) $(@($l.mots) -join ' ') $(Split-Path ([string]$l.chemin) -Leaf)" '' $mots
+    if ($n -le 0) { continue }
+    if ($l.type -ne 'site' -and -not (Test-Path -LiteralPath $l.chemin)) { continue }   # déplacé ou supprimé : ignoré
+    Ajouter-Resultat $l.chemin $l.type ($n + 1.5) 'carnet'                            # déjà trouvé une fois = bonus
+}
+
+# 2. index de recherche Windows (fichiers et dossiers indexés : Bureau, Documents, Téléchargements… ; < 1 s)
+if ($mots.Count) {
+    try {
+        $cx = New-Object -ComObject ADODB.Connection
+        $cx.Open("Provider=Search.CollatorDSO;Extended Properties='Application=Windows';")
+        $conds = @($mots | Where-Object { $_.Length -ge 3 } | ForEach-Object { $p = if ($_.Length -ge 6) { $_.Substring(0, $_.Length - 2) } else { $_ }; "System.ItemName LIKE '%$($p -replace "[^a-z0-9]", '')%'" })
+        if ($conds.Count) {
+            $rs = $cx.Execute("SELECT TOP 300 System.ItemUrl FROM SYSTEMINDEX WHERE (" + ($conds -join ' OR ') + ") AND System.ItemUrl LIKE 'file:%'")
+            $k = 0
+            while (-not $rs.EOF) {
+                $u = [string]$rs.Fields.Item(0).Value; $rs.MoveNext(); $k++
+                $p = ($u -replace '^file:', '') -replace '/', '\'
+                if ($p -match '(?i)\\AppData\\|\\node_modules\\|\\\.git\\|\$Recycle') { continue }
+                $n = Note (Split-Path $p -Leaf) (Split-Path $p) $mots
+                $t = if (Test-Path -LiteralPath $p -PathType Container) { 'dossier' } else { 'fichier' }
+                if ($veutDossier -and $t -eq 'dossier') { $n += 1 } ; if ($veutFichier -and $t -eq 'fichier') { $n += 0.5 }
+                Ajouter-Resultat $p $t $n 'index Windows'
+            }
+            $cherche += "index Windows ($k éléments)"
+        }
+        $cx.Close()
+    } catch { $cherche += "index Windows (indisponible)" }
+}
+
+# 3. index des chemins du disque (connaissances\index_disque.txt : TOUS les dossiers et fichiers hors Windows / AppData, ~45 s
+#    à construire, refait en arrière-plan s'il a plus d'un jour). Couvre ce que l'index Windows ne voit pas (C:\<ancien-PC>, C:\Game…).
+if ($mots.Count) {
+    $chrono = [Diagnostics.Stopwatch]::StartNew()
+    if (-not (Test-Path -LiteralPath $fichierIndex)) {
+        Write-Output "(première fois : je construis l'index du disque, ~1 min…)"
+        Construire-Index
+    } elseif (((Get-Date) - (Get-Item -LiteralPath $fichierIndex).LastWriteTime).TotalHours -gt 24) {
+        try { Start-Process powershell -WindowStyle Hidden -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$PSCommandPath`"", '-Indexer' } catch {}
+    }
+    # tri rapide : la ligne doit contenir le début (3 lettres, accents tolérés) d'un des mots, puis la note complète sur les meilleures
+    $accents = @{ a = '[aàâä]'; e = '[eéèêë]'; i = '[iîï]'; o = '[oôö]'; u = '[uùûü]'; c = '[cç]' }
+    $motifs = @($mots | ForEach-Object { -join ($_.Substring(0, [math]::Min(4, $_.Length)).ToCharArray() | ForEach-Object { $k = [string]$_; if ($accents.ContainsKey($k)) { $accents[$k] } else { [regex]::Escape($k) } }) } | Select-Object -Unique)
+    $re = New-Object regex ('(?i)(' + ($motifs -join '|') + ')[^\\]*$'), 'Compiled'   # dans le NOM (dernier élément du chemin)
+    $cand = New-Object Collections.Generic.List[string]
+    try { foreach ($ligne in [IO.File]::ReadLines($fichierIndex, [Text.Encoding]::UTF8)) { if ($re.IsMatch($ligne)) { $cand.Add($ligne) } } } catch {}
+    # les lignes qui contiennent le plus de mots d'abord (une seule passe de note, limitée)
+    $tous = New-Object regex ('(?i)' + ($motifs -join '|'))
+    $tries = @($cand | Sort-Object { - $tous.Matches($_).Count } | Select-Object -First 1500)
+    foreach ($p in $tries) {
+        $n = Note ([IO.Path]::GetFileName($p)) ([IO.Path]::GetDirectoryName($p)) $mots
+        if ($n -ge 3) { Ajouter-Resultat $p 'disque' $n 'index du disque' }
+    }
+    foreach ($r in @($resultats | Where-Object { $_.type -eq 'disque' })) {
+        $r.type = if (Test-Path -LiteralPath $r.chemin -PathType Container) { 'dossier' } elseif (Test-Path -LiteralPath $r.chemin) { 'fichier' } else { 'disparu' }
+        if ($r.type -eq 'dossier' -and $veutDossier) { $r.note += 1 } elseif ($r.type -eq 'fichier' -and $veutFichier) { $r.note += 0.5 } elseif ($r.type -eq 'disparu') { $r.note = 0 }
+    }
+    $cherche += "index du disque ($($cand.Count) candidats en $([int]$chrono.Elapsed.TotalSeconds) s)"
+}
+
+# 4. carte du PC : programmes, raccourcis, pages de Paramètres
+if ($mots.Count) {
+    try {
+        $sortie = @(& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'trouver-sur-pc.ps1') -Quoi $Quoi -Max 3 2>$null)
+        foreach ($l in $sortie) {
+            if ($l -match '^\[([\d.,]+)\] - (\S+) (.+)$') {
+                $n = [double]($Matches[1] -replace ',', '.'); $ligne = $Matches[3]
+                $cible = if ($ligne -match 'lancer : Start-Process (?:explorer\.exe )?"([^"]+)"') { $Matches[1] } else { $null }
+                if ($cible -and $n -ge 2) { Ajouter-Resultat $cible 'programme' ([math]::Min(9, $n * 2)) 'carte du PC' }
+            }
+        }
+        $cherche += 'carte du PC'
+    } catch {}
+}
+
+# 5. Internet : si on parle d'un site / lien, ou si rien de bon n'a été trouvé sur le PC
+$meilleurLocal = ($resultats | Measure-Object note -Maximum).Maximum
+if ($veutWeb -or -not $meilleurLocal -or $meilleurLocal -lt 4) {
+    try {
+        $req = if ($veutWeb) { ($Quoi -replace '(?i)\b(va|aller|ouvre|trouve|cherche|donne[- ]moi|le lien( de| du| vers)?|l.adresse( de| du)?)\b', ' ').Trim() } else { $Quoi }
+        $w = (& powershell -NoProfile -ExecutionPolicy Bypass -File $rech -Requete $req -Max 5 2>$null | Out-String)
+        $rang = 0
+        foreach ($m in [regex]::Matches($w, '(?m)^\[\d+\]\s*(.+)\r?\n\s*(https?://\S+)')) {
+            $rang++
+            $titre = $m.Groups[1].Value.Trim(); $url = $m.Groups[2].Value.Trim()
+            $n = Note "$titre $(([uri]$url).Host)" '' $mots
+            if (-not $mots.Count) { $n = 6 }
+            # sans « site / lien » dans la demande, un résultat Internet passe APRÈS ce qui est sur le PC (la chose est sans doute chez l'utilisateur)
+            $n = if ($veutWeb) { $n - ($rang - 1) * 0.5 + 1 } else { [math]::Min($n - ($rang - 1) * 0.5, 3) }
+            if ($n -gt 0) { Ajouter-Resultat $url 'site' $n "Internet : $titre" }
+        }
+        $cherche += 'Internet'
+    } catch { $cherche += 'Internet (échec)' }
+}
+
+$top = @($resultats | Sort-Object @{ e = 'note'; Descending = $true }, @{ e = { $_.chemin.Length } } | Select-Object -First $Max)
+Write-Output "Recherche de « $Quoi » (mots : $($mots -join ', ')) dans : $($cherche -join ' ; ')"
+if (-not $top.Count) {
+    Write-Output "RIEN TROUVÉ. NE DEMANDE PAS le chemin à l'utilisateur : relance localiser.ps1 avec un autre mot (synonyme, mot anglais, nom plus court, une partie du nom), ou avec -Web si c'est en ligne."
+    exit 1
+}
+Write-Output "MEILLEUR RÉSULTAT : $($top[0].chemin)   ($($top[0].type), trouvé par : $($top[0].source))"
+Write-Output "Autres possibilités :"
+$top | Select-Object -Skip 1 | ForEach-Object { Write-Output ("  [{0}] {1}  ({2}, {3})" -f $_.note, $_.chemin, $_.type, $_.source) }
+# Retenir : le meilleur résultat (s'il est net) entre dans le carnet, avec les mots de la demande -> la prochaine fois, trouvé en 0 s
+# (seulement un gagnant NET : au moins 2 mots cherchés, ou une longueur d'avance sur le 2e)
+# (13/11 : un site demandé = le 1er résultat Internet est retenu. Le résultat dit TOUJOURS clairement retenu ou non :
+#  oOTA avait affirmé « j'ai retenu ces liens » alors que rien n'était enregistré.)
+$net = $mots.Count -ge 2 -or $top.Count -eq 1 -or ($top[0].note - $top[1].note) -ge 1.5 -or ($veutWeb -and $top[0].type -eq 'site')
+if ($top[0].source -eq 'carnet') { [void](Ajouter-Lieu $top[0].chemin '' 'carnet' $mots); Write-Output "(déjà dans le carnet des lieux)" }
+elseif (-not $SansRetenir -and $net -and $top[0].note -ge 7) {
+    $r = Ajouter-Lieu $top[0].chemin '' "trouvé par localiser ($($top[0].source))" $mots
+    if ($r) { Write-Output "(RETENU dans le carnet des lieux : $($top[0].chemin))" } else { Write-Output "(PAS retenu dans le carnet. Ne dis pas que tu l'as retenu.)" }
+} else { Write-Output "(PAS retenu dans le carnet : résultat pas assez sûr. Ne dis pas que tu l'as retenu.)" }
+# -Ouvrir : dossier -> Explorateur, site -> navigateur, document -> son programme. Jamais un exécutable ou un script.
+if ($Ouvrir) {
+    $b = $top[0]
+    try {
+        if ($b.type -eq 'site') { Start-Process $b.chemin }
+        elseif ($b.type -eq 'dossier') { Start-Process explorer.exe -ArgumentList "`"$($b.chemin)`"" }
+        elseif ($b.chemin -match '(?i)\.(exe|bat|cmd|ps1|vbs|vbe|js|jse|wsf|msi|scr|com|lnk|reg|hta)$') { Write-Output "Pas ouvert automatiquement (programme ou script) : $($b.chemin)"; exit 0 }
+        else { Invoke-Item -LiteralPath $b.chemin }
+        Write-Output "OUVERT : $($b.chemin)"
+    } catch { Write-Output "ÉCHEC à l'ouverture : $($_.Exception.Message)"; exit 1 }
+}
+exit 0

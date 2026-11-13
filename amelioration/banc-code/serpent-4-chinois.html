@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jeu du Serpent</title>
+    <style>
+        body {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            background-color: #f0f0f0;
+            margin: 0;
+        }
+        #game {
+            width: 400px;
+            height: 400px;
+            border: 2px solid black;
+            position: relative;
+            background-color: #fff;
+            display: grid;
+            grid-template-columns: repeat(20, 20px);
+            grid-template-rows: repeat(20, 20px);
+            overflow: hidden;
+        }
+        .cell {
+            width: 20px;
+            height: 20px;
+            box-sizing: border-box;
+        }
+        .snake {
+            background-color: green;
+        }
+        .food {
+            background-color: red;
+        }
+        .message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.5em;
+            display: none;
+        }
+        #score, #lives, #best-score {
+            position: absolute;
+            font-size: 1em;
+            display: block;
+        }
+        #score { top: 10px; left: 10px; }
+        #lives { top: 10px; right: 10px; }
+        #best-score { bottom: 10px; left: 10px; }
+        #pause-message {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 2em;
+            color: red;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div id="game"></div>
+    <div class="message" id="message">Appuie sur les flèches pour jouer</div>
+    <div id="score">Score : 0</div>
+    <div id="lives">Vies : 5</div>
+    <div id="best-score">Meilleur Score : <span id="best-score-value">0</span></div>
+    <div id="pause-message">Pause</div>
+
+    <script>
+        const gameArea = document.getElementById('game');
+        const message = document.getElementById('message');
+        const scoreDisplay = document.getElementById('score');
+        const livesDisplay = document.getElementById('lives');
+        const bestScoreDisplay = document.getElementById('best-score-value');
+        const pauseMessage = document.getElementById('pause-message');
+        let snake = [{x: 10, y: 10}];
+        let direction = {x: 0, y: 0};
+        let food = null;
+        let interval = 200;
+        let gameInterval = null;
+        let score = 0;
+        let lives = 5;
+        let paused = false;
+        const bestScore = parseInt(localStorage.getItem('bestScore') || '0', 10);
+
+        bestScoreDisplay.textContent = bestScore;
+
+        function initGame() {
+            snake = [{x: 10, y: 10}];
+            direction = {x: 0, y: 0};
+            score = 0;
+            lives = 5;
+            scoreDisplay.textContent = 'Score : 0';
+            livesDisplay.textContent = 'Vies : 5';
+            draw();
+            createFood();
+            message.style.display = 'block';
+            message.textContent = 'Appuie sur les flèches pour jouer';
+            document.addEventListener('keydown', changeDirection);
+            document.addEventListener('keydown', togglePause);
+        }
+
+        function changeDirection(event) {
+            if (paused) return;
+
+            const keyMap = {
+                ArrowUp: {x: 0, y: -1},
+                ArrowDown: {x: 0, y: 1},
+                ArrowLeft: {x: -1, y: 0},
+                ArrowRight: {x: 1, y: 0}
+            };
+            const newDirection = keyMap[event.key];
+            if (newDirection && (newDirection.x !== -direction.x || newDirection.y !== -direction.y)) {
+                direction = newDirection;
+                if (!gameInterval) {
+                    startGame();
+                }
+            }
+        }
+
+        function startGame() {
+            if (!gameInterval) {
+                gameInterval = setInterval(moveSnake, interval);
+                message.style.display = 'none';
+            }
+        }
+
+        function moveSnake() {
+            if (!snake || !food || paused) return;
+
+            const head = {...snake[0]};
+            head.x += direction.x;
+            head.y += direction.y;
+
+            if (head.x < 0 || head.x >= 20 || head.y < 0 || head.y >= 20 || snake.some(segment => segment.x === head.x && segment.y === head.y)) {
+                endGame();
+                return;
+            }
+
+            snake.unshift(head);
+
+            if (head.x === food.x && head.y === food.y) {
+                score++;
+                scoreDisplay.textContent = `Score : ${score}`;
+                interval = Math.max(100, interval - 10);
+                clearInterval(gameInterval);
+                gameInterval = setInterval(moveSnake, interval);
+                createFood();
+                checkBestScore();
+            } else {
+                snake.pop();
+            }
+
+            draw();
+        }
+
+        function createFood() {
+            if (!snake) return;
+
+            let x, y;
+            do {
+                x = Math.floor(Math.random() * 20);
+                y = Math.floor(Math.random() * 20);
+            } while (snake.some(segment => segment.x === x && segment.y === y));
+
+            food = {x, y};
+            draw();
+        }
+
+        function draw() {
+            if (!gameArea) return;
+
+            gameArea.innerHTML = '';
+            snake.forEach(segment => {
+                const cell = document.createElement('div');
+                cell.classList.add('cell', 'snake');
+                cell.style.gridColumnStart = segment.x + 1;
+                cell.style.gridRowStart = segment.y + 1;
+                gameArea.appendChild(cell);
+            });
+
+            if (food) {
+                const foodCell = document.createElement('div');
+                foodCell.classList.add('cell', 'food');
+                foodCell.style.gridColumnStart = food.x + 1;
+                foodCell.style.gridRow起点 = food.y + 1;
+                gameArea.appendChild(foodCell);
+            }
+        }
+
+        function endGame() {
+            clearInterval(gameInterval);
+            gameInterval = null;
+            lives--;
+            livesDisplay.textContent = `Vies : ${lives}`;
+            if (score > bestScore) {
+                localStorage.setItem('bestScore', score);
+                bestScoreDisplay.textContent = score;
+            }
+            if (lives > 0) {
+                message.style.display = 'block';
+                message.textContent = 'Game Over! Appuie sur les flèches pour continuer';
+                initGame();
+            } else {
+                message.style.display = 'block';
+                message.textContent = 'Game Over! Appuie sur les flèches pour recommencer';
+            }
+        }
+
+        function togglePause(event) {
+            if (event.key === 'Escape' || event.key === ' ') {
+                if (!paused && !gameInterval) return;
+                paused = !paused;
+                if (paused) {
+                    clearInterval(gameInterval);
+                    pauseMessage.style.display = 'block';
+                } else {
+                    gameInterval = setInterval(moveSnake, interval);
+                    pauseMessage.style.display = 'none';
+                }
+            }
+        }
+
+        function checkBestScore() {
+            if (score > bestScore) {
+                localStorage.setItem('bestScore', score);
+                bestScoreDisplay.textContent = score;
+            }
+        }
+
+        initGame();
+    </script>
+</body>
+</html>

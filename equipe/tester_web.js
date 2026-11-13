@@ -9,6 +9,8 @@ const fs = require("fs");
 const vm = require("vm");
 
 const chemin = process.argv[2];
+// (nuit du 13/11, essai 3) des parties rejouées À NEUF, chacune dans un autre passage du testeur : voir l'étape 7
+const scenario = process.env.TESTER_SCENARIO || "";
 const texte = fs.readFileSync(chemin, "utf8");
 const estHtml = /<html|<body|<script|<canvas|<div/i.test(texte);
 const details = [];
@@ -67,14 +69,60 @@ if (estHtml) { const r = /\bid\s*=\s*["']([^"'\\]+)["']/g; let m; while ((m = r.
 const code = scripts.join("\n;\n");
 let syntaxeOk = true;
 try { new vm.Script(code, { filename: "page.js" }); }
-catch (e) { syntaxeOk = false; graves.push("erreur de syntaxe JavaScript : " + e.message); }
+catch (e) {
+  syntaxeOk = false;
+  // (13/11, essai de l'équipe) « Unexpected token '}' » sans dire OÙ : 3 corrections perdues. On montre la ligne fautive
+  // et ses voisines (le texte exact, pour que le modèle la retrouve), et le nombre d'accolades { } s'il ne tombe pas juste.
+  let ou = "";
+  const m = /page\.js:(\d+)/.exec(String(e.stack || ""));
+  if (m) {
+    const n = +m[1], lignes = code.split("\n");
+    ou = " — vers la ligne : « " + (lignes[n - 1] || "").trim() + " » (avant : « " + (lignes[n - 2] || "").trim() + " », après : « " + (lignes[n] || "").trim() + " »)";
+  }
+  const sans = code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "").replace(/`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g, '""');
+  const ouv = (sans.match(/\{/g) || []).length, fer = (sans.match(/\}/g) || []).length;
+  const acc = ouv !== fer ? ". Il y a " + ouv + " « { » pour " + fer + " « } » : " + (fer > ouv ? "une accolade fermante EN TROP (souvent un bloc remplacé qui a gardé la fin d'une fonction)" : "une accolade fermante MANQUANTE") : "";
+  graves.push("erreur de syntaxe JavaScript : " + e.message + ou + acc);
+}
+// 3 bis. (nuit du 13/11, essai 2 d'oOTA) une fonction APPELÉE mais jamais écrite (checkBestScore()) : le test ne la voit
+// qu'au moment où elle sert (ici : quand le serpent mange), donc souvent jamais. On la cherche dans le texte du code.
+// Pas pour une page qui charge d'autres scripts (<script src=…>) : la fonction peut y être écrite.
+if (syntaxeOk && !(estHtml && /<script[^>]*\bsrc\s*=/i.test(texte))) {
+  const connus = new Set("if for while switch catch throw function return typeof new do else with super import await yield async void delete in of instanceof alert confirm prompt setInterval setTimeout clearInterval clearTimeout requestAnimationFrame cancelAnimationFrame parseInt parseFloat isNaN isFinite Number String Boolean Array Object Date Error Symbol Map Set WeakMap Promise RegExp encodeURIComponent decodeURIComponent fetch eval structuredClone BigInt Image Audio Event KeyboardEvent CustomEvent queueMicrotask require".split(" "));
+  const sansTextes = code.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, " ").replace(/`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"/g, '""');
+  const noms = new Set([...sansTextes.matchAll(/(?<![.\w$])([A-Za-z_$][\w$]*)\s*\(/g)].map(m => m[1]).filter(n => !connus.has(n)));
+  const manquantes = [...noms].filter(n => {
+    const e = n.replace(/\$/g, "\\$");
+    if (new RegExp("\\bfunction\\s*\\*?\\s*" + e + "\\b|\\b(?:const|let|var|class)\\s+" + e + "\\b|(?<![.\\w$])" + e + "\\s*\\([^()]*\\)\\s*\\{").test(sansTextes)) return false;
+    // le nom apparaît ailleurs que devant « ( » (paramètre, variable, propriété…) : on ne sait pas, on ne dit rien
+    return !new RegExp("(?<![\\w$])" + e + "(?![\\w$])(?!\\s*\\()").test(sansTextes);
+  });
+  // (essai 4) qwen3:14b a écrit « foodCell.style.gridRow起点 » : des caractères chinois dans un nom, la pomme se plaçait mal
+  const bizarres = [...new Set((sansTextes.match(/[\w$]*[぀-ヿ㐀-鿿가-힯＀-￯][\w$぀-ヿ㐀-鿿가-힯]*/g) || []))];
+  if (bizarres.length) graves.push("caractères chinois ou japonais dans le code : « " + bizarres.slice(0, 3).join(" », « ") + " » (faute de frappe du modèle). Écris le nom en lettres normales (ex. gridRowStart)");
+  // (essai 6) « const bestScore = localStorage.getItem(…) » jamais mis à jour : après un record, une partie plus faible l'écrasait
+  for (const m of sansTextes.matchAll(/\bconst\s+([\w$]+)\s*=[^;\n]*localStorage\.getItem\(\s*""/g)) {
+    const nomVar = m[1];
+    if (/localStorage\.setItem\(/.test(sansTextes) && new RegExp(">\\s*" + nomVar.replace(/\$/g, "\\$") + "\\b").test(sansTextes))
+      graves.push("le meilleur score est lu UNE seule fois au chargement (« const " + nomVar + " ») et n'est jamais mis à jour : après un record, une partie plus faible l'écrase et le record BAISSE. Écris « let " + nomVar + " », et quand tu enregistres un record, fais aussi « " + nomVar + " = score; »");
+  }
+  if (manquantes.length) graves.push("fonction(s) APPELÉE(S) mais jamais écrite(s) : " + manquantes.slice(0, 4).map(n => n + "()").join(", ") + ". Le jeu plantera au moment où elle sert. Écris-la, ou retire l'appel");
+}
 
 // 4. Faux navigateur
 // horloge simulée : avance de 150 ms à chaque tour de faireTourner, pour Date.now(), performance.now() et requestAnimationFrame
 let horloge = Date.now();
 class FauxDate extends Date { constructor(...a) { a.length ? super(...a) : super(horloge); } static now() { return horloge; } }
 const alertes = [], erreurs = [], ecouteurs = {}, minuteries = [];
-let rechargements = 0, idMin = 1;
+let rechargements = 0, idMin = 1, toursJoues = 0;
+// (nuit du 13/11, essai 2) addEventListener rappelé à CHAQUE touche (initGame() relancé par chaque flèche) : les écouteurs
+// doublaient à chaque touche et le test restait bloqué 30 s. Au-delà de 40 écouteurs du même type, on arrête et on le dit.
+let tropEcouteurs = "";
+function ajouterEcouteur(t, f) {
+  const l = (ecouteurs[t] = ecouteurs[t] || []);
+  if (l.length >= 40) { tropEcouteurs = tropEcouteurs || t; return; }
+  l.push(f);
+}
 const objetMuet = () => new Proxy(function () {}, {
   get: (c, p) => (p === Symbol.toPrimitive ? () => 0 : p in c ? c[p] : (c[p] = objetMuet())),
   set: (c, p, v) => { c[p] = v; return true; },
@@ -83,7 +131,13 @@ const objetMuet = () => new Proxy(function () {}, {
 // textes affichés (fillText, textContent, innerHTML…) : sert à voir « Game Over » écrit sans alert() (12/11, 15 h 45)
 const textesAffiches = [];
 const FIN_PARTIE = /game\s*over|perdu|fin de (la )?partie|you lose|partie termin/i;
-function noterTexte(v) { if (typeof v === "string" && FIN_PARTIE.test(v)) textesAffiches.push(v.slice(0, 60)); }
+// compteur de vies affiché (« Vies : 4 ») : sert à voir une vie perdue sans « Game Over » (nuit du 12/11)
+const viesVues = [];
+function noterTexte(v) {
+  if (typeof v !== "string") return;
+  if (FIN_PARTIE.test(v)) textesAffiches.push(v.slice(0, 60));
+  const mv = /\b(?:vies?|lives?)\b\s*[:=]?\s*(\d+)/i.exec(v); if (mv) viesVues.push(+mv[1]);
+}
 function element(id) {
   const largeur = (texte.match(new RegExp('id=["\']' + id + '["\'][^>]*width=["\']?(\\d+)')) || [])[1];
   const hauteur = (texte.match(new RegExp('id=["\']' + id + '["\'][^>]*height=["\']?(\\d+)')) || [])[1];
@@ -91,7 +145,7 @@ function element(id) {
     textContent: "", innerHTML: "", innerText: "", value: "", style: {}, dataset: {}, className: "",
     width: +(largeur || 400), height: +(hauteur || 400),
     classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
-    getContext: () => objetMuet(), addEventListener: (t, f) => (ecouteurs[t] = ecouteurs[t] || []).push(f),
+    getContext: () => objetMuet(), addEventListener: ajouterEcouteur,
     removeEventListener() {}, appendChild() {}, removeChild() {}, setAttribute() {}, getAttribute: () => null,
     focus() {}, blur() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 400 })
   };
@@ -108,7 +162,7 @@ const elements = {};
 const documentFaux = {
   getElementById: id => { if (idsCrees.has(String(id))) return elements[id]; if (!ids.has(id)) { erreurs.push('getElementById("' + id + '") : aucun élément avec cet id dans la page'); return null; } return (elements[id] = elements[id] || element(id)); },
   querySelector: () => element("x"), querySelectorAll: () => [], createElement: () => element("nouveau"),
-  addEventListener: (t, f) => (ecouteurs[t] = ecouteurs[t] || []).push(f), removeEventListener() {},
+  addEventListener: ajouterEcouteur, removeEventListener() {},
   body: element("body"), documentElement: element("html"),
   location: { reload: () => { rechargements++; } }
 };
@@ -123,7 +177,7 @@ const fenetre = {
   requestAnimationFrame: f => { minuteries.push({ f, d: 16, rep: false, id: idMin, raf: true }); return idMin++; },
   cancelAnimationFrame() {}, performance: { now: () => horloge },
   localStorage: { getItem: k => (k in stockage ? stockage[k] : null), setItem: (k, v) => { stockage[k] = String(v); }, removeItem: k => delete stockage[k] },
-  addEventListener: (t, f) => (ecouteurs[t] = ecouteurs[t] || []).push(f), removeEventListener() {},
+  addEventListener: ajouterEcouteur, removeEventListener() {},
   innerWidth: 1280, innerHeight: 800, Math, Date: FauxDate, JSON, Array, Object, String, Number, Promise
 };
 fenetre.window = fenetre; fenetre.self = fenetre; documentFaux.defaultView = fenetre;
@@ -139,14 +193,14 @@ function faireTourner(n) {
     const enCours = minuteries.slice();
     for (const t of enCours) {
       if (!t.rep) { const k = minuteries.indexOf(t); if (k >= 0) minuteries.splice(k, 1); }
-      executer(() => t.f(horloge), "pendant le jeu (minuterie)");
+      toursJoues++; executer(() => t.f(horloge), "pendant le jeu (minuterie)");
       if (erreurs.length > 5) return;
     }
   }
 }
 function touche(cle) {
   const ev = { key: cle, code: cle, keyCode: 0, preventDefault() {}, stopPropagation() {} };
-  for (const t of ["keydown", "keypress", "keyup"]) for (const f of ecouteurs[t] || []) executer(() => f(ev), "touche " + cle);
+  for (const t of ["keydown", "keypress", "keyup"]) for (const f of (ecouteurs[t] || []).slice()) executer(() => f(ev), "touche " + cle);
 }
 
 let phase = "";
@@ -182,16 +236,88 @@ if (syntaxeOk) {
     if (alertes.length + rechargements === avantClic && textesAffiches.length > textesAvant) alertes.push("texte affiché : « " + textesAffiches[textesAffiches.length - 1] + " »");
     if (alertes.length + rechargements > avantClic) graves.push("juste après « Commencer », sans toucher aux flèches, la partie se termine en quelques tours (" + (alertes[alertes.length - 1] || "rechargement").slice(0, 60) + ") : le serpent doit partir loin des murs, ou attendre la première flèche");
   }
+  // 7. Parties rejouées à neuf (nuit du 13/11, essai 3 d'oOTA : la page passait le test, mais les vies ne baissaient jamais,
+  // la flèche après « Game Over » relançait le serpent contre le même mur, et Espace deux fois avant de jouer = Game Over)
+  if (scenario) {
+    const fins = () => alertes.length + rechargements + textesAffiches.length;
+    const nbs = [...texte.matchAll(/\b(?:vies?|lives?)\b\s*[:=]?\s*(\d+)/gi)].map(m => +m[1]).concat(viesVues);
+    const viesDepart = nbs.length ? Math.max(...nbs) : null;
+    const res = [];
+    if (scenario === "pause") {
+      const f0 = fins(), v0 = viesVues.length;
+      for (const k of [" ", " ", "p", "p", "Escape", "Escape"]) { touche(k); faireTourner(3); }
+      const viePerdue = viesDepart !== null && viesVues.slice(v0).some(n => n < viesDepart);
+      if (fins() > f0 || viePerdue) res.push("AVANT de jouer, mettre en pause puis reprendre (Espace, Espace) " + (viePerdue ? "fait perdre une vie" : "termine la partie")
+        + " : la reprise relance la boucle alors que le jeu n'avait pas commencé (serpent immobile, direction 0,0, qui se mord). La pause ne doit rien relancer si la partie n'a pas commencé");
+    }
+    if (scenario === "mur") {
+      const f0 = fins(), r0 = rechargements, v0 = viesVues.length, ecoutAvant = (ecouteurs.keydown || []).length;
+      touche("ArrowUp");
+      let mort = 0;
+      for (let i = 1; i <= 60 && !mort; i++) { faireTourner(1); if (fins() > f0 || (viesDepart !== null && viesVues.slice(v0).some(n => n < viesDepart))) mort = i; }
+      if (mort) {
+        const vies = viesVues.slice(v0);
+        if (viesDepart !== null && viesDepart > 1 && !vies.some(n => n < viesDepart) && fins() > f0)
+          res.push("le serpent meurt contre le mur, mais les vies ne baissent pas (« Vies : " + viesDepart + " » ne change jamais) : chaque mort doit enlever une vie, et la partie ne se termine qu'à 0 vie");
+        if (rechargements === r0) {
+          const f1 = fins(), v1 = viesVues.length;
+          faireTourner(2); touche("ArrowUp");
+          let reMort = 0;
+          for (let i = 1; i <= 3 && !reMort; i++) { faireTourner(1); const vv = viesVues.slice(v1); if (fins() > f1 || (vv.length >= 2 && vv[vv.length - 1] < vv[0])) reMort = i; }
+          // (essai 5) « après une mort » était compris « après Game Over » : 3 corrections dans la branche « 0 vie » seulement
+          const viesRestantes = vies.length ? vies[vies.length - 1] : null;
+          if (reMort) res.push("à CHAQUE mort" + (viesRestantes > 0 ? " (ici il restait " + viesRestantes + " vie(s), ce n'était PAS la fin de la partie)" : "") + ", la flèche relance le serpent là où il est mort : il meurt tout de suite (au tour " + reMort + ") contre le même mur. Dans le code qui gère une mort, remets le serpent au centre et la direction à 0,0 AUSSI quand il reste des vies, pas seulement à 0 vie");
+          if (viesRestantes > 0 && viesRestantes < viesDepart && textesAffiches.slice(-3).some(t => /game\s*over|partie (perdue|termin)|fin de (la )?partie|you lose/i.test(t) && !/vie perdue/i.test(t))) res.push("« Game Over » s'affiche alors qu'il reste " + viesRestantes + " vie(s) : écris plutôt « Vie perdue » ; « Game Over » seulement à 0 vie");
+          if (reMort) { /* déjà dit */ }
+          // (essai 4) endGame() rappelait initGame(), qui remettait lives = 5 et rajoutait les écouteurs : on ne perdait jamais
+          else if (viesDepart !== null && viesDepart > 1) {
+            let morts = 1;
+            for (let k = 0; k < viesDepart + 1; k++) {
+              const f2 = fins(), v2 = viesVues.length;
+              faireTourner(2); touche("ArrowUp");
+              let m = 0;
+              for (let i = 1; i <= 40 && !m; i++) { faireTourner(1); if (fins() > f2 || viesVues.length > v2) m = i; }
+              if (!m) break;
+              morts++;
+            }
+            const minVies = viesVues.length ? Math.min(...viesVues) : viesDepart;
+            if (morts > viesDepart && minVies > 0) res.push("après " + morts + " morts, les vies ne tombent jamais à 0 (le plus bas : " + minVies + ") : quelque chose remet les vies à " + viesDepart + " après chaque mort (ex. : endGame() qui rappelle initGame(), où lives = " + viesDepart + "). Garde les vies d'une mort à l'autre ; Game Over seulement à 0");
+            // (essai 6) après « Game Over », la nouvelle partie affichait encore « Vies : 0 » jusqu'à la mort suivante
+            const i0 = viesVues.indexOf(0);
+            if (i0 >= 0 && i0 + 1 < viesVues.length && viesVues[i0 + 1] < viesDepart) res.push("après « Game Over », la nouvelle partie affiche encore « Vies : 0 » (on voit ensuite directement « Vies : " + viesVues[i0 + 1] + " ») : quand la nouvelle partie commence, affiche tout de suite « Vies : " + viesDepart + " » (et le score à 0)");
+            if (minVies < 0) res.push("les vies deviennent négatives (« Vies : " + minVies + " ») : après « Game Over » à 0 vie, la nouvelle partie doit remettre les vies à " + viesDepart + " (et le score à 0)");
+            const n = (ecouteurs.keydown || []).length;
+            if (n > ecoutAvant || tropEcouteurs) res.push("à chaque mort, de nouveaux écouteurs de touches sont ajoutés (" + ecoutAvant + " au début, " + (tropEcouteurs ? "plus de 40" : n) + " après " + morts + " morts) : addEventListener se met UNE seule fois, au chargement, jamais dans la fonction qui relance la partie");
+          }
+        }
+      }
+    }
+    process.stdout.write(JSON.stringify({ scenario, graves: res.concat(erreurs.slice(0, 2)) }) + "\n");
+    process.exit(0);
+  }
   // 6. Avec des touches : la page doit réagir sans planter
   const avantTouches = erreurs.length;
   const aDesTouches = (ecouteurs.keydown || ecouteurs.keyup || ecouteurs.keypress);
   if (aDesTouches) {
+    // 6 a. (nuit du 12/11, oota_jeu_serpent_20261113_0044) : une touche qui n'est PAS une flèche lançait la partie avec
+    // un serpent immobile (direction 0,0) qui « se mordait » : une vie perdue sans que le joueur fasse rien.
+    {
+      const nbs = [...texte.matchAll(/\b(?:vies?|lives?)\b\s*[:=]?\s*(\d+)/gi)].map(m => +m[1]).concat(viesVues);
+      const viesDepart = nbs.length ? Math.max(...nbs) : null;
+      const finAvantAutre = alertes.length + rechargements + textesAffiches.length, viesAvant = viesVues.length;
+      touche("Shift"); faireTourner(4);
+      const viesPerdues = viesDepart !== null && viesVues.slice(viesAvant).some(n => n < viesDepart);
+      if (viesPerdues || alertes.length + rechargements + textesAffiches.length > finAvantAutre)
+        graves.push("une touche qui n'est PAS une flèche (Maj, Espace…) lance la partie avec un serpent immobile qui se mord : "
+          + (viesPerdues ? "une vie est perdue" : "la partie se termine") + " sans que le joueur ait rien fait. Ignorer les touches qui ne sont pas des flèches (ne démarrer qu'avec une flèche, et ne jamais bouger tant que la direction vaut 0,0)");
+    }
     // le jeu doit encore BOUGER après les flèches (Jeu du Serpent.html, 11 h 35 : partie finie en silence au
     // 1er tour, car la tête immobile « se mordait » elle-même ; plus rien ne bougeait, sans aucun message)
     const avantFleches = changements;
     // la partie ne doit pas se terminer dès la 1re flèche (12/11, 16 h 22 : départ à x=200 sur un terrain de 20 cases
     // -> « Game Over » au 1er tour après la flèche ; le testeur ne regardait que les alertes, pas les textes, à ce moment)
     const finAvant = alertes.length + rechargements + textesAffiches.length;
+    const toursAvantFleches = toursJoues;
     touche("ArrowUp");
     for (let i = 1; i <= 4; i++) {
       faireTourner(1);
@@ -202,12 +328,28 @@ if (syntaxeOk) {
       }
     }
     for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft"]) { touche(k); faireTourner(4); }
+    // (nuit du 13/11, essai 2) « if (!gameInterval) return; » au début de la fonction des flèches, et rien d'autre ne lançait
+    // la minuterie : le jeu ne démarrait JAMAIS. Si la page a une boucle de jeu, elle doit tourner après les flèches.
+    if (/\b(setInterval|setTimeout|requestAnimationFrame)\s*\(/.test(code) && toursJoues === toursAvantFleches && alertes.length + rechargements + textesAffiches.length === finAvant)
+      graves.push("après les flèches, la boucle du jeu ne tourne JAMAIS : la partie ne démarre pas. Vérifie ce qui lance setInterval / requestAnimationFrame quand le joueur appuie sur une flèche (ex. : la fonction des flèches sort tout de suite avec « if (!gameInterval) return; » alors que rien d'autre ne lance la minuterie)");
     if (aDemarrer && minuteries.length && changements === avantFleches) graves.push("après « Commencer » puis les flèches, plus rien ne change à l'écran : la partie s'est sans doute arrêtée toute seule, sans message (ex. : tête immobile qui « se mord » au 1er tour → ne pas bouger tant que direction vaut 0,0)");
     for (const k of [" ", "Enter"]) { touche(k); faireTourner(3); }
   }
   if (erreurs.length > avantTouches) phase = phase || "avec les touches";
   details.push("minuteries actives : " + minuteries.length + ", écouteurs : " + Object.keys(ecouteurs).join(", ") || "aucun");
 }
+// 7 (suite) : les parties rejouées à neuf, si la page tourne sans planter (essai 4 : on donne TOUS les défauts à l'expert d'un coup,
+// sinon chaque correction en fait apparaître un nouveau et les 2 corrections ne suffisent pas)
+if (!scenario && syntaxeOk && !erreurs.length && !tropEcouteurs && (ecouteurs.keydown || ecouteurs.keyup)) {
+  for (const s of ["pause", "mur"]) {
+    try {
+      const p = require("child_process").spawnSync(process.execPath, [__filename, chemin], { env: Object.assign({}, process.env, { TESTER_SCENARIO: s }), encoding: "utf8", timeout: 8000 });
+      const l = String(p.stdout || "").trim().split("\n").pop();
+      if (l) for (const g of JSON.parse(l).graves || []) graves.push(g);
+    } catch (e) { details.push("partie rejouée « " + s + " » impossible : " + e.message); }
+  }
+}
+if (tropEcouteurs) graves.unshift("addEventListener(\"" + tropEcouteurs + "\") est rappelé encore et encore (plus de 40 écouteurs) : chaque touche AJOUTE de nouveaux écouteurs, le jeu ralentit puis se bloque. Ajoute les écouteurs UNE seule fois, au chargement de la page, jamais dans la fonction qui lance ou relance la partie");
 for (const e of erreurs.slice(0, 5)) graves.push(e);
 
 const r = graves.length
