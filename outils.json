@@ -84,6 +84,20 @@
       "ouvre_seulement": true
     },
     {
+      "nom": "localiser",
+      "fiche": "localiser",
+      "description": "Trouve OÙ est quelque chose : un dossier, un fichier, un projet, un programme, ou un site / un lien sur Internet. Cherche partout (carnet des lieux déjà connus, index Windows, tout le disque même C:\\<ancien-PC>, carte du PC, Internet), tolère les fautes de frappe, et RETIENT le résultat pour la prochaine fois. Exemples (demande -> quoi, action) : « où sont mes jeux du serpent dans programmation ? » -> jeux serpent programmation, trouver | « va dans mon dossier factures » -> factures, ouvrir | « ouvre le site de la CAF » -> site caf, ouvrir | « donne-moi le lien de mon cours d'élocution » -> cours élocution, trouver. Ne demande JAMAIS le chemin à l'utilisateur : appelle cet outil, puis un autre mot s'il ne trouve rien.",
+      "parametres": {
+        "quoi": { "type": "string", "description": "1 à 5 mots : le nom de la chose cherchée et l'endroit s'il est cité, sans verbe. Ajoute « site » si c'est sur Internet. Ex. « tu peux aller dans le dossier de mon projet oOTA » -> projet oOTA" },
+        "action": { "type": "string", "enum": ["trouver", "ouvrir"], "description": "trouver = donner l'emplacement ; ouvrir = l'ouvrir aussi (« va dans », « ouvre », « montre-moi »)" }
+      },
+      "requis": ["quoi", "action"],
+      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\localiser.ps1", "-Quoi", "{quoi}", "-Action", "{action}"],
+      "modifie_pc": true,
+      "ouvre_seulement": true,
+      "lecture_si": "trouver$"
+    },
+    {
       "nom": "chercher_sur_pc",
       "fiche": "connaitre-ma-machine",
       "description": "Cherche dans la carte du PC (lecture seule) : les logiciels installés par catégorie (retouche photo, vidéo, bureautique, jeux, développement…), un programme précis, le matériel, les dossiers et leur taille, les programmes au démarrage, l'application par défaut d'un type de fichier. Exemples (demande -> quoi) : « quels logiciels j'ai pour retoucher des photos ? » -> retoucher photos | « est-ce que j'ai un logiciel de montage vidéo ? » -> montage vidéo | « qu'est-ce qui se lance au démarrage ? » -> démarrage | « quel programme ouvre les PDF ? » -> par défaut pdf. N'utilise PAS cet outil pour ouvrir quelque chose (outil ouvrir_sur_pc).",

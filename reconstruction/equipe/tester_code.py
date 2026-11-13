@@ -38,6 +38,13 @@ def tester_web(texte):
         r = json.loads(p.stdout.strip().splitlines()[-1])
         r["langue"] = "web"
         return r
+    except subprocess.TimeoutExpired:
+        # nuit du 13/11 (essai 2) : « test impossible » ne disait rien à l'expert. Une page qui bloque le test 30 s se bloque
+        # aussi dans le navigateur : c'est un échec, avec ses causes habituelles.
+        return {"statut": "echec", "langue": "web", "details": [],
+                "resume": "la page se BLOQUE (le test a dû l'arrêter après 30 s) : boucle sans fin (while qui ne s'arrête jamais), "
+                          "ou addEventListener / setInterval rappelés à chaque touche ou à chaque tour, qui s'accumulent. "
+                          "Les écouteurs se mettent UNE seule fois, au chargement de la page."}
     except Exception as e:
         return {"statut": "erreur", "resume": "test de la page web impossible : %s" % e, "details": [], "langue": "web"}
     finally:

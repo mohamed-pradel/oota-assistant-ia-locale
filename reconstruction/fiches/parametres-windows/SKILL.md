@@ -1,6 +1,6 @@
 ---
 name: parametres-windows
-description: Faire N'IMPORTE QUEL réglage des Paramètres Windows (luminosité, volume, Bluetooth, Wi-Fi, mode avion, thème sombre, fond d'écran, barre des tâches, souris, notifications, alimentation, applications au démarrage, fuseau, confidentialité webcam/micro/localisation, Explorateur : afficher les fichiers cachés et les extensions, icônes du bureau, imprimante par défaut, mode jeu, ouvrir une page Paramètres…). À utiliser pour toute demande « change / règle / active / désactive / ouvre … ».
+description: Faire N'IMPORTE QUEL réglage des Paramètres Windows (luminosité, volume, Bluetooth, Wi-Fi, mode avion, thème sombre, fond d'écran, barre des tâches, souris, notifications, alimentation, applications au démarrage, fuseau, confidentialité webcam/micro/localisation, Explorateur — afficher les fichiers cachés et les extensions, icônes du bureau, imprimante par défaut, mode jeu, ouvrir une page Paramètres…). À utiliser pour toute demande « change / règle / active / désactive / ouvre … ».
 ---
 
 # Paramètres Windows : utilise la boîte à outils

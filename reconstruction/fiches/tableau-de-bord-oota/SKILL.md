@@ -1,6 +1,6 @@
 ---
 name: tableau-de-bord-oota
-description: Ouvrir le tableau de bord d'oOTA (fenêtre avec graphiques : fenêtres oOTA ouvertes, Goose, modèles chargés, RAM, cœurs du processeur, carte graphique, place sur le disque). À utiliser quand l'utilisateur demande ce qu'oOTA consomme, combien de sessions tournent, ou d'ouvrir le tableau de bord.
+description: Ouvrir le tableau de bord d'oOTA (fenêtre avec graphiques — fenêtres oOTA ouvertes, Goose, modèles chargés, RAM, cœurs du processeur, carte graphique, place sur le disque). À utiliser quand l'utilisateur demande ce qu'oOTA consomme, combien de sessions tournent, ou d'ouvrir le tableau de bord.
 ---
 
 # Ouvrir le tableau de bord d'oOTA

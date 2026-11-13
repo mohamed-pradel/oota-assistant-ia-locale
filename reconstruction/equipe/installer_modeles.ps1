@@ -1,7 +1,7 @@
 ﻿# Télécharge les modèles de l'équipe UN PAR UN, en vérifiant l'espace disque avant chacun.
 # Le PC reste éveillé pendant tout le téléchargement. Journal : equipe\journaux\installation_modeles.log
 # Usage : installer_modeles.ps1  [-Modeles qwen3:14b,phi4:14b]
-param([string[]]$Modeles = @('qwen3:14b', 'deepseek-r1:14b', 'phi4:14b', 'gemma4:12b', 'llama2:13b'))
+param([string[]]$Modeles = @('qwen3:14b', 'deepseek-r1:14b', 'phi4:14b', 'gemma4:12b'))   # llama2:13b retiré le 12/11/2026 (critique = gemma4:12b)
 
 $ollama = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
 $log = Join-Path $PSScriptRoot 'journaux\installation_modeles.log'

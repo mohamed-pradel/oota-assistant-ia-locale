@@ -1,6 +1,6 @@
 ---
 name: powertoys
-description: Utiliser PowerToys (installé) : activer/désactiver un module, redimensionner des images, savoir quel programme bloque un fichier, garder le PC éveillé (Awake), extraire le texte d'une image (OCR), coller en texte brut, zones de fenêtres (FancyZones), et expliquer les raccourcis PowerToys. À utiliser dès que l'utilisateur parle de PowerToys ou d'un de ses outils.
+description: Utiliser PowerToys (installé) — activer/désactiver un module, redimensionner des images, savoir quel programme bloque un fichier, garder le PC éveillé (Awake), extraire le texte d'une image (OCR), coller en texte brut, zones de fenêtres (FancyZones), et expliquer les raccourcis PowerToys. À utiliser dès que l'utilisateur parle de PowerToys ou d'un de ses outils.
 ---
 
 # PowerToys (version 0.102, installé pour l'utilisateur)

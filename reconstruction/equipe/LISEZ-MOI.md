@@ -19,7 +19,7 @@ Préfixes utiles dans oOTA : `!equipe …` (équipe complète), `!expert …` (u
 | Cerveau d'oOTA | `qwen3:14b` | plan, comparaison, synthèse finale |
 | Raisonnement | `deepseek-r1:14b` | causes possibles, logique (sa réflexion est gardée dans le journal) |
 | Technique | `phi4:14b` | code, analyse technique ; corrige son travail après la critique |
-| Critique | `llama2:13b` | relit et contredit (modèle ancien de 2023 : comparaison historique, pas un juge fiable) |
+| Critique | `gemma4:12b` | relit et contredit (depuis le 12/11/2026 ; avant : `llama2:13b`, supprimé) |
 | Secours | `qwen3:8b` | remplace un agent absent ou trop gros pour la RAM libre (si le « remplaçant » prévu dans `roles.json`, ex. qwen3:14b pour phi4, n'est pas installé) |
 | Goose | `qwen3.5:4b` | **seul à toucher au PC**, en lecture seule pendant une mission |
 

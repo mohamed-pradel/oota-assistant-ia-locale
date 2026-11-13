@@ -1,3 +1,50 @@
+﻿# Rapport de la nuit du 12 au 13/11/2026
+
+Écrit par Claude Code (plan : `PLAN_NUIT_2.md`). Le PC n'a pas été modifié : rien d'installé, de supprimé ni de réglé. Les tests d'oOTA se sont faits en simulation, avec un fichier de conversation à part : ta vraie mémoire de conversation n'a pas été touchée. Avant chaque changement, une copie est rangée dans `sauvegardes\` (`*.bak-nuit2…`).
+
+## Les scores
+
+| Banc | Avant (22 h 22) | Après |
+|---|---|---|
+| Aiguillage d'oOTA | 78/78 | **89/89** (11 cas ajoutés) |
+| Outils d'oOTA (simulés) | 23/23 | **23/23** |
+| Réponses (nouveau banc : 63 vraies questions) | 54/59 | **63/63** |
+| Conversations en plusieurs tours (nouveau banc : 6 scénarios) | 5/6 | **6/6** |
+| Goose (lecture seule) | 11/14 | page web et jeux corrigés ; « processeur » rate encore parfois au 1er tour |
+| Juge | 61/62 | 61/62 (le raté : 300 000 km/h pour la vitesse de la lumière, non corrigé) |
+
+Nouveaux bancs : `amelioration\banc-reponses.ps1` et `amelioration\banc-conversations.ps1`.
+
+## Ce qui a été corrigé
+- **Les heures** : « je pars à 8 h 40, le trajet dure 2 h 35, j'arrive à quelle heure ? » est calculé sans IA (avec « le lendemain » si besoin).
+- **Ton matériel** (RAM, processeur, carte graphique) : mesuré directement, en 1 s, au lieu de le deviner.
+- **Les questions de cours** (« différence entre RAM et disque ») ne partent plus mesurer le PC.
+- **Les messages incompréhensibles** (« tu peut oi ») : oOTA dit qu'elle n'a pas compris et te demande de reformuler, au lieu d'inventer.
+- **Les questions de suite** (« et combien d'habitants elle a ? ») sont réécrites avant la recherche Internet.
+- **« Je voulais dire… », « en fait… »** : retirés avant le tri.
+- **Le vouvoiement** est refusé par le juge.
+- **Goose** confondait ses fiches avec des outils : `.goosehints` lui explique maintenant comment les lire.
+- **La promesse vide** de 22 h 05 (« je vais aller jeter un œil, je reviens », puis rien) : oOTA passe à l'action, et lit elle-même les fichiers que tu lui cites.
+
+## Ta tâche : oOTA améliore son serpent elle-même (tâche G)
+Règle suivie : Claude Code n'a écrit aucune ligne du jeu. Il a demandé à oOTA, regardé le résultat et corrigé oOTA quand elle se trompait.
+- **Essai 1** (0 h 44) : jeu avec 5 vies, score, vitesse qui augmente. Défaut : une touche qui n'est pas une flèche fait perdre une vie. Pas de pause ni de meilleur score. → testeur de pages amélioré, 2 leçons ajoutées à la fiche `creer-page-web`.
+- **Essai 2** (2 h 25, 98 min) : raté, jeu cassé. 3 causes trouvées et corrigées dans oOTA : elle avait lu les mauvais fichiers (des fichiers jQuery de ton programme d'arabe, à cause du mot « touche » dans « retouche ») ; le testeur ne voyait pas les écouteurs qui s'accumulent ni une fonction jamais écrite ; la correction réécrivait tout le jeu et perdait les vies.
+- **Essais 3 à 7** : **réussi à l'essai 7 (7 h 11).**
+  - Essais 3 et 4 : réussis au test, mais en rejouant le jeu, il restait des erreurs (vies qui ne baissent pas, caractères chinois dans le code…). Le testeur a appris à jouer des parties entières.
+  - **Ta remarque de 5 h 45 a tout changé** : oOTA ne réécrit plus tout, elle corrige seulement les erreurs (blocs AVANT / APRÈS qu'elle applique elle-même). Essais 5 à 7 : 21 à 30 min au lieu de 64 à 98.
+  - Erreur de ma part : à l'essai 6, mon testeur prenait « Vie perdue » pour « Game Over » et a fait perdre 3 corrections à oOTA. Corrigé.
+  - Le jeu final, `oota_jeu_serpent_20261113_0644.html` sur le Bureau (mis à jour en place, ancienne version dans `sauvegardes\pages\`) : 5 vies, pause (Espace ou Échap), score, meilleur score gardé, vitesse qui augmente, rien ne bouge avant une flèche.
+  - Petit détail restant : après une vie perdue, le serpent mort reste affiché jusqu'à la flèche suivante.
+  - Tes consignes sont notées à la racine du projet : `CONSIGNES.md` (+ `CLAUDE.md` qui demande de les lire à chaque session).
+
+## Ce qui attend ta décision
+1. **Ton matériel est mesuré par oOTA** au lieu d'une enquête de Goose (plus rapide et plus juste). Décidé sans toi : dis-moi si ça te va.
+2. **Le 8B est lent** (environ 10 tokens/s, il ne tient pas en entier dans la carte de 6 Go). Piste : une version plus compressée du même modèle. C'est une installation, donc à toi de décider.
+3. **L'expert code (phi4:14b) met 25 à 35 min** quand il doit lire plusieurs fichiers (environ 10 000 tokens). Pistes : lui donner moins de fichiers, ou prendre un modèle plus petit pour les corrections. À décider.
+4. **La météo** met jusqu'à 3 min. **« gimp »** tout seul part chez l'expert 14B au lieu d'ouvrir GIMP. Non corrigés cette nuit.
+
+---
 # Rapport de la nuit du 11 au 12/11/2026
 
 Écrit par Claude Code, à la fin du travail de nuit (de 22 h 45 à 23 h 50).

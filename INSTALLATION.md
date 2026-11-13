@@ -39,7 +39,7 @@ Logiciels installés par le script s'ils manquent : **Python 3.14** (via winget)
 | Option | Effet |
 |---|---|
 | `-Essai` | n'installe rien ; écrit la configuration adaptée dans `%TEMP%\oota-installation-essai` pour la relire |
-| `-AvecEquipe` | ajoute l'équipe d'IA (qwen3:14b, deepseek-r1:14b, phi4:14b, gemma4:12b, llama2:13b ; ~40 Go, environ 1 h par modèle) et le raccourci « Équipe IA » |
+| `-AvecEquipe` | ajoute l'équipe d'IA (qwen3:14b, deepseek-r1:14b, phi4:14b, gemma4:12b ; ~33 Go, environ 1 h par modèle) et le raccourci « Équipe IA » |
 | `-AvecIndex` | indexe tout de suite les documents (Bureau, Documents, Téléchargements) pour la recherche |
 | `-SansModeles` | ne télécharge pas les modèles (à faire plus tard avec `ollama pull`) |
 | `-SansAndroid` | n'installe pas adb / fastboot |

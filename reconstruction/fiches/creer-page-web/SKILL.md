@@ -57,3 +57,8 @@ Une page = UN seul fichier .html (CSS et JavaScript dedans), sur le Bureau.
 - Les murs du jeu = les bords de ce qu'on voit. Vérifie avec les nombres (taille du dessin ÷ taille d'une case = nombre de cases).
 - Quand on te signale une erreur, corrige-la : ne la transforme pas en « fonction » du jeu.
 - Pour corriger 1 ou 2 erreurs, garde ta page et change SEULEMENT les lignes fautives. Tout réécrire fait revenir les anciennes erreurs.
+- Seules les FLÈCHES démarrent et dirigent le jeu. Une autre touche (Maj, Espace…) ne doit rien lancer, sauf si c'est la pause. Tant que la direction vaut 0,0, le serpent ne bouge pas et rien ne peut le tuer.
+- `addEventListener` se met UNE seule fois, au chargement. Jamais dans la fonction qui lance ou relance la partie : sinon chaque touche ajoute des écouteurs et le jeu se bloque.
+- Chaque fonction appelée doit être écrite dans la page. Et ce qui lance la boucle du jeu (setInterval) doit vraiment être appelé quand le joueur appuie sur une flèche.
+- Avec des vies : chaque mort enlève une vie ET remet le serpent au centre, direction 0,0. « Game Over » seulement à 0 vie ; alors tout repart à zéro (score, vies). La pause ne relance rien si la partie n'a pas commencé. Ne rappelle jamais initGame() (qui remet les vies à 5) après une mort.
+- S'inspirer d'autres jeux, c'est reprendre leurs bonnes idées (vies, pause, meilleur score, niveaux…) : liste-les d'abord, puis dis lesquelles tu as reprises.
