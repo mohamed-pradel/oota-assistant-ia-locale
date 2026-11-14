@@ -115,7 +115,10 @@
     { "q": "lance VLC", "outil": "ouvrir_sur_pc", "args": "(?i)^\"?vlc( media player)?\"?$" },
     { "q": "ouvre le gestionnaire des tâches", "outil": "ouvrir_sur_pc", "args": "(?i)gestionnaire des t[âa]ches" },
     { "q": "quels logiciels j'ai pour retoucher des photos ?", "outil": "chercher_sur_pc", "args": "(?i)photo", "reponse": "(?i)gimp|krita" },
-    { "q": "est-ce que j'ai un logiciel pour faire du montage vidéo ?", "outil": "chercher_sur_pc", "args": "(?i)vid[ée]o", "reponse": "(?i)clipchamp|obs|vlc" }
+    { "q": "est-ce que j'ai un logiciel pour faire du montage vidéo ?", "outil": "chercher_sur_pc", "args": "(?i)vid[ée]o", "reponse": "(?i)clipchamp|obs|vlc" },
+    { "q": "Combien de fichiers .md y a-t-il directement dans le dossier du projet oOTA ?", "outil": "mesurer_fichiers", "args": "(?i)-Dossier .*oota.* -Filtre \\*?\\.?md -Operation compter -SousDossiers non" },
+    { "q": "Quel est le plus gros fichier dans mes téléchargements ?", "outil": "mesurer_fichiers", "args": "(?i)-Dossier .*t[eé]l[eé]chargements.* -Operation plus-gros" },
+    { "q": "combien de photos j'ai dans mon dossier Images ?", "outil": "mesurer_fichiers", "args": "(?i)-Dossier .*images.* -Filtre photos -Operation compter" }
   ],
   "equipe": [
     { "id": "1-analyse", "q": "Pourquoi un PC portable peut-il chauffer et faire tourner fort son ventilateur alors qu'aucun programme n'est ouvert ? Analyse les causes possibles et la démarche pour trouver la bonne.", "critere": "plan_utile" },

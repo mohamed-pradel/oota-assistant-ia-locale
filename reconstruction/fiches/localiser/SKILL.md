@@ -30,6 +30,9 @@ Le script cherche dans : le carnet des lieux (ce que tu as déjà trouvé), l'in
 - La 1re recherche de la journée peut prendre ~1 min (index du disque refait). Ensuite : 5 à 30 s.
 - Plusieurs résultats proches : prends celui dont le NOM ressemble le plus à la demande ; s'il y a un vrai doute, montre les 2 ou 3 chemins.
 - Un résultat Internet n'est pas sur le PC : dis-le.
+- À qui est la chose : chaque résultat dit « à l'utilisateur » ou « fait par oOTA ». L'utilisateur a ses propres versions (ancien PC) et oOTA les siennes (Bureau) : prends celle que la demande désigne, sinon tu ouvres le mauvais fichier. « Ton jeu », « le jeu que tu as fait » = fait par oOTA ; « mon jeu », « que j'ai fait moi-même » = à l'utilisateur. Garde ce mot dans -Quoi.
+  Pas : « relance ton jeu du serpent » → ouvrir « jeux du serpent.html (à l'utilisateur) ».
+  Mais : « relance ton jeu du serpent » → ouvrir la page « fait par oOTA ».
 
 ## Vérifier
 Test-Path -LiteralPath "<chemin trouvé>" doit répondre True (pour un lien : il commence par https://).

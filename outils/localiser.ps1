@@ -92,7 +92,28 @@ function Type-De([string]$c) {
     if (Test-Path -LiteralPath $c -PathType Leaf) { return 'fichier' }
     return 'inconnu'
 }
-function Ajouter-Lieu([string]$chemin, [string]$nom, [string]$source, [string[]]$motsEnPlus = @()) {
+# 13/11/2026 : « aide-moi à relancer le jeu du serpent » -> le carnet a ouvert le jeu que l'utilisateur a fait lui-même (son ancien PC), pas celui
+# d'oOTA : il retenait « jeu, serpent » sans savoir À QUI était la chose. Chaque lieu a maintenant un propriétaire
+# (« utilisateur » ou « oota »), deviné dans la phrase où il a été donné, et la recherche en tient compte.
+$reAMoiFort = "(?i)\bj.ai (moi[- ]m[eê]me )?(fait|cr[eé]|cod|programm|[eé]crit|d[eé]velopp|dessin)\w*|moi[- ]m[eê]me|mes (propres|anciens|vieux)\b|\bmon (propre|ancien|vieux)\b"
+$reAOota    = "(?i)\btu (l.|les )?(as|a) (fait|cr[eé]|cod|programm|[eé]crit|d[eé]velopp)\w*|t.as (fait|cr[eé])\w*|\b(d.|de )?o+ta\b|fait par toi|\b(ton|ta|tes)\b"
+$reAMoi     = "(?i)\b(mon|ma|mes)\b"
+function Proprietaire-Texte([string]$t) {
+    if ($t -match $reAMoiFort) { return 'utilisateur' }
+    if ($t -match $reAOota) { return 'oota' }
+    if ($t -match $reAMoi) { return 'utilisateur' }
+    return ''
+}
+# propriétaire d'un chemin : le sien, sinon celui du dossier du carnet qui le contient ; les pages d'oOTA du Bureau sont à oOTA
+function Proprietaire-De([string]$chemin, $carnet) {
+    $l = $carnet | Where-Object { $_.chemin -eq $chemin -and $_.proprietaire } | Select-Object -First 1
+    if ($l) { return [string]$l.proprietaire }
+    $parent = $carnet | Where-Object { $_.proprietaire -and $_.type -eq 'dossier' -and $chemin -like "$($_.chemin)\*" } | Sort-Object { $_.chemin.Length } -Descending | Select-Object -First 1
+    if ($parent) { return [string]$parent.proprietaire }
+    if ((Split-Path $chemin -Leaf) -match '(?i)^oota_|\(o+ta\)') { return 'oota' }
+    return ''
+}
+function Ajouter-Lieu([string]$chemin, [string]$nom, [string]$source, [string[]]$motsEnPlus = @(), [string]$proprietaire = '') {
     $chemin = $chemin.Trim().TrimEnd('\')
     if ($chemin -match '^[a-zA-Z]:$') { $chemin += '\' }
     $type = Type-De $chemin
@@ -106,8 +127,9 @@ function Ajouter-Lieu([string]$chemin, [string]$nom, [string]$source, [string[]]
         $deja.vu = $auj
         $deja.mots = @(@($deja.mots) + $mots | Select-Object -Unique)
         if ($nom -and $deja.nom -notlike "*$nom*" -and ($deja.nom.Length + $nom.Length) -lt 160) { $deja.nom = "$($deja.nom) / $nom" }
+        if ($proprietaire) { $deja | Add-Member -NotePropertyName proprietaire -NotePropertyValue $proprietaire -Force }
     } else {
-        [void]$lieux.Add([pscustomobject][ordered]@{ nom = $nom; chemin = $chemin; type = $type; mots = $mots; source = $source; ajoute = $auj; vu = $auj })
+        [void]$lieux.Add([pscustomobject][ordered]@{ nom = $nom; chemin = $chemin; type = $type; mots = $mots; source = $source; ajoute = $auj; vu = $auj; proprietaire = $proprietaire })
     }
     Ecrire-Carnet $lieux
     return $chemin
@@ -119,12 +141,18 @@ function Contexte([string]$texte, [int]$debut, [int]$long) {
     if ($apres.Length -gt 40) { $apres = $apres.Substring(0, 40) }
     @(Mots "$avant $apres" | Where-Object { $_.Length -ge 4 } | Select-Object -First 6)
 }
+# la phrase autour d'un chemin (pour savoir à qui il est) : « …des jeux que j'ai faits moi-même » juste après le chemin
+function Autour([string]$texte, [int]$debut, [int]$long) {
+    $a = $texte.Substring([math]::Max(0, $debut - 60), [math]::Min(60, $debut))
+    $b = $texte.Substring([math]::Min($texte.Length, $debut + $long)); if ($b.Length -gt 90) { $b = $b.Substring(0, 90) }
+    "$a $b"
+}
 
 if ($Liste) {
     $l = @(Lire-Carnet)
     if (-not $l.Count) { Write-Output "Carnet des lieux vide ($fichierCarnet)."; exit 0 }
     Write-Output "CARNET DES LIEUX d'oOTA ($($l.Count) lieux) :"
-    $l | ForEach-Object { Write-Output ("- [{0}] {1} : {2}" -f $_.type, $_.nom, $_.chemin) }
+    $l | ForEach-Object { $p = Proprietaire-De $_.chemin $l; Write-Output ("- [{0}] {1} : {2}{3}" -f $_.type, $_.nom, $_.chemin, $(if ($p -eq 'utilisateur') { "  (à l'utilisateur)" } elseif ($p -eq 'oota') { '  (fait par oOTA)' })) }
     exit 0
 }
 if ($Retenir) {
@@ -136,13 +164,13 @@ if ($Apprendre) {
     $appris = @()
     foreach ($m in [regex]::Matches($Apprendre, '(?i)\bhttps?://[^\s"<>«»)\]]+')) {
         $u = $m.Value.TrimEnd('.', ',', ';', ':')
-        $r = Ajouter-Lieu $u '' 'donné dans la conversation' (Contexte $Apprendre $m.Index $m.Length); if ($r) { $appris += $r }
+        $r = Ajouter-Lieu $u '' 'donné dans la conversation' (Contexte $Apprendre $m.Index $m.Length) (Proprietaire-Texte (Autour $Apprendre $m.Index $m.Length)); if ($r) { $appris += $r }
     }
     foreach ($m in [regex]::Matches($Apprendre, '(?i)\b[a-z]:\\[^"«»<>|?*\r\n]*')) {
         $c = $m.Value.TrimEnd(' ', '.', ',', ';', ':', ')')
         # un chemin peut contenir des espaces : on raccourcit mot par mot jusqu'à un chemin qui existe
         while ($c -and -not (Test-Path -LiteralPath $c)) { $i = $c.LastIndexOfAny(' ,;'.ToCharArray()); if ($i -lt 3) { $c = $null; break }; $c = $c.Substring(0, $i).TrimEnd(' ', '.', ',', ';', ':') }
-        if ($c -and $c.Length -gt 3) { $r = Ajouter-Lieu $c '' 'donné dans la conversation' (Contexte $Apprendre $m.Index $m.Length); if ($r) { $appris += $r } }
+        if ($c -and $c.Length -gt 3) { $r = Ajouter-Lieu $c '' 'donné dans la conversation' (Contexte $Apprendre $m.Index $c.Length) (Proprietaire-Texte (Autour $Apprendre $m.Index $c.Length)); if ($r) { $appris += $r } }   # longueur du chemin RACCOURCI : la suite de la phrase dit à qui il est
     }
     if ($appris.Count) { Write-Output ("RETENU dans le carnet : " + (($appris | Select-Object -Unique) -join ' | ')) }
     exit 0
@@ -265,15 +293,25 @@ if ($veutWeb -or -not $meilleurLocal -or $meilleurLocal -lt 4) {
     } catch { $cherche += 'Internet (échec)' }
 }
 
-$top = @($resultats | Sort-Object @{ e = 'note'; Descending = $true }, @{ e = { $_.chemin.Length } } | Select-Object -First $Max)
+# à qui ? (« ton jeu » / « le jeu que tu as fait » = à oOTA ; « mon jeu » / « que j'ai fait moi-même » = à l'utilisateur)
+$veutA = Proprietaire-Texte $Quoi
+foreach ($r in $resultats) {
+    $p = if ($r.type -eq 'site') { '' } else { Proprietaire-De $r.chemin $carnet }
+    $r | Add-Member -NotePropertyName proprietaire -NotePropertyValue $p -Force
+    if ($veutA -and $p) { if ($p -eq $veutA) { $r.note += 1.5 } else { $r.note -= 5 } }
+}
+function Qui($r) { if ($r.proprietaire -eq 'utilisateur') { ", à l'utilisateur" } elseif ($r.proprietaire -eq 'oota') { ', fait par oOTA' } else { '' } }
+# à note égale : la version la plus RÉCENTE d'abord (13/11 : « ton jeu » ouvrait la version du 12/11, nom plus court, au lieu de la dernière)
+function Date-De($r) { if ($r.type -eq 'site') { return [datetime]::MinValue }; try { (Get-Item -LiteralPath $r.chemin -ErrorAction Stop).LastWriteTime } catch { [datetime]::MinValue } }
+$top = @($resultats | Where-Object { $_.note -gt 0 } | Sort-Object @{ e = 'note'; Descending = $true }, @{ e = { Date-De $_ }; Descending = $true }, @{ e = { $_.chemin.Length } } | Select-Object -First $Max)
 Write-Output "Recherche de « $Quoi » (mots : $($mots -join ', ')) dans : $($cherche -join ' ; ')"
 if (-not $top.Count) {
     Write-Output "RIEN TROUVÉ. NE DEMANDE PAS le chemin à l'utilisateur : relance localiser.ps1 avec un autre mot (synonyme, mot anglais, nom plus court, une partie du nom), ou avec -Web si c'est en ligne."
     exit 1
 }
-Write-Output "MEILLEUR RÉSULTAT : $($top[0].chemin)   ($($top[0].type), trouvé par : $($top[0].source))"
+Write-Output "MEILLEUR RÉSULTAT : $($top[0].chemin)   ($($top[0].type), trouvé par : $($top[0].source)$(Qui $top[0]))"
 Write-Output "Autres possibilités :"
-$top | Select-Object -Skip 1 | ForEach-Object { Write-Output ("  [{0}] {1}  ({2}, {3})" -f $_.note, $_.chemin, $_.type, $_.source) }
+$top | Select-Object -Skip 1 | ForEach-Object { Write-Output ("  [{0}] {1}  ({2}, {3}{4})" -f $_.note, $_.chemin, $_.type, $_.source, (Qui $_)) }
 # Retenir : le meilleur résultat (s'il est net) entre dans le carnet, avec les mots de la demande -> la prochaine fois, trouvé en 0 s
 # (seulement un gagnant NET : au moins 2 mots cherchés, ou une longueur d'avance sur le 2e)
 # (13/11 : un site demandé = le 1er résultat Internet est retenu. Le résultat dit TOUJOURS clairement retenu ou non :

@@ -51,10 +51,45 @@ def tester_web(texte):
         os.unlink(f.name)
 
 
+def tester_powershell(texte):
+    """14/11/2026 (Aider : vérification automatique après chaque modification) : le PowerShell de l'expert n'était jamais
+    vérifié (« PowerShell non exécuté »). Sa SYNTAXE est maintenant contrôlée par outils\\verifier-code.ps1, sans l'exécuter."""
+    import re, shutil, subprocess, tempfile
+    blocs = re.findall(r"```[ \t]*(?:powershell|ps1|pwsh|ps)[ \t]*\n(.*?)(?:```|\Z)", texte, re.S | re.I)
+    if not blocs:
+        return None
+    ps = shutil.which("powershell")
+    script = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "outils", "verifier-code.ps1")
+    if not ps or not os.path.exists(script):
+        return None
+    code = max(blocs, key=len)   # le plus gros bloc = le script complet
+    with tempfile.NamedTemporaryFile("w", suffix=".ps1", delete=False, encoding="utf-8-sig") as f:
+        f.write(code)
+    try:
+        p = subprocess.run([ps, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", script, "-Fichier", f.name],
+                           capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60)
+        sortie = p.stdout.strip()
+    except Exception as e:
+        return {"statut": "erreur", "resume": "vérification du PowerShell impossible : %s" % e, "details": [], "langue": "powershell"}
+    finally:
+        os.unlink(f.name)
+    if sortie.startswith("VALIDE"):
+        return {"statut": "syntaxe_ok", "langue": "powershell", "details": [],
+                "resume": "syntaxe PowerShell vérifiée : aucune faute (script non exécuté)"}
+    if sortie.startswith("SYNTAXE INCORRECTE"):
+        details = [l.strip()[2:] for l in sortie.splitlines() if l.strip().startswith("- ")]
+        return {"statut": "echec", "langue": "powershell", "details": details[:6],
+                "resume": "erreur de syntaxe PowerShell : " + " | ".join(details[:3])}
+    return None
+
+
 web = tester_web(texte)
 code, autres = bac.extraire(texte)
+ps1 = tester_powershell(texte) if not web and not code else None
 if web:
     r = web
+elif ps1:
+    r = ps1
 elif not code:
     r = {"statut": "sans_code", "resume": "pas de code Python à tester" + (" (%s non exécuté)" % ", ".join(autres) if autres else ""), "details": []}
 elif bac.risque(code):

@@ -32,3 +32,4 @@ ATTENTION : les dépôts `oOTA` et `oOTA-v2` sont des sites web, PAS l'assistant
 - Ne modifie pas la liste de remplacements ni la vérification du script pour « faire passer » un envoi.
 - `git push` écrit en rouge même quand tout va bien : fie-toi à « Envoyé sur GitHub. ».
 - N'ajoute jamais de mot de passe ou de clé dans un fichier du projet.
+- Si l'ARRÊT cite un fichier que TU as écrit : reformule ce fichier (ex. un nom de fichier qui contient le prénom). Ne touche au script qu'avec l'accord de l'utilisateur.

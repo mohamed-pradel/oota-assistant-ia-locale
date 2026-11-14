@@ -84,6 +84,20 @@
       "ouvre_seulement": true
     },
     {
+      "nom": "localiser",
+      "fiche": "localiser",
+      "description": "Trouve OÙ est quelque chose : un dossier, un fichier, un projet, un programme, ou un site / un lien sur Internet. Cherche partout (carnet des lieux déjà connus, index Windows, tout le disque même C:\\<ancien-PC>, carte du PC, Internet), tolère les fautes de frappe, et RETIENT le résultat pour la prochaine fois. Exemples (demande -> quoi, action) : « où sont mes jeux du serpent dans programmation ? » -> jeux serpent programmation, trouver | « va dans mon dossier factures » -> factures, ouvrir | « ouvre le site de la CAF » -> site caf, ouvrir | « donne-moi le lien de mon cours d'élocution » -> cours élocution, trouver. Ne demande JAMAIS le chemin à l'utilisateur : appelle cet outil, puis un autre mot s'il ne trouve rien.",
+      "parametres": {
+        "quoi": { "type": "string", "description": "1 à 5 mots : le nom de la chose cherchée et l'endroit s'il est cité, sans verbe. Ajoute « site » si c'est sur Internet. Ex. « tu peux aller dans le dossier de mon projet oOTA » -> projet oOTA" },
+        "action": { "type": "string", "enum": ["trouver", "ouvrir"], "description": "trouver = donner l'emplacement ; ouvrir = l'ouvrir aussi (« va dans », « ouvre », « montre-moi »)" }
+      },
+      "requis": ["quoi", "action"],
+      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\localiser.ps1", "-Quoi", "{quoi}", "-Action", "{action}"],
+      "modifie_pc": true,
+      "ouvre_seulement": true,
+      "lecture_si": "trouver$"
+    },
+    {
       "nom": "chercher_sur_pc",
       "fiche": "connaitre-ma-machine",
       "description": "Cherche dans la carte du PC (lecture seule) : les logiciels installés par catégorie (retouche photo, vidéo, bureautique, jeux, développement…), un programme précis, le matériel, les dossiers et leur taille, les programmes au démarrage, l'application par défaut d'un type de fichier. Exemples (demande -> quoi) : « quels logiciels j'ai pour retoucher des photos ? » -> retoucher photos | « est-ce que j'ai un logiciel de montage vidéo ? » -> montage vidéo | « qu'est-ce qui se lance au démarrage ? » -> démarrage | « quel programme ouvre les PDF ? » -> par défaut pdf. N'utilise PAS cet outil pour ouvrir quelque chose (outil ouvrir_sur_pc).",
@@ -92,6 +106,31 @@
       },
       "requis": ["quoi"],
       "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\trouver-sur-pc.ps1", "{quoi}"],
+      "modifie_pc": false
+    },
+    {
+      "nom": "verifier_code",
+      "fiche": "verifier-code",
+      "description": "Vérifie la syntaxe d'un fichier de code (.ps1, .py, .js, .json, .html) SANS l'exécuter, et donne les lignes en erreur. Lecture seule. Exemple : « vérifie C:\\scripts\\test.ps1 » -> fichier C:\\scripts\\test.ps1. Pas pour trouver où est un fichier (outil localiser).",
+      "parametres": {
+        "fichier": { "type": "string", "description": "Chemin complet du fichier, recopié exactement depuis la demande (ex. C:\\Users\\<utilisateur>\\Desktop\\jeu.html)" }
+      },
+      "requis": [ "fichier" ],
+      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\verifier-code.ps1", "-Fichier", "{fichier}" ],
+      "modifie_pc": false
+    },
+    {
+      "nom": "mesurer_fichiers",
+      "fiche": "mesurer-fichiers",
+      "description": "Répond EXACTEMENT à une question chiffrée sur des fichiers d'un dossier : combien, le plus gros, le plus récent, le plus ancien, la taille totale, la liste. Lecture seule. Exemples (demande -> paramètres) : « combien de fichiers .md directement dans le projet oOTA ? » -> dossier « projet oOTA », filtre « *.md », operation compter, sous_dossiers non | « le plus gros fichier de mes téléchargements » -> dossier « Téléchargements », filtre tout, operation plus-gros, sous_dossiers non | « combien de photos dans mes images ? » -> dossier « Images », filtre photos, operation compter, sous_dossiers oui | « taille du dossier Vidéos » -> dossier « Vidéos », filtre tout, operation taille, sous_dossiers oui. Pas pour la place libre d'un disque, ni pour OUVRIR un dossier (outil localiser).",
+      "parametres": {
+        "dossier": { "type": "string", "description": "Nom courant (Téléchargements, Images, Bureau, Documents, Vidéos, Musique, projet oOTA) ou chemin complet, recopié depuis la demande" },
+        "filtre": { "type": "string", "description": "Motif comme *.md ou *.pdf, ou une catégorie : photos, videos, musiques, documents, tout" },
+        "operation": { "type": "string", "enum": [ "compter", "plus-gros", "plus-recent", "plus-ancien", "taille", "lister" ], "description": "Ce qu'il faut calculer" },
+        "sous_dossiers": { "type": "string", "enum": [ "oui", "non" ], "description": "non si la demande dit « directement dans », sinon oui" }
+      },
+      "requis": [ "dossier", "filtre", "operation", "sous_dossiers" ],
+      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\mesurer-fichiers.ps1", "-Dossier", "{dossier}", "-Filtre", "{filtre}", "-Operation", "{operation}", "-SousDossiers", "{sous_dossiers}" ],
       "modifie_pc": false
     }
   ]
