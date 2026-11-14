@@ -334,16 +334,25 @@ def retrier(requete, meta, cands):
             pris.add(x)
             ordre.append(cands[x - 1])
     if not ordre:
-        return cands, False
+        # None = le modèle a répondu « aucun extrait ne correspond » (liste vide) ; False = réponse inutilisable
+        return cands, (None if choix == [] else False)
     return ordre + [c for i, c in enumerate(cands, 1) if i not in pris], True
+
+
+# AnythingLLM (mode « query », 13/11/2026) : quand rien ne répond vraiment, le DIRE au lieu de laisser le modèle inventer.
+# Vrai après une recherche où le second tri a jugé qu'AUCUN extrait ne répond (les passages restent donnés, mais marqués).
+DERNIER_TRI_VIDE = False
 
 
 def resultats(meta, vecs, requete, n=5, poids_mots=None, tri=True):
     """Passages finaux (k, sens, mots) : recherche hybride, puis second tri par le petit modèle."""
+    global DERNIER_TRI_VIDE
+    DERNIER_TRI_VIDE = False
     scores = classer(meta, vecs, requete, poids_mots)
     if not tri:
         return candidats(meta, scores, n)
-    ordre, _ = retrier(requete, meta, candidats(meta, scores, NB_CANDIDATS))
+    ordre, etat = retrier(requete, meta, candidats(meta, scores, NB_CANDIDATS))
+    DERNIER_TRI_VIDE = etat is None
     return ordre[:n]
 
 
@@ -357,16 +366,23 @@ def chercher(requete, n=5, poids_mots=None, tri=True):
     entete = ""
     if par_nom:
         entete = "Fichiers dont le nom correspond :\n" + "\n".join("  " + f for f in par_nom) + "\n\nPassages proches (sens + mots exacts) :\n"
-    lignes = []
+    lignes, exacts = [], False
     for k, sens, nm in resultats(meta, vecs, requete, n, poids_mots, tri):   # au plus 2 passages par fichier
         m = meta["morceaux"][k]
         extrait = re.sub(r"\s+", " ", m["t"])[:400]
         marque = "[mots exacts trouvés] " if nm >= 0.5 else ""
+        exacts = exacts or nm >= 0.5
         # « pertinence » = ressemblance de sens brute (indicative seulement : juger l'extrait)
         lignes.append("[%d] %s (pertinence %.2f)\n    %s%s" % (len(lignes) + 1, m["f"], sens, marque, extrait))
         if len(lignes) >= n:
             break
-    return entete + "\n".join(lignes)
+    if DERNIER_TRI_VIDE and not par_nom and not exacts:
+        entete = ("ATTENTION : aucun passage ne semble répondre vraiment à cette recherche. Ceux-ci sont seulement les moins éloignés. "
+                  "S'ils ne répondent pas, dis franchement que tu n'as rien trouvé dans les documents (n'invente pas), "
+                  "ou relance la recherche avec d'autres mots.\n\n") + entete
+    # Open WebUI (modèle RAG, 13/11/2026) + idée n°12 : chaque information de la réponse cite sa source
+    pied = "\n\nDans ta réponse, cite la source de chaque information : le nom du fichier (et son numéro [n])." if lignes else ""
+    return entete + "\n".join(lignes) + pied
 
 
 # ---------- Serveur MCP pour Goose ----------

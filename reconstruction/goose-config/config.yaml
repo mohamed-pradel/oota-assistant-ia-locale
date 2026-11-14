@@ -23,6 +23,11 @@ GOOSE_MAX_TURNS: 100
 # Pour revenir en arrière : remettre « GOOSE_SHELL: powershell » (et la variable utilisateur GOOSE_SHELL)
 GOOSE_SHELL: C:\Users\<utilisateur>\AppData\Local\oOTA\shell\powershell.exe
 GOOSE_TELEMETRY_ENABLED: false
+# 13/11/2026 (lecture du code de Goose, SAVOIR_OPEN_SOURCE.md) : rappel court réinjecté à chaque tour (extension tom),
+# grosses sorties rangées dans un fichier, pas d'appel en plus pour nommer la session.
+GOOSE_MOIM_MESSAGE_FILE: C:\Users\<utilisateur>\AppData\Roaming\Block\goose\config\rappel.md
+GOOSE_MAX_TOOL_RESPONSE_SIZE: 20000
+GOOSE_DISABLE_SESSION_NAMING: true
 GOOSE_CLI_THEME: ansi
 
 GOOSE_SEARCH_PATHS:
@@ -109,7 +114,7 @@ extensions:
     type: platform
     name: tom
     display_name: Top Of Mind
-    enabled: false
+    enabled: true
     bundled: true
   # Skills désactivé : il chargeait aussi les ~15 skills de Claude (~2000 tokens inutiles à chaque session).
   # Les fiches de C:\Users\<utilisateur>\.agents\skills sont indexées dans .goosehints et lues avec Get-Content.

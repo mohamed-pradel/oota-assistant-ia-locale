@@ -13,7 +13,7 @@ $testeur = Join-Path $racine 'equipe\tester_web.js'
 # fonctions et consigne prises dans assistant.ps1 (pour tester exactement ce qu'oOTA fait)
 $src = [IO.File]::ReadAllText((Join-Path $racine 'assistant.ps1')); $e = $null; $tk = $null
 $ast = [System.Management.Automation.Language.Parser]::ParseInput($src, [ref]$tk, [ref]$e)
-foreach ($f in $ast.FindAll({ param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -eq 'Appliquer-Modifs' }, $true)) { . ([scriptblock]::Create($f.Extent.Text)) }
+foreach ($f in $ast.FindAll({ param($a) $a -is [System.Management.Automation.Language.FunctionDefinitionAst] -and $a.Name -in 'Appliquer-Modifs', 'Lignes-Proches', 'Aide-Blocs-Rates' }, $true)) { . ([scriptblock]::Create($f.Extent.Text)) }
 $affect = $ast.FindAll({ param($a) $a -is [System.Management.Automation.Language.AssignmentStatementAst] -and $a.Left.Extent.Text -eq '$consigneModifs' }, $true) | Select-Object -First 1
 $consigneModifs = . ([scriptblock]::Create($affect.Right.Extent.Text))
 $lecons = ''
@@ -60,7 +60,7 @@ foreach ($m in $Modeles) {
             $code = $a.code
             $t = Tester $code
             if ($t.ok) { break }
-            $user = "oOTA a appliqué tes blocs et testé le fichier dans un faux navigateur. Défauts qui restent : $($t.defauts -join ' | ')$(if ($a.rates.Count) { "`nCes blocs AVANT n'ont PAS été trouvés (recopie EXACTEMENT) : $($a.rates -join ' ; ')" })`n`nFICHIER ACTUEL ($($c.Name)) :`n``````html`n$code`n```````n`nCorrige SEULEMENT ces défauts, avec des blocs AVANT / APRES. Garde tout ce qui marche."
+            $user = "oOTA a appliqué tes blocs et testé le fichier dans un faux navigateur. Défauts qui restent : $($t.defauts -join ' | ')$(if ($a.rates.Count) { "`nCes blocs AVANT n'ont PAS été trouvés (recopie EXACTEMENT) : $($a.rates -join ' ; ')$(Aide-Blocs-Rates $a.proches)" })`n`nFICHIER ACTUEL ($($c.Name)) :`n``````html`n$code`n```````n`nCorrige SEULEMENT ces défauts, avec des blocs AVANT / APRES. Garde tout ce qui marche."
         }
         $perdues = @($avantF | Where-Object { $n = $_; -not ($code -match ($fonctions | Where-Object { $_.n -eq $n }).r) })
         $l = [pscustomobject]@{ modele = $m; cas = $c.BaseName; repare = $t.ok; defauts = "$($t0.defauts.Count) → $($t.defauts.Count)"; perdues = ($perdues -join ','); blocs = $appl.Trim(); tours = $tours; secondes = $total; tok_s = (($vit | Measure-Object -Average).Average) }

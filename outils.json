@@ -107,6 +107,31 @@
       "requis": ["quoi"],
       "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\trouver-sur-pc.ps1", "{quoi}"],
       "modifie_pc": false
+    },
+    {
+      "nom": "verifier_code",
+      "fiche": "verifier-code",
+      "description": "Vérifie la syntaxe d'un fichier de code (.ps1, .py, .js, .json, .html) SANS l'exécuter, et donne les lignes en erreur. Lecture seule. Exemple : « vérifie C:\\scripts\\test.ps1 » -> fichier C:\\scripts\\test.ps1. Pas pour trouver où est un fichier (outil localiser).",
+      "parametres": {
+        "fichier": { "type": "string", "description": "Chemin complet du fichier, recopié exactement depuis la demande (ex. C:\\Users\\<utilisateur>\\Desktop\\jeu.html)" }
+      },
+      "requis": [ "fichier" ],
+      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\verifier-code.ps1", "-Fichier", "{fichier}" ],
+      "modifie_pc": false
+    },
+    {
+      "nom": "mesurer_fichiers",
+      "fiche": "mesurer-fichiers",
+      "description": "Répond EXACTEMENT à une question chiffrée sur des fichiers d'un dossier : combien, le plus gros, le plus récent, le plus ancien, la taille totale, la liste. Lecture seule. Exemples (demande -> paramètres) : « combien de fichiers .md directement dans le projet oOTA ? » -> dossier « projet oOTA », filtre « *.md », operation compter, sous_dossiers non | « le plus gros fichier de mes téléchargements » -> dossier « Téléchargements », filtre tout, operation plus-gros, sous_dossiers non | « combien de photos dans mes images ? » -> dossier « Images », filtre photos, operation compter, sous_dossiers oui | « taille du dossier Vidéos » -> dossier « Vidéos », filtre tout, operation taille, sous_dossiers oui. Pas pour la place libre d'un disque, ni pour OUVRIR un dossier (outil localiser).",
+      "parametres": {
+        "dossier": { "type": "string", "description": "Nom courant (Téléchargements, Images, Bureau, Documents, Vidéos, Musique, projet oOTA) ou chemin complet, recopié depuis la demande" },
+        "filtre": { "type": "string", "description": "Motif comme *.md ou *.pdf, ou une catégorie : photos, videos, musiques, documents, tout" },
+        "operation": { "type": "string", "enum": [ "compter", "plus-gros", "plus-recent", "plus-ancien", "taille", "lister" ], "description": "Ce qu'il faut calculer" },
+        "sous_dossiers": { "type": "string", "enum": [ "oui", "non" ], "description": "non si la demande dit « directement dans », sinon oui" }
+      },
+      "requis": [ "dossier", "filtre", "operation", "sous_dossiers" ],
+      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\mesurer-fichiers.ps1", "-Dossier", "{dossier}", "-Filtre", "{filtre}", "-Operation", "{operation}", "-SousDossiers", "{sous_dossiers}" ],
+      "modifie_pc": false
     }
   ]
 }
