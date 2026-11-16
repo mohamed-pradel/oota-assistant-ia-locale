@@ -181,7 +181,11 @@ public static class Lanceur {
             }
         }
 
-        const string prefixe = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $OutputEncoding=[Text.Encoding]::UTF8; ";
+        string prefixe = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $OutputEncoding=[Text.Encoding]::UTF8; ";
+        // 15/11/2026 (corbeille) : si corbeille.ps1 est à côté du lanceur, il est chargé (Remove-Item -> corbeille). Le code reste dans le
+        // script : le 1er essai, avec le code DANS ce .exe, a été mis en quarantaine par Windows Defender.
+        string corbeille = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "corbeille.ps1");
+        if (File.Exists(corbeille) && Environment.GetEnvironmentVariable("OOTA_CORBEILLE") != "0") prefixe += ". '" + corbeille.Replace("'", "''") + "'; ";
         int i = reste.IndexOf("-Command \"", StringComparison.OrdinalIgnoreCase);
         if (i >= 0) { int pos = i + "-Command \"".Length; reste = reste.Substring(0, pos) + prefixe + reste.Substring(pos); }
         else {

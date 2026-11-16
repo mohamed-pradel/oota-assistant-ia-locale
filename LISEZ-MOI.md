@@ -10,6 +10,7 @@ Installé le 09/11/2026. Tout est gratuit et local, sans abonnement.
 | Raccourci | Rôle |
 |---|---|
 | **oOTA (super IA)** | l'assistant : il choisit tout seul qui répond |
+| **oOTA à la voix** | parler à oOTA au micro, réponse lue à voix haute, hors ligne : commencer la phrase par « oOTA » (16/11/2026). Dans un terminal : `oota-voix` (Entrée pour parler) |
 | **Équipe IA** | interface web de l'équipe (http://127.0.0.1:8765) |
 | **Entretien maintenant** | journal des échecs, index des documents, sauvegarde |
 | **Banc d'essai** | mesurer oOTA, ses outils et Goose |
@@ -145,7 +146,10 @@ Le but : savoir ce qui rate, prouver qu'une correction marche, ne jamais perdre 
 | Banc d'essai (`banc-essai.ps1` + `banc-essai.json`) | **Banc d'essai** | 47 questions d'aiguillage (~1 min, avec le temps du tri), 17 demandes aux outils d'oOTA (modifications simulées, ~2 min) et 14 tâches Goose en lecture seule (~12 min). Options `-Aiguillage`, `-Outils`, `-Goose`, `-Modele qwen3:8b` |
 | Base de connaissances (`connaissances.py`) | (outil de Goose) | Index « par le sens » des txt, md, csv, docx et pdf du Bureau, de Documents et de Téléchargements (modèle `nomic-embed-text`). Goose s'en sert avec l'outil `chercher_documents`. Index : `%LOCALAPPDATA%\GooseConnaissances` |
 | Sauvegarde (`sauvegarde.ps1`) | (dans `Anciens raccourcis\`) | Fichier .zip de la config, des fiches et des scripts, créé seulement si quelque chose a changé. Garde les 30 dernières. Rafraîchit aussi `reconstruction\`. Restaurer : `sauvegarde.ps1 -Restaurer <fichier.zip>` |
-| Entretien (`entretien.ps1`) | **Entretien maintenant** | Journal, puis index, puis sauvegarde, dans cet ordre. Compte rendu : `rapports\entretien.log` |
+| Entretien (`entretien.ps1`) | **Entretien maintenant** | Journal, puis index, puis échecs → tests, usage des fiches, puis sauvegarde. Compte rendu : `rapports\entretien.log` |
+| Usage des fiches (`usage-fiches.py`) | (dans l'entretien) | Pour chaque fiche : sessions qui l'ont lue, ratées, appelée par erreur comme un outil ; fiches jamais servies. Rapport : `rapports\usage-fiches-<date>.md` (16/11/2026) |
+| Échecs → banc (`echecs-vers-banc.py`) | (dans l'entretien) | Chaque vraie demande ratée, en lecture seule, devient un test de `banc-auto.json` ; `banc-essai.ps1 -Goose -Auto` les rejoue. Le banc sort avec le code 2 en cas de régression (16/11/2026) |
+| Commandes de Goose (`outils\restaurer-fichier.ps1`) | — | Ce que Goose a lancé (`%LOCALAPPDATA%\oOTA\commandes-goose.jsonl`) ; un fichier changé par une commande de Goose est copié avant (14 jours) : `restaurer-fichier.ps1 -Copies` pour la liste, `-Fichier "C:\…"` pour le remettre (16/11/2026) |
 
 Les conversations analysées sont gardées dans `amelioration\donnees\` (une par session). Elles serviront de données d'entraînement si un jour on fait un vrai entraînement.
 

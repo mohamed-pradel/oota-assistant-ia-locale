@@ -1,6 +1,6 @@
 ---
 name: equipe-ia
-description: Lancer une mission de l'équipe d'IA d'oOTA (plusieurs gros modèles qui travaillent l'un après l'autre, se critiquent, puis une synthèse), ou consulter la mémoire commune de l'équipe. À utiliser quand l'utilisateur dit « l'équipe », « mission d'équipe », « !equipe », ou demande ce que l'équipe a retenu.
+description: Mission de l'équipe d'IA d'oOTA (gros modèles qui se critiquent) ou sa mémoire (« l'équipe », « !equipe »).
 ---
 
 # Équipe d'IA d'oOTA

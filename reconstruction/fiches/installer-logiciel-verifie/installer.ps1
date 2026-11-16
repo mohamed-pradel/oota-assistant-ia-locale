@@ -24,6 +24,17 @@ if ($Rechercher) {
 
 if ($Installer) {
     $id = $Installer
+    # 16/11/2026 : « lance mon site oota-v2 » -> Goose a voulu installer PostgreSQL (il avait lu la valeur par défaut de .env), alors que
+    # le projet utilise MariaDB, déjà installé. Sous Goose, on n'installe que ce que l'utilisateur a nommé ou ce que le repérage dit MANQUER.
+    if ($env:OOTA_DANS_GOOSE -eq '1' -and $env:OOTA_DEMANDE) {
+        $generiques = 'server', 'serveur', 'app', 'cli', 'desktop', 'microsoft', 'community', 'edition', 'portable', 'stable', 'preview', 'x64', 'x86', 'win'
+        $mots = @(($id -split '[.\-_ ]+') | Where-Object { $_.Length -ge 3 -and $_ -notmatch '^\d+$' -and $_.ToLower() -notin $generiques } | ForEach-Object { $_.ToLower() })
+        $ou = ("$env:OOTA_DEMANDE $env:OOTA_MANQUE").ToLower() -replace '[^a-z0-9]', ' '
+        if ($mots -and -not @($mots | Where-Object { $ou -match "\b$([regex]::Escape($_))" }).Count) {
+            "REFUSÉ : ni la demande de l'utilisateur ni le repérage du projet (ligne MANQUE) ne demandent « $id ». Installer un logiciel en plus ne règle pas une erreur : relis le repérage (pc__inspecter_projet, lignes MANQUE et CONFIGURATION) pour savoir ce qui manque vraiment, ou demande à l'utilisateur s'il veut ce logiciel."
+            exit 1
+        }
+    }
     $infos = Nettoyer (winget show --id $id --exact @commun 2>&1)
     if (($infos -join ' ') -match 'Aucun package|No package') { "ÉCHEC : identifiant '$id' introuvable. Utilise -Rechercher d'abord."; exit 1 }
     $infos | Where-Object { $_ -match '^(Trouvé|Found|Version|Publisher|Éditeur|URL du programme|Installer Url|SHA256)' } | ForEach-Object { "  $_" }

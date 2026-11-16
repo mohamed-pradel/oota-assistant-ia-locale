@@ -1,6 +1,6 @@
 ﻿---
 name: enqueter-sur-le-pc
-description: Enquêter sur le PC pour trouver une info sur l'utilisateur ou sur son ordinateur (son nom, prénom, adresse mail, comptes, matériel, RAM, processeur, Windows, réseau, IP, logiciels). À utiliser dès que la réponse se trouve dans l'ordinateur et pas dans tes connaissances.
+description: "Infos sur l'utilisateur lui-même, recoupées sur le PC : nom, prénom, adresse mail, comptes, IP (« comment je m'appelle »)."
 ---
 
 # Enquêter sur le PC (comme un détective)

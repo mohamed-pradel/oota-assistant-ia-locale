@@ -312,7 +312,7 @@ def retrier(requete, meta, cands):
               "properties": {"meilleurs": {"type": "array", "items": {"type": "integer"}}}}
     corps = json.dumps({
         "model": MODELE_TRI, "stream": False, "think": False, "format": schema,
-        "options": {"num_ctx": 16384, "temperature": 0, "num_predict": 60},   # même num_ctx que partout : pas de rechargement
+        "options": {"num_ctx": 16384, "temperature": 0, "num_predict": 60},   # même num_ctx que partout ($ctxRapide d'assistant.ps1) : pas de rechargement
         "messages": [
             {"role": "system", "content": "Tu classes des extraits de documents trouvés pour une recherche. Réponds uniquement en JSON."},
             {"role": "user", "content":

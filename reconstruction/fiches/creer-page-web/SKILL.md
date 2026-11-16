@@ -1,6 +1,6 @@
 ---
 name: creer-page-web
-description: Créer ou réparer une page web ou un petit jeu qui s'ouvre dans le navigateur (jeu du serpent, quiz, calculatrice…). Écrire le fichier sans casser les guillemets, le tester automatiquement, puis l'ouvrir. À utiliser dès que l'utilisateur demande un jeu ou une page HTML.
+description: Créer ou réparer une page web ou un petit jeu HTML (serpent, quiz…), le tester puis l'ouvrir.
 ---
 
 # Créer une page web ou un jeu HTML

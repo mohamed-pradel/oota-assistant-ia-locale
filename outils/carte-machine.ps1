@@ -265,6 +265,12 @@ Etape 'démarrage, imprimantes, périphériques, réseau'
 $carte.demarrage = @(Get-CimInstance Win32_StartupCommand -ErrorAction SilentlyContinue | ForEach-Object {
     $cmd = "$($_.Command)"; if ($cmd.Length -gt 160) { $cmd = $cmd.Substring(0, 160) + '…' }
     [ordered]@{ nom = $_.Name; commande = $cmd; lieu = $_.Location } })
+# 15/11/2026 : « liste les tâches planifiées qui ne viennent pas de Microsoft » -> la carte n'en avait pas, et le 4B a conclu « il n'y en a
+# pas » (faux : 31). Les tâches planifiées hors \Microsoft\ et actives, avec qui les a créées et quand elles se lancent (< 1 s).
+$quand = @{ Logon = "à l'ouverture de session"; Boot = 'au démarrage du PC'; Daily = 'chaque jour'; Weekly = 'chaque semaine'; Monthly = 'chaque mois'; Time = 'à une heure fixe (parfois répétée)'; Event = 'sur un événement Windows'; Idle = 'quand le PC est inactif'; Registration = 'à sa création'; SessionStateChange = 'au verrouillage / déverrouillage' }
+$carte.taches = @(Get-ScheduledTask -ErrorAction SilentlyContinue | Where-Object { $_.TaskPath -notlike '\Microsoft\*' -and $_.State -ne 'Disabled' } | ForEach-Object {
+    $decl = @($_.Triggers | ForEach-Object { $k = $_.CimClass.CimClassName -replace '^MSFT_Task|Trigger$', ''; if ($quand[$k]) { $quand[$k] } else { $k } } | Select-Object -Unique) -join ', '
+    [ordered]@{ nom = ($_.TaskName -replace '[-_]?S-1-5-21-[\d-]+$', '' -replace '_?\{[0-9A-F-]{36}\}$', ''); dossier = $_.TaskPath; auteur = "$($_.Author)"; quand = $(if ($decl) { $decl } else { 'à la demande' }) } })
 $carte.imprimantes = @(Get-CimInstance Win32_Printer -ErrorAction SilentlyContinue | ForEach-Object { [ordered]@{ nom = $_.Name; par_defaut = [bool]$_.Default; port = $_.PortName; reseau = [bool]$_.Network } })
 $classes = @{ Camera = 'caméra'; Image = 'caméra / scanner'; AudioEndpoint = 'audio'; Bluetooth = 'Bluetooth'; Keyboard = 'clavier'; Mouse = 'souris / pavé tactile'; Monitor = 'écran'; WPD = 'appareil portable (téléphone, clé)'; Biometric = 'biométrie (empreinte, visage)'; Printer = 'imprimante'; Net = 'carte réseau'; DiskDrive = 'disque'; Display = 'carte graphique'; Media = 'son / multimédia' }
 $carte.peripheriques = @()
@@ -376,6 +382,11 @@ L '## Programmes lancés au démarrage de Windows'
 foreach ($d in $carte.demarrage) { L "- DÉMARRAGE $($d.nom) — $($d.commande) [$($d.lieu)]" }
 if (-not $carte.demarrage.Count) { L '- DÉMARRAGE (aucun trouvé)' }
 L "  (pour les activer / désactiver : page Paramètres « applications au démarrage », Start-Process `"ms-settings:startupapps`")"
+L ''
+L '## Tâches planifiées (hors Microsoft, actives)'
+foreach ($t in $carte.taches) { L "- TÂCHE PLANIFIÉE $($t.nom) — de : $(if ($t.auteur) { $t.auteur } else { 'inconnu' }) — se lance : $($t.quand) [$($t.dossier)]" }
+if (-not $carte.taches.Count) { L '- TÂCHE PLANIFIÉE (aucune trouvée hors Microsoft)' }
+L "  (pour les voir ou les désactiver : Planificateur de tâches, Start-Process `"taskschd.msc`")"
 L ''
 L '## Imprimantes'
 foreach ($i in $carte.imprimantes) { L "- IMPRIMANTE $($i.nom)$(if ($i.par_defaut) { ' (PAR DÉFAUT)' }) — port $($i.port)" }

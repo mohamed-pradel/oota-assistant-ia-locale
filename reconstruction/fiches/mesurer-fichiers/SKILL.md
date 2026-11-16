@@ -1,6 +1,6 @@
 ---
 name: mesurer-fichiers
-description: Répondre exactement aux questions chiffrées sur des fichiers et des dossiers (combien de fichiers .md ou de photos, le plus gros fichier, le plus récent, la taille d'un dossier), sans écrire soi-même la commande. À utiliser pour « combien de fichiers… dans… », « le plus gros fichier de mes téléchargements », « quelle est la taille du dossier… ».
+description: "Questions chiffrées sur des fichiers : combien, le plus gros, le plus récent, taille d'un dossier (« combien de photos dans… »)."
 ---
 
 # Mesurer des fichiers et des dossiers (lecture seule)

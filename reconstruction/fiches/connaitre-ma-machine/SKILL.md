@@ -1,6 +1,6 @@
 ---
 name: connaitre-ma-machine
-description: Connaître le PC de l'utilisateur sans deviner (matériel, Windows, logiciels installés, logiciels par catégorie, raccourcis, dossiers et leur taille, lecteurs, démarrage, imprimantes, réseau, applications par défaut). À utiliser pour « quels logiciels j'ai pour… », « est-ce que j'ai un logiciel de… », « quelle est ma carte graphique », « qu'est-ce qui se lance au démarrage », « quel programme ouvre les PDF ».
+description: "Ce qu'il y a sur le PC : logiciels, programmes au démarrage, tâches planifiées, matériel, imprimantes, appli par défaut (« quels logiciels j'ai pour… »)."
 ---
 
 # Connaître ma machine (la carte du PC)
@@ -23,7 +23,7 @@ Elle est GROSSE (plus de 700 lignes) : ne la lis pas en entier, CHERCHE dedans.
    - CATÉGORIE … : tous les logiciels d'un domaine (retouche photo, vidéo, bureautique, jeux, développement…)
    - PROGRAMME / APPLI / RACCOURCI : un logiciel, avec « lancer : » la commande pour l'ouvrir
    - PC, PROCESSEUR, RAM, CARTE GRAPHIQUE, DISQUE, ÉCRAN, BATTERIE, WINDOWS : le matériel et le système
-   - LECTEUR, DOSSIER (avec la taille), DÉMARRAGE, IMPRIMANTE, PÉRIPHÉRIQUE, RÉSEAU, NAVIGATEUR, PAR DÉFAUT
+   - LECTEUR, DOSSIER (avec la taille), DÉMARRAGE, TÂCHE PLANIFIÉE (avec « de : » qui l'a créée), IMPRIMANTE, PÉRIPHÉRIQUE, RÉSEAU, NAVIGATEUR, PAR DÉFAUT
 
 4. Réponds court : la réponse, puis « (d'après la carte du PC du JJ/MM) ». Pour une liste de logiciels, donne les noms de la ligne CATÉGORIE et propose de les ouvrir (fiche ouvrir-programme-ou-parametre).
 
@@ -35,6 +35,7 @@ Elle est GROSSE (plus de 700 lignes) : ne la lis pas en entier, CHERCHE dedans.
 - « composants système (pas à lancer) » = bibliothèques (Visual C++…) : ne les cite pas comme logiciels utiles.
 - Pour un chiffre qui change tout le temps (place libre maintenant, batterie maintenant, RAM utilisée), la carte est une photo d'un moment : mesure plutôt (fiche diagnostic-lenteur-pc ou enqueter-sur-le-pc).
 - La carte ne contient aucun mot de passe : n'en cherche pas.
+- Pas trouvé dans la carte ne veut pas dire absent du PC : la carte ne connaît pas les processus en cours, les services ni les fichiers. Dans ce cas, dis « pas dans la carte » et mesure avec une commande (Get-Process, Get-Service…).
 
 ## Vérifier
 La réponse cite au moins une ligne réellement lue dans la sortie du script ou de Select-String.

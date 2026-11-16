@@ -1,6 +1,6 @@
 ---
 name: taille-projet-ia
-description: Mesurer la place que prend le projet d'IA locale (Ollama, modèles, Goose, adb, oOTA) sur le disque C:. À utiliser quand l'utilisateur demande « combien de place prend le projet / les modèles / l'IA ».
+description: Place que prend le projet d'IA locale sur le disque (« combien de place prennent les modèles / l'IA »).
 ---
 
 # Mesurer la place du projet d'IA locale

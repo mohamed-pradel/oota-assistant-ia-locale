@@ -1,6 +1,6 @@
 ---
 name: diagnostic-lenteur-pc
-description: Trouver pourquoi le PC est lent, chauffe ou fait tourner fort son ventilateur, en MESURANT d'abord (processeur, programmes gourmands, RAM, disque, redémarrage), puis expliquer. À utiliser pour « mon PC rame », « mon ordi chauffe », « le ventilateur fait du bruit », « combien de place il me reste », « ma batterie ». Si l'utilisateur parle de virus, de piratage ou de programme suspect, prendre plutôt diagnostic-securite-windows.
+description: "PC lent, qui chauffe, ventilateur bruyant, place restante, batterie, sans soupçon de virus : mesurer d'abord, puis expliquer (« mon PC rame »)."
 ---
 
 # Diagnostic : PC lent, qui chauffe, ou bruyant

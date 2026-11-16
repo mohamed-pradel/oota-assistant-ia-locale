@@ -1,6 +1,6 @@
 ---
 name: recherche-web
-description: Chercher sur Internet et lire le contenu d'une page web, avec un script PowerShell (sans clé API ni installation). À utiliser pour toute question qui demande une info récente ou une page web.
+description: Chercher sur Internet et lire une page web, pour une info récente ou en ligne.
 ---
 
 # Recherche sur Internet

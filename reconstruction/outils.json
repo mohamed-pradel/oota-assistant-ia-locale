@@ -100,9 +100,9 @@
     {
       "nom": "chercher_sur_pc",
       "fiche": "connaitre-ma-machine",
-      "description": "Cherche dans la carte du PC (lecture seule) : les logiciels installés par catégorie (retouche photo, vidéo, bureautique, jeux, développement…), un programme précis, le matériel, les dossiers et leur taille, les programmes au démarrage, l'application par défaut d'un type de fichier. Exemples (demande -> quoi) : « quels logiciels j'ai pour retoucher des photos ? » -> retoucher photos | « est-ce que j'ai un logiciel de montage vidéo ? » -> montage vidéo | « qu'est-ce qui se lance au démarrage ? » -> démarrage | « quel programme ouvre les PDF ? » -> par défaut pdf. N'utilise PAS cet outil pour ouvrir quelque chose (outil ouvrir_sur_pc).",
+      "description": "Cherche dans la carte du PC (lecture seule) : les logiciels installés par catégorie (retouche photo, vidéo, bureautique, jeux, développement…), un programme précis, le matériel, les dossiers et leur taille, les programmes au démarrage, les tâches planifiées (qui les a créées, quand elles se lancent), l'application par défaut d'un type de fichier. Exemples (demande -> quoi) : « quels logiciels j'ai pour retoucher des photos ? » -> retoucher photos | « est-ce que j'ai un logiciel de montage vidéo ? » -> montage vidéo | « qu'est-ce qui se lance au démarrage ? » -> démarrage | « quel programme ouvre les PDF ? » -> par défaut pdf. N'utilise PAS cet outil pour ouvrir quelque chose (outil ouvrir_sur_pc).",
       "parametres": {
-        "quoi": { "type": "string", "description": "1 à 4 mots-clés du sujet, sans phrase. Ex. « j'ai quoi comme logiciel pour dessiner ? » -> dessin" }
+        "quoi": { "type": "string", "description": "1 à 4 mots-clés du sujet, sans phrase, en gardant les mots de l'utilisateur (son sujet, pas un sujet voisin). Ex. « j'ai quoi comme logiciel pour dessiner ? » -> dessin ; « mes tâches planifiées ? » -> tâches planifiées" }
       },
       "requis": ["quoi"],
       "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\trouver-sur-pc.ps1", "{quoi}"],
@@ -131,6 +131,18 @@
       },
       "requis": [ "dossier", "filtre", "operation", "sous_dossiers" ],
       "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\mesurer-fichiers.ps1", "-Dossier", "{dossier}", "-Filtre", "{filtre}", "-Operation", "{operation}", "-SousDossiers", "{sous_dossiers}" ],
+      "modifie_pc": false
+    },
+    {
+      "nom": "sante_disque",
+      "fiche": "sante-disque",
+      "description": "Dit si les disques du PC sont en bonne santé : état donné par Windows, place libre, erreurs disque sérieuses des 30 derniers jours, et un VERDICT (bon / à surveiller / mauvais). Lecture seule. En mode complet : aussi la température, l'usure et les erreurs de lecture (Windows demande la permission administrateur, l'utilisateur clique sur Oui). Exemples : « mon SSD est-il en bonne santé ? » -> mode simple | « quelle est la température de mon disque ? » -> mode complet | « mon disque est-il usé ? » -> mode complet. Pas pour la place prise par un dossier (outil mesurer_fichiers).",
+      "parametres": {
+        "mode": { "type": "string", "enum": [ "simple", "complet" ], "description": "complet si la demande parle de température, d'usure, de durée de vie ou d'erreurs de lecture ; sinon simple" }
+      },
+      "requis": [ "mode" ],
+      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\sante-disque.ps1", "-Mode", "{mode}" ],
+      "admin_si": "complet",
       "modifie_pc": false
     }
   ]

@@ -1,6 +1,6 @@
 ---
 name: lister-jeux-installes
-description: Compte et liste les jeux installés sur le PC (Steam, Epic Games, Xbox). À utiliser quand l'utilisateur demande « combien de jeux », « quels jeux j'ai », « où sont mes jeux ».
+description: Compter et lister les jeux installés (Steam, Epic, Xbox) (« combien de jeux », « quels jeux j'ai »).
 ---
 
 # Lister les jeux installés

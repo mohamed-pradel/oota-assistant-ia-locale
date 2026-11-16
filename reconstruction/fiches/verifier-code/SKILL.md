@@ -1,6 +1,6 @@
 ---
 name: verifier-code
-description: Vérifier qu'un script ou un fichier de code (.ps1, .py, .js, .json, .html) n'a pas d'erreur de syntaxe, sans l'exécuter. À utiliser pour « vérifie mon script », « mon code a une erreur ? », « ce fichier json est valide ? », et après avoir écrit ou modifié un script, avant de dire qu'il est prêt.
+description: Vérifier qu'un fichier de code (.ps1, .py, .js, .json, .html) n'a pas d'erreur de syntaxe, sans l'exécuter (« vérifie mon script »).
 ---
 
 # Vérifier un fichier de code (sans l'exécuter)

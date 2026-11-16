@@ -1,6 +1,6 @@
 ---
 name: diagnostic-securite-windows
-description: Diagnostic de sécurité et de performance Windows en lecture seule (cryptominer, processus suspects, réseau, démarrage auto, Defender). À utiliser quand le PC chauffe, rame ou semble infecté.
+description: "Soupçon de virus, piratage ou programme suspect (même si le PC chauffe ou rame) : processus, cryptominer, réseau, Defender (« j'ai un virus ? »)."
 ---
 
 # Diagnostic sécurité Windows (LECTURE SEULE)

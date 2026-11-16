@@ -1,6 +1,6 @@
 ---
 name: trier-dossier-doublons
-description: Ranger un dossier par type de fichier et détecter les doublons (même contenu), avec sauvegarde avant tout déplacement. À utiliser pour trier, classer, organiser des fichiers ou chercher des doublons.
+description: Ranger un dossier par type de fichier et trouver les doublons, avec sauvegarde avant de déplacer (« trie », « doublons »).
 ---
 
 # Trier un dossier et trouver les doublons

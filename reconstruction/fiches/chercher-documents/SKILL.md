@@ -1,6 +1,6 @@
 ---
 name: chercher-documents
-description: Retrouver une information ou un document de l'utilisateur par le sens OU par un mot exact (numéro de facture, code, nom) dans les txt, md, csv, docx, pdf du Bureau, de Documents et de Téléchargements, sans connaître le nom du fichier. À utiliser pour « retrouve le document qui parle de… », « où j'ai noté… », « la facture n° … ».
+description: Retrouver un document ou une info de l'utilisateur par le sens ou un mot exact (« où j'ai noté… », « la facture n° … »).
 ---
 
 # Chercher dans les documents de l'utilisateur

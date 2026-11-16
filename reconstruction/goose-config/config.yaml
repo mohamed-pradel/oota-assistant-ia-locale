@@ -50,6 +50,25 @@ extensions:
     enabled: false
     bundled: true
     timeout: 300
+  # 15/11/2026 (idée n°33) : les outils d'oOTA que le 4B appelait comme des outils (localiser, mesurer-fichiers) deviennent réels,
+  # + inspecter_projet (avant une installation). Source : Assistant oOTA\outils\mcp-pc.ps1
+  pc:
+    type: stdio
+    name: pc
+    display_name: PC
+    description: Outils d'oOTA sur le PC (localiser, mesurer des fichiers, inspecter un projet)
+    enabled: true
+    bundled: false
+    cmd: powershell
+    args:
+      - -NoProfile
+      - -ExecutionPolicy
+      - Bypass
+      - -File
+      - C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\outils\mcp-pc.ps1
+    envs: {}
+    env_keys: []
+    timeout: 300
   # Recherche Internet : mini serveur MCP local (PowerShell + DuckDuckGo, aucune installation)
   internet:
     type: stdio

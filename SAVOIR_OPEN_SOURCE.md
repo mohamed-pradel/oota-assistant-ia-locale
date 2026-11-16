@@ -322,3 +322,42 @@ Appris en le faisant tourner :
 | Open WebUI | ✔ 3/3 sur documents, sourcé, mais 2 min ; ✘ recherche web par l'API | limiter les appels au modèle ; la recherche Internet est indispensable pour l'actualité |
 
 Tout a été désinstallé après chaque essai (dossiers, données, entrées Windows vérifiés).
+
+# Troisième passe (15/11/2026, nuit) : Hermes Agent, OpenClaw, NanoClaw, Jan, Cherry Studio
+
+Demande de l'utilisateur : « fais un tour sur ces projets, prends les bonnes idées, les bonnes règles, les bons skills qui vont améliorer oOTA, puis supprime-les ». Code lu (copies légères dans le dossier temporaire de Claude, supprimées à la fin), rien installé ni lancé. Recherche faite d'abord sur Hugging Face : aucun assistant comme oOTA (les « Jarvis » y tournent en ligne, pas sur le PC).
+
+## 11. Hermes Agent (NousResearch/hermes-agent, MIT) : l'agent qui apprend de ses tâches
+
+- **Relecture en arrière-plan** (`agent/background_review.py`) : après un tour, une copie de l'agent relit la conversation et se demande « faut-il créer ou corriger une fiche, ou retenir un fait ? ». La conversation principale n'attend pas.
+- **Ce qu'il ne faut JAMAIS retenir** (`_DO_NOT_CAPTURE_BLOCK`) : une panne due à un logiciel absent (on retient la commande qui l'installe) ; une **affirmation négative** (« tel outil ne marche pas » : elle devient un refus pendant des mois) ; une erreur passagère ; une tâche unique ; une suite d'essais qui n'a **pas abouti** présentée comme une méthode.
+- **Forme d'une fiche** : une CLASSE de tâches (jamais le cas du jour) ; étapes dans l'ordre avec les vraies commandes ; chaque piège = une règle à l'impératif + sa raison, sans date ni histoire ; corriger la phrase fautive au lieu d'ajouter « en fait… » ; une section « Vérification » (une commande qui prouve le résultat).
+- **Description courte, le déclencheur d'abord** : leur liste de fiches coupe la description à 60 caractères ; « ce qui dépasse n'aiguille jamais ».
+- **Curateur** (`agent/curator.py`) : compte l'usage de chaque fiche, archive (jamais supprime) les fiches inutilisées, fusionne les fiches qui se chevauchent : « deux fiches qui se recouvrent trompent l'aiguillage ».
+
+Intégration dans oOTA :
+- ✅ **Idée n°40** : `Proposer-Fiche` (assistant.ps1). Après une tâche Goose RÉUSSIE d'au moins 3 commandes (sans boucle ni résumé forcé), le 8B relit en arrière-plan et rédige une proposition de fiche (ou d'ajout) d'après les commandes qui ont vraiment marché, avec les règles « à ne jamais retenir » ci-dessus. Les propositions vont dans `connaissances\fiches-proposees\` (jamais directement dans les fiches : une fiche fausse tromperait le 4B à chaque fois), chaque décision dans `decisions.log` ; l'entretien du soir les compte et Claude les vérifie. Essais réels : 3 tâches qui avaient échoué → rien proposé (correct) ; Wi-Fi réussi → « rien à retenir » en 18 s (correct : la fiche d'enquête couvre le réseau).
+- ✅ Règle « ne jamais figer une affirmation négative ni un échec non résolu » ajoutée aux règles d'écriture des fiches (`All projects\CLAUDE.md`).
+- ✅ Deux fiches qui se chevauchaient (`enqueter-sur-le-pc` et `connaitre-ma-machine` : « logiciels », « matériel », « démarrage » dans les deux) : descriptions rendues distinctes. Effet mesuré ci-dessous.
+- 📝 Idée n°43 : raccourcir les descriptions (aujourd'hui 170 à 490 caractères, ~2 300 tokens à CHAQUE demande de Goose), déclencheur d'abord. À mesurer au banc Goose : le 4B choisit sa fiche avec.
+- 📝 Idée n°44 : compter l'usage des fiches (lesquelles servent, lesquelles échouent), à partir des sessions Goose (`journal-echecs.ps1` les lit déjà).
+
+## 12. OpenClaw (openclaw/openclaw, MIT)
+
+- Liste des fiches compacte **avec un budget de taille** (`maxSkillsPromptChars`) ; dans leur mode le plus économe, la liste disparaît et l'agent CHERCHE une fiche quand il en a besoin. Rejoint l'idée n°43 (oOTA choisit déjà la fiche avant Goose).
+- « **Promised work** » : une promesse (« je vais… ») crée une obligation de la tenir dans le même tour : déjà fait dans oOTA (`$rePromesseVide`, 13/11).
+- « Un outil absent ou un appel raté décrit la session, pas ce qui est possible : vérifier avant de dire que c'est impossible » : déjà la règle d'oOTA (`.goosehints`).
+- Le reste (passerelles Telegram/Discord, appareils, cache de prompt des fournisseurs en ligne) ne sert pas à un assistant local Windows.
+
+## 13. NanoClaw (qwibitai/nanoclaw), Jan (janhq/jan), Cherry Studio (CherryHQ/cherry-studio)
+
+- **NanoClaw** : construit sur le SDK de Claude, dans des conteneurs ; rien à reprendre pour un 4B local.
+- **Jan** : leurs modèles 4B (Jan-v3-4B, Jan-v3.5-4B sur Hugging Face) sont des Qwen3-4B réentraînés pour le code et les maths, en anglais, plus anciens que qwen3.5:4b : pas adoptés. Leurs réglages recommandés (temperature 0.7, top_p 0.8, top_k 20) sont ceux de l'idée n°26 (toujours à mesurer).
+- **Cherry Studio** : téléchargement bloqué (dépôt énorme), arrêté. Leurs « Skills » reprennent le format SKILL.md qu'oOTA utilise déjà.
+
+## Trouvé en essayant oOTA pendant cette passe (corrigé à la cause)
+
+1. **« Pas trouvé » devenait « n'existe pas »** : « quels programmes se lancent au démarrage ? » → Goose a conclu « aucun programme » (il y en a 12). Causes : (a) `trouver-sur-pc.ps1` retirait l'étiquette des lignes (DÉMARRAGE, IMPRIMANTE, LECTEUR…) avant de chercher : une question sur un TYPE de lignes ne trouvait rien ; corrigé pour toutes les étiquettes, avec la liste entière quand on demande un type ; (b) la règle rapide `$reInfoPC` envoyait toute question « … mon PC … ? » vers l'enquête sur l'utilisateur : « mon PC » seul ne décide plus ; (c) les deux fiches qui se chevauchaient. Après : réponse juste avec les 12 programmes, **37 s au lieu de 96 s** (réponse fausse), aiguillage 97/97, outils 26/26.
+2. **Chiffres inventés sans aucune mesure** (idée n°41) : « les 5 processus qui prennent le plus de mémoire » → Goose a lu la fiche et répondu sans lancer de commande (« smss.exe 155 Mo », démarrage « le 19/12/2026 »). `Chiffres-Sans-Preuve` : les chiffres avec unité d'une réponse doivent se retrouver dans ce que les commandes ont affiché ; sinon Goose est relancé une fois pour mesurer. 6/6 cas de test justes (conversions comme 1343 Mo → 1,3 Go acceptées).
+3. **Tâches planifiées absentes de la carte du PC** : le 4B réécrivait la recherche en « programmes au démarrage » et concluait « aucune tâche non Microsoft » (il y en a 24, sans compter celles de Microsoft). La carte liste maintenant les tâches planifiées hors Microsoft (qui les a créées, quand elles se lancent) ; la description de l'outil dit « garde les mots de l'utilisateur ». Après : liste juste en 53 s. Une consigne « réponds HORS-SUJET » a été essayée avant : le 4B l'ignore, retirée.
+4. **Goose plein après 4 commandes** : départ ~8 900 tokens, résumé à 13 100. Essayé : 4B à 32 768 tokens (3,12 → 3,46 Go sur la carte graphique, même vitesse) via `GOOSE_INPUT_LIMIT` ; **retiré** : `ollama ps` montre 16 384 pendant un `goose run` (l'API compatible OpenAI qu'utilise Goose ignore `options.num_ctx`). Piste restante : un modèle dérivé avec `PARAMETER num_ctx 32768` (idée n°42). En attendant, les descriptions de fiches raccourcies (idée n°43) libèrent ~1 500 tokens.

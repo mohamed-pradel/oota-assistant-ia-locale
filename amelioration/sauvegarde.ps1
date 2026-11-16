@@ -101,3 +101,8 @@ Get-ChildItem (Join-Path $projet 'equipe\*') -File -Include '*.py', '*.json', '*
 # outils d'oOTA (12/11/2026 : carte de la machine). La carte elle-même (connaissances\) n'est pas copiée : propre à ce PC, régénérée en 25 s.
 New-Item -ItemType Directory -Force "$r\outils" | Out-Null
 Get-ChildItem (Join-Path $projet 'outils\*') -File -Include '*.ps1' | Copy-Item -Destination "$r\outils\" -Force
+# 16/11/2026 : voix (idée n°22), scripts d'amélioration (usage des fiches, échecs -> banc, banc-auto.json), commande oota-voix
+New-Item -ItemType Directory -Force "$r\voix", "$r\amelioration" | Out-Null
+Get-ChildItem (Join-Path $projet 'voix\*') -File -Include '*.py', '*.md' | Copy-Item -Destination "$r\voix\" -Force
+Get-ChildItem (Join-Path $projet 'amelioration\*') -File -Include '*.ps1', '*.py', 'banc-*.json' | Copy-Item -Destination "$r\amelioration\" -Force
+foreach ($c in 'oota.cmd', 'oota-voix.cmd') { $f = Join-Path $env:USERPROFILE ".local\bin\$c"; if (Test-Path $f) { Copy-Item $f $r -Force } }

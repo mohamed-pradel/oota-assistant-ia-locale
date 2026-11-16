@@ -1,6 +1,6 @@
 ---
 name: installer-modele-ollama
-description: Télécharger un ou plusieurs modèles d'IA dans Ollama, un par un, en vérifiant d'abord que le nom existe et qu'il reste assez de place sur le disque, puis tester le modèle (vitesse, carte graphique). À utiliser quand l'utilisateur demande d'installer, d'ajouter ou de télécharger un modèle (ex. « installe qwen3:14b »).
+description: Télécharger et tester un modèle d'IA dans Ollama (« installe qwen3:14b », « ajoute un modèle »).
 ---
 
 # Installer un modèle Ollama

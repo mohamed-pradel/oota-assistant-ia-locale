@@ -1,6 +1,6 @@
 ---
 name: localiser
-description: Trouver OÙ est quelque chose (dossier, fichier, projet, programme, site web, lien) et y aller. Cherche partout, tolère les fautes, et retient le résultat. À utiliser pour « où est… », « va dans… », « trouve mon dossier… », « le lien de… », et AVANT de dire « je ne trouve pas » ou de demander un chemin.
+description: Trouver OÙ est un dossier, fichier, projet, programme ou site et y aller (« où est… », « va dans… »), avant de dire « je ne trouve pas ».
 ---
 
 # Localiser quelque chose (et ne plus jamais demander le chemin)
