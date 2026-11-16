@@ -1,6 +1,6 @@
 ---
 name: mise-en-veille
-description: Désactiver ou réactiver la mise en veille du PC (pour qu'il travaille toute la nuit, ou pour revenir à la normale). À utiliser quand l'utilisateur dit « plus de veille », « ne se met plus en veille », « laisse le PC allumé », « remets la veille ».
+description: Désactiver ou remettre la mise en veille du PC (« plus de veille », « laisse le PC allumé », « remets la veille »).
 ---
 
 # Mise en veille du PC

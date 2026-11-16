@@ -8,6 +8,9 @@
 # Pas besoin d'administrateur. Tout s'installe dans le profil de l'utilisateur.
 # Le script peut être relancé sans risque : ce qui est déjà installé est gardé.
 param([switch]$Essai, [switch]$AvecEquipe, [switch]$SansModeles, [switch]$SansAndroid, [switch]$AvecIndex)
+# 15/11/2026 (nuit) : lancé par Goose pendant l'installation d'un AUTRE projet, ce script a arrêté Ollama : oOTA n'a plus répondu
+# pendant 40 min. Il refuse de tourner sous Goose (variable posée par assistant.ps1 pendant chaque travail de Goose).
+if ($env:OOTA_DANS_GOOSE -eq '1') { Write-Output "REFUSÉ : installer.ps1 est l'installeur d'oOTA elle-même ; il arrête Ollama. Il ne se lance pas depuis Goose. Pour installer un projet, travaille dans le dossier de ce projet."; exit 1 }
 
 $ErrorActionPreference = 'Stop'
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12   # PowerShell 5.1 : sinon les téléchargements échouent
@@ -178,7 +181,11 @@ Faire 'compilation du lanceur UTF-8 de Goose (shell-utf8.cs : sinon les accents 
     New-Item -ItemType Directory -Force (Split-Path $shell) | Out-Null
     if (Test-Path $shell) { Rename-Item $shell ("powershell.exe.ancien-" + (Get-Date -Format 'HHmmss')) -Force }   # s'il est utilisé, on le renomme
     Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $projet 'shell-utf8.cs'))) -OutputAssembly $shell -OutputType ConsoleApplication
-    Ok "lanceur : $shell"
+    # 15/11/2026 : corbeille.ps1 à côté du lanceur (Remove-Item -> corbeille) ; copie saine gardée pour qu'oOTA la remette
+    # si Windows Defender met le lanceur en quarantaine (Verifier-Lanceur dans assistant.ps1)
+    Copy-Item (Join-Path $projet 'outils\corbeille.ps1') (Join-Path (Split-Path $shell) 'corbeille.ps1') -Force
+    if (-not (Test-Path "$shell.sain")) { Copy-Item $shell "$shell.sain" -Force }
+    Ok "lanceur : $shell (+ corbeille.ps1)"
 }
 $variables = [ordered]@{
     OLLAMA_CONTEXT_LENGTH = '16384'; OLLAMA_FLASH_ATTENTION = '1'; OLLAMA_KV_CACHE_TYPE = 'q8_0'; OLLAMA_KEEP_ALIVE = '15m'

@@ -1,6 +1,6 @@
 ---
 name: conseil-ia
-description: Faire répondre plusieurs IA locales ensemble (Qwen + Gemma qui débattent, puis un juge fusionne). À utiliser pour une question difficile, un avis, une explication importante, ou quand l'utilisateur demande "le conseil" / "plusieurs agents".
+description: Plusieurs IA qui débattent puis un juge (« le conseil », « plusieurs agents »), pour une question difficile ou un avis important.
 ---
 
 # Conseil d'IA (plusieurs agents)

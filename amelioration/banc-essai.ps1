@@ -6,8 +6,11 @@
 #   banc-essai.ps1 -Modele qwen3:8b     -> tester Goose avec un autre modèle
 #   banc-essai.ps1 -Seulement meteo,jeux-seul   -> quelques tests Goose seulement
 #   -Ouvrir : ouvre le rapport à la fin
+#   banc-essai.ps1 -Goose -Auto         -> ajoute les tests faits tout seuls à partir des vrais échecs (banc-auto.json,
+#                                          rempli par echecs-vers-banc.py, idée n°16 du 16/11/2026)
 # Les tâches Goose sont en lecture seule (rien n'est modifié sur le PC).
-param([switch]$Aiguillage, [switch]$Outils, [switch]$Goose, [string]$Modele = 'qwen3.5:4b', [string[]]$Seulement, [switch]$Ouvrir, [int]$DelaiMax = 300)
+# Code de sortie : 2 si un test qui passait au dernier essai rate maintenant (régression), sinon 0.
+param([switch]$Aiguillage, [switch]$Outils, [switch]$Goose, [string]$Modele = 'qwen3.5:4b', [string[]]$Seulement, [switch]$Ouvrir, [int]$DelaiMax = 300, [switch]$Auto)
 . "$PSScriptRoot\commun.ps1"
 if (-not $Aiguillage -and -not $Goose -and -not $Outils) { $Aiguillage = $true; $Outils = $true; $Goose = $true }
 $scoreO = ''
@@ -91,7 +94,10 @@ if ($Outils) {
 
 # ---------------------------------------------------------------- 2. Tâches Goose
 if ($Goose) {
-    $liste = @($tests.goose | Where-Object { -not $Seulement -or $Seulement -contains $_.id })
+    $tousGoose = @($tests.goose)
+    $fAuto = Join-Path $PSScriptRoot 'banc-auto.json'
+    if (($Auto -or ($Seulement | Where-Object { $_ -like 'auto-*' })) -and (Test-Path $fAuto)) { $tousGoose += @([IO.File]::ReadAllText($fAuto, [Text.Encoding]::UTF8) | ConvertFrom-Json | ForEach-Object { $_ }) }
+    $liste = @($tousGoose | Where-Object { -not $Seulement -or $Seulement -contains $_.id })
     Write-Host "`n=== Tâches Goose avec $Modele ($($liste.Count) tests, 30 s à 3 min chacun) ===" -ForegroundColor Cyan
     $ok = 0
     Set-Location $env:USERPROFILE
@@ -184,3 +190,7 @@ $ligne | Export-Csv $hist -Delimiter ';' -NoTypeInformation -Encoding UTF8 -Appe
 Write-Host "`nAiguillage : $scoreA   Outils : $scoreO   Goose : $scoreG   ($dureeTotale min)" -ForegroundColor Green
 Write-Host "Rapport : $rapport" -ForegroundColor Green
 if ($Ouvrir) { Start-Process notepad.exe $rapport }
+# idée n°16 : un changement (fiche, .goosehints) n'est gardé que si le banc reste au vert -> code 2 = régression, à défaire
+$regressions = @($changes | Where-Object { -not $_.ok })
+if ($regressions.Count) { Write-Host "RÉGRESSION : $(($regressions | ForEach-Object id) -join ', ')" -ForegroundColor Red; exit 2 }
+exit 0

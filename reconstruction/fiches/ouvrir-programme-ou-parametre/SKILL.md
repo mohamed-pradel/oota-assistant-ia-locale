@@ -1,6 +1,6 @@
 ---
 name: ouvrir-programme-ou-parametre
-description: Ouvrir un programme, une application, un raccourci, un dossier, une page des Paramètres Windows (ms-settings:) ou un panneau classique (gestionnaire des tâches, gestionnaire de périphériques…) en le trouvant dans la carte du PC. À utiliser pour « ouvre / lance / affiche … » quand il faut seulement OUVRIR, pas changer un réglage.
+description: Ouvrir un programme, un dossier, une page Paramètres ou un panneau (« ouvre / lance … »), sans changer de réglage.
 ---
 
 # Ouvrir un programme ou une page de Paramètres

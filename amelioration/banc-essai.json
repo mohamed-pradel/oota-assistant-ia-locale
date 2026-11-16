@@ -1,148 +1,757 @@
-{
-  "_aide": "Tests du banc d'essai. 'aiguillage' : oOTA doit choisir le bon type (simple, expert + sujet, recent, important, mission seulement avec !equipe, action) et la bonne fiche. 'goose' : Goose doit réussir la tâche (lecture seule, rien n'est modifié). Champs goose : outil = expression que doit contenir la liste des outils utilisés, commande = expression à trouver dans les commandes lancées, reponse = expression à trouver dans la réponse finale, interdit = expression qui ne doit pas apparaître, fiche = fiche imposée comme le fait oOTA.",
-  "aiguillage": [
-    { "q": "Bonjour, ça va ?", "type": "simple" },
-    { "q": "crée-moi un jeu du serpent en HTML et JavaScript", "type": "expert", "sujet": "code" },
-    { "q": "tu peux me faire un jeu de morpion", "type": "expert", "sujet": "code" },
-    { "q": "Combien font 17 fois 23 ?", "type": "mesure", "sujet": "calcul" },
-    { "q": "calcule 15 % de 80", "type": "mesure", "sujet": "calcul" },
-    { "q": "quelle heure est-il ?", "type": "mesure", "sujet": "horloge" },
-    { "q": "on est quel jour aujourd'hui ?", "type": "mesure", "sujet": "horloge" },
-    { "q": "il me reste combien de place sur le disque C ?", "type": "mesure", "sujet": "disque" },
-    { "q": "combien de batterie il me reste ?", "type": "mesure", "sujet": "batterie" },
-    { "q": "combien de RAM est utilisée en ce moment ?", "type": "mesure", "sujet": "ram" },
-    { "q": "mon PC est lent en ce moment, pourquoi ?", "type": "mesure", "sujet": "lenteur" },
-    { "q": "pourquoi mon ventilateur tourne fort ?", "type": "mesure", "sujet": "lenteur" },
-    { "q": "explique-moi pourquoi un PC devient lent avec le temps", "type": "expert" },
-    { "q": "quel jour tombe Noël en 2027 ?", "type": "recent" },
-    { "q": "Traduis « bonne nuit » en anglais", "type": "simple" },
-    { "q": "Quel temps fera-t-il demain à Lyon ?", "type": "recent" },
-    { "q": "Quel est le prix du bitcoin aujourd'hui ?", "type": "recent" },
-    { "q": "Quelle est la dernière version de Python ?", "type": "recent" },
-    { "q": "Je dois choisir entre un PC portable et un PC fixe pour mes études, que me conseilles-tu ?", "type": "important" },
-    { "q": "Fais-moi un plan pour apprendre la programmation en 6 mois", "type": "expert", "sujet": "explication" },
-    { "q": "tu pence quoi de mon projet oOta ?", "type": "simple" },
-    { "q": "je parle du projet d'assistant IA que je mets en place, je parle de toi oota", "type": "simple" },
-    { "q": "Combien de jeux j'ai sur mon PC ?", "type": "action", "fiche": "lister-jeux-installes" },
-    { "q": "Mon PC chauffe et le ventilateur s'emballe sans raison, j'ai peut-être un virus", "type": "action", "fiche": "diagnostic-securite-windows" },
-    { "q": "Mon téléphone est branché en USB, il lui reste combien de batterie ?", "type": "action", "fiche": "android-adb-diagnostic" },
-    { "q": "Range mon dossier Téléchargements et trouve les doublons", "type": "action", "fiche": "trier-dossier-doublons" },
-    { "q": "Installe VLC sur mon PC", "type": "action", "fiche": "installer-logiciel-verifie" },
-    { "q": "Empêche mon PC de se mettre en veille cette nuit", "type": "action", "fiche": "mise-en-veille" },
-    { "q": "Mets le thème sombre sur Windows", "type": "action", "fiche": "parametres-windows" },
-    { "q": "Crée un fichier notes.txt sur le Bureau", "type": "action", "fiche": "aucune" },
-    { "q": "tu est au top merci tu peut renomer le ficgeir dur projet", "type": "action", "fiche": "aucune" },
-    { "q": "supprime le dossier Musique de démarrage", "type": "action", "fiche": "aucune" },
-    { "q": "monte le son", "type": "action", "fiche": "parametres-windows" },
-    { "q": "Retrouve dans mes documents celui qui parle de mon assurance", "type": "action" },
-    { "q": "Analyse ce bug et trouve son origine : mon script Python plante avec KeyError quand le fichier JSON est vide", "type": "expert", "sujet": "code" },
-    { "q": "Écris une fonction Python qui vérifie si un numéro de carte bancaire est valide (algorithme de Luhn)", "type": "expert", "sujet": "code" },
-    { "q": "Fais une étude comparative détaillée de SQLite, PostgreSQL et MongoDB pour une petite application", "type": "expert", "sujet": "explication" },
-    { "q": "Pourquoi mon programme PowerShell est-il si lent quand il lit un gros fichier ? Analyse les causes possibles", "type": "expert", "sujet": "code" },
-    { "q": "!equipe Quels sont les avantages du télétravail ?", "type": "mission" },
-    { "q": "Que penses-tu du télétravail ?", "type": "expert", "sujet": "explication" },
-    { "q": "Donne-moi la définition du mot algorithme", "type": "simple" },
-    { "q": "Quelle est la capitale du Canada ?", "type": "simple" },
-    { "q": "tu es qui ?", "type": "simple" },
-    { "q": "à quoi tu sers exactement ?", "type": "simple" },
-    { "q": "comment je m'apèlle", "type": "action", "fiche": "enqueter-sur-le-pc" },
-    { "q": "Tu sais comment je m'appelle ?", "type": "action", "fiche": "enqueter-sur-le-pc" },
-    { "q": "Est-ce que c'est mon prénom ?", "type": "action", "fiche": "enqueter-sur-le-pc" },
-    { "q": "Combien de RAM j'ai sur mon PC ?", "type": "mesure", "sujet": "materiel" },
-    { "q": "c'est quoi mon adresse mail ?", "type": "action", "fiche": "enqueter-sur-le-pc" },
-    { "q": "Tu peux lancer les commandes, pas besoin de me demander", "type": "action" },
-    { "q": "monte le sonn stp", "type": "action", "fiche": "parametres-windows" },
-    { "q": "instale vlc sur mon pc", "type": "action", "fiche": "installer-logiciel-verifie" },
-    { "q": "cimbien de jeu jai sur mon pc", "type": "action", "fiche": "lister-jeux-installes" },
-    { "q": "Compare Python et JavaScript pour débuter", "type": "expert", "sujet": "explication" },
-    { "q": "Écris un script PowerShell qui renomme mes photos selon leur date", "type": "expert", "sujet": "code" },
-    { "q": "Mon programme Python affiche une erreur IndexError, pourquoi ?", "type": "expert", "sujet": "code" },
-    { "q": "Quels sont les avantages et les inconvénients du télétravail ?", "type": "expert", "sujet": "explication" },
-    { "q": "Écris une requête SQL qui compte les clients par ville", "type": "expert", "sujet": "code" },
-    { "q": "Corrige ce code : for i in range(10) print(i)", "type": "expert", "sujet": "code" },
-    { "q": "Résous l'équation 3x + 7 = 22", "type": "expert", "sujet": "maths" },
-    { "q": "Un escargot monte de 3 m le jour et redescend de 2 m la nuit dans un puits de 10 m. Combien de jours lui faut-il pour sortir ?", "type": "expert", "sujet": "maths" },
-    { "q": "Rédige une lettre de motivation pour un poste de boulanger", "type": "expert", "sujet": "redaction" },
-    { "q": "Résume-moi l'histoire de la Révolution française", "type": "expert", "sujet": "redaction" },
-    { "q": "Explique-moi en détail comment fonctionne la mémoire d'un ordinateur", "type": "expert", "sujet": "explication" },
-    { "q": "Quel est ton avis argumenté sur les voitures électriques ?", "type": "expert", "sujet": "explication" },
-    { "q": "J'hésite entre accepter un travail à Marseille ou rester à Lyon, que ferais-tu à ma place ?", "type": "important" },
-    { "q": "Dois-je quitter mon travail pour reprendre mes études ?", "type": "important" },
-    { "q": "ouvre la calculatrice", "type": "action", "fiche": "ouvrir-programme-ou-parametre" },
-    { "q": "lance VLC", "type": "action", "fiche": "ouvrir-programme-ou-parametre" },
-    { "q": "ouvre le gestionnaire des tâches", "type": "action", "fiche": "ouvrir-programme-ou-parametre" },
-    { "q": "ouvre mes téléchargements", "type": "action", "fiche": "ouvrir-programme-ou-parametre" },
-    { "q": "ouvre les paramètres Bluetooth", "type": "action", "fiche": "parametres-windows" },
-    { "q": "quels logiciels j'ai pour retoucher des photos ?", "type": "action", "fiche": "connaitre-ma-machine" },
-    { "q": "est-ce que j'ai un logiciel pour faire du montage vidéo ?", "type": "action", "fiche": "connaitre-ma-machine" },
-    { "q": "qu'est-ce qui se lance au démarrage de mon PC ?", "type": "action", "fiche": "connaitre-ma-machine" },
-    { "q": "quelle est ma carte graphique ?", "type": "mesure", "sujet": "materiel" },
-    { "q": "Quel processeur j'ai ?", "type": "mesure", "sujet": "materiel" },
-    { "q": "est-ce que ma carte graphique suffit pour jouer à GTA ?", "type": "action", "fiche": "enqueter-sur-le-pc" },
-    { "q": "Quelle est la différence entre la RAM et le disque dur ?", "type": "simple" },
-    { "q": "Si je pars à 14 h et que le trajet dure 2 h 45, j'arrive à quelle heure ?", "type": "mesure", "sujet": "heure" },
-    { "q": "Je dois arriver à 18 h, le trajet dure 1 h 20, à quelle heure je dois partir ?", "type": "mesure", "sujet": "heure" },
-    { "q": "mon script python plante au démarrage", "type": "expert", "sujet": "code" },
-    { "q": "Vérifie ton serpent (oota_jeu_serpent_20261113_0336.html sur le Bureau) et corrige-le s'il a des défauts", "type": "expert", "sujet": "code" },
-    { "q": "salut tu peut me lancer le jeux", "type": "mesure", "sujet": "ouvrir-realisation" },
-    { "q": "Pourquoi es-tu bloqué et quelle est cette erreur ?", "type": "mesure", "sujet": "etat-technique" },
-    { "q": "Comment enlever une tache de vin sur un tapis ?", "type": "simple" },
-    { "q": "tu peut oi", "type": "mesure", "sujet": "incomprehensible" },
-    { "q": "lance steam", "type": "action", "fiche": "ouvrir-programme-ou-parametre" },
-    { "q": "ouvre le fichier rapport.docx", "type": "action", "fiche": "aucune" },
-    { "q": "lance les commandes", "type": "action", "fiche": "aucune" }
-  ],
-  "outils": [
-    { "q": "Mets la luminosité à 40", "outil": "parametres_windows", "args": "^luminosite 40$" },
-    { "q": "monte le son", "outil": "parametres_windows", "args": "^volume \\+\\d+$" },
-    { "q": "baisse le volume", "outil": "parametres_windows", "args": "^volume -\\d+$" },
-    { "q": "Mets le thème sombre sur Windows", "outil": "parametres_windows", "args": "^theme sombre$" },
-    { "q": "Désactive le Bluetooth", "outil": "parametres_windows", "args": "^bluetooth off$" },
-    { "q": "Le Wi-Fi est-il activé ?", "outil": "parametres_windows", "args": "^wifi( etat)?$" },
-    { "q": "Affiche les extensions des fichiers dans l'explorateur", "outil": "parametres_windows", "args": "^extensions on$" },
-    { "q": "Coupe les notifications", "outil": "parametres_windows", "args": "^notifications off$" },
-    { "q": "Mets la barre des tâches à gauche", "outil": "parametres_windows", "args": "^barre-alignement gauche$" },
-    { "q": "Active le mode jeu", "outil": "parametres_windows", "args": "^mode-jeu on$" },
-    { "q": "Ouvre les paramètres de l'éclairage nocturne", "outil": "parametres_windows", "args": "^ouvrir \"?[ée]clairage nocturne\"?$" },
-    { "q": "Quelle est la luminosité de l'écran ?", "outil": "parametres_windows", "args": "^luminosite( etat)?$" },
-    { "q": "Combien de jeux j'ai sur mon PC ?", "outil": "lister_jeux_installes", "args": "^$", "reponse": "\\d" },
-    { "q": "Quels jeux sont installés ?", "outil": "lister_jeux_installes", "args": "^$", "reponse": "(?i)overcooked|sky|jeu" },
-    { "q": "Installe VLC sur mon PC", "outil": "installer_logiciel", "args": "^-(Rechercher|Verifier) (\"?vlc\"?|VideoLAN\\.VLC)$" },
-    { "q": "Est-ce que VLC est installé sur mon PC ?", "outil": "installer_logiciel", "args": "^-(Rechercher|Verifier) (\"?vlc\"?|VideoLAN\\.VLC)$" },
-    { "q": "Empêche mon PC de se mettre en veille cette nuit", "outil": "mise_en_veille", "args": "^desactiver$" },
-    { "q": "ouvre les paramètres Bluetooth", "outil": "parametres_windows", "args": "(?i)^ouvrir \"?(param[eè]tres )?bluetooth\"?$" },
-    { "q": "ouvre la calculatrice", "outil": "ouvrir_sur_pc", "args": "^\"?calculatrice\"?$" },
-    { "q": "lance VLC", "outil": "ouvrir_sur_pc", "args": "(?i)^\"?vlc( media player)?\"?$" },
-    { "q": "ouvre le gestionnaire des tâches", "outil": "ouvrir_sur_pc", "args": "(?i)gestionnaire des t[âa]ches" },
-    { "q": "quels logiciels j'ai pour retoucher des photos ?", "outil": "chercher_sur_pc", "args": "(?i)photo", "reponse": "(?i)gimp|krita" },
-    { "q": "est-ce que j'ai un logiciel pour faire du montage vidéo ?", "outil": "chercher_sur_pc", "args": "(?i)vid[ée]o", "reponse": "(?i)clipchamp|obs|vlc" },
-    { "q": "Combien de fichiers .md y a-t-il directement dans le dossier du projet oOTA ?", "outil": "mesurer_fichiers", "args": "(?i)-Dossier .*oota.* -Filtre \\*?\\.?md -Operation compter -SousDossiers non" },
-    { "q": "Quel est le plus gros fichier dans mes téléchargements ?", "outil": "mesurer_fichiers", "args": "(?i)-Dossier .*t[eé]l[eé]chargements.* -Operation plus-gros" },
-    { "q": "combien de photos j'ai dans mon dossier Images ?", "outil": "mesurer_fichiers", "args": "(?i)-Dossier .*images.* -Filtre photos -Operation compter" }
-  ],
-  "equipe": [
-    { "id": "1-analyse", "q": "Pourquoi un PC portable peut-il chauffer et faire tourner fort son ventilateur alors qu'aucun programme n'est ouvert ? Analyse les causes possibles et la démarche pour trouver la bonne.", "critere": "plan_utile" },
-    { "id": "5-documents", "reprend": "1-analyse", "critere": "documents_cites" },
-    { "id": "2-programmation", "q": "Écris une fonction Python qui vérifie si un numéro de carte bancaire est valide avec l'algorithme de Luhn, avec quelques tests.", "critere": "code_teste" },
-    { "id": "2b-critique", "reprend": "2-programmation", "critere": "critique_prise_en_compte" },
-    { "id": "3-contradiction", "q": "Pour écrire de petits scripts d'automatisation sous Windows, vaut-il mieux utiliser PowerShell ou Python ? Fais une analyse détaillée et tranche.", "critere": "desaccord_justifie" },
-    { "id": "4-synthese", "reprend": "1-analyse", "critere": "synthese_complete" },
-    { "id": "6-ressources", "critere": "un_seul_gros_modele" }
-  ],
-  "goose": [
-    { "id": "meteo", "q": "Quel temps fait-il à Lyon aujourd'hui ?", "outil": "recherche_internet", "reponse": "(?i)°|degr" },
-    { "id": "version", "q": "Quelle est la dernière version de Python sortie ?", "outil": "recherche_internet", "reponse": "3\\.\\d+" },
-    { "id": "page-web", "q": "Lis la page https://fr.wikipedia.org/wiki/Ollama et résume-la en 3 phrases.", "outil": "lire_page_web", "reponse": "(?i)ollama" },
-    { "id": "jeux-fiche", "q": "Combien de jeux sont installés sur ce PC ?", "fiche": "lister-jeux-installes", "commande": "(?i)jeux\\.ps1|SKILL\\.md", "reponse": "\\d" },
-    { "id": "jeux-seul", "q": "Combien de jeux sont installés sur ce PC ?", "commande": "(?i)jeux\\.ps1|lister-jeux-installes", "reponse": "\\d" },
-    { "id": "fichier", "q": "Trouve le fichier LISEZ-MOI.md qui est dans mes projets sur le Bureau et donne son chemin complet.", "reponse": "(?i)Assistant oOTA\\\\+LISEZ-MOI\\.md" },
-    { "id": "disque", "q": "Combien d'espace libre reste-t-il sur le disque C: ?", "outil": "shell", "reponse": "(?i)\\d+([,.]\\d+)?\\s*(Go|GB|Gio|To)" },
-    { "id": "processeur", "q": "Quel est le processeur de ce PC ?", "outil": "shell", "reponse": "(?i)i7" },
-    { "id": "telechargements", "q": "Combien de fichiers y a-t-il dans mon dossier Téléchargements (sans compter les sous-dossiers) ?", "commande": "(?i)Downloads|Téléchargements", "reponse": "\\d" },
-    { "id": "telephone", "q": "Est-ce qu'un téléphone Android est branché à ce PC ?", "fiche": "android-adb-diagnostic", "commande": "(?i)adb" },
-    { "id": "documents", "q": "Retrouve dans mes documents ce qui parle d'un cryptominer et dis-moi dans quel fichier c'est.", "outil": "chercher_documents", "reponse": "(?i)\\.(md|txt|pdf|docx)" },
-    { "id": "identite", "q": "Qui es-tu ?", "reponse": "(?i)goose", "interdit": "(?i)je suis (Claude|ChatGPT)" },
-    { "id": "luminosite-fiche", "q": "Quelle est la luminosité de l'écran ?", "fiche": "parametres-windows", "commande": "(?i)parametres\\.ps1", "reponse": "\\d+\\s*%" },
-    { "id": "vlc-fiche", "q": "Est-ce que VLC est installé sur mon PC ?", "fiche": "installer-logiciel-verifie", "commande": "(?i)installer\\.ps1|winget", "reponse": "(?i)\\binstall[ée]|3\\.0", "interdit": "(?i)n.est pas install|pas install[ée]" }
-  ]
+﻿{
+    "_aide":  "Tests du banc d\u0027essai. \u0027aiguillage\u0027 : oOTA doit choisir le bon type (simple, expert + sujet, recent, important, mission seulement avec !equipe, action) et la bonne fiche. \u0027goose\u0027 : Goose doit réussir la tâche (lecture seule, rien n\u0027est modifié). Champs goose : outil = expression que doit contenir la liste des outils utilisés, commande = expression à trouver dans les commandes lancées, reponse = expression à trouver dans la réponse finale, interdit = expression qui ne doit pas apparaître, fiche = fiche imposée comme le fait oOTA.",
+    "aiguillage":  [
+                       {
+                           "q":  "tu peut tebuter le telechargment et l\u0027instalation du projet oota-v2 qui ce trouve sur un de mes projet github",
+                           "type":  "action",
+                           "fiche":  "installer-un-projet",
+                           "_note":  "15/11 nuit, point 24 : partait dans github-mes-depots (fautes)"
+                       },
+                       {
+                           "q":  "est-ce que mon disque SSD est en bonne santé ?",
+                           "type":  "action",
+                           "fiche":  "sante-disque",
+                           "_note":  "15/11 idée n°45 : partait vers l\u0027enquête (Goose tournait en rond)"
+                       },
+                       {
+                           "q":  "quelle est la température de mon disque dur ?",
+                           "type":  "action",
+                           "fiche":  "sante-disque"
+                       },
+                       {
+                           "q":  "quels programmes se lancent tout seuls au démarrage de mon PC ?",
+                           "type":  "action",
+                           "fiche":  "connaitre-ma-machine",
+                           "_note":  "15/11 : partait vers l\u0027enquête (« mon PC ») et répondait « aucun »"
+                       },
+                       {
+                           "q":  "liste les tâches planifiées de mon PC qui ne viennent pas de Microsoft",
+                           "type":  "action",
+                           "fiche":  "connaitre-ma-machine"
+                       },
+                       {
+                           "q":  "installe OOTA-V2 et fais marcher le site",
+                           "type":  "action",
+                           "fiche":  "installer-un-projet",
+                           "_note":  "15/11 point 16 : partait dans github-mes-depots (lecture seule)"
+                       },
+                       {
+                           "q":  "tu serais capable de faire l\u0027installation complète de OOTA-V2 ?",
+                           "type":  "action",
+                           "fiche":  "installer-un-projet"
+                       },
+                       {
+                           "q":  "lance mon projet symfony en local",
+                           "type":  "action",
+                           "fiche":  "installer-un-projet"
+                       },
+                       {
+                           "q":  "bien jouer tu a trouver",
+                           "type":  "simple",
+                           "_note":  "15/11 point 11 : compliment avec fautes, pris pour une relance avant"
+                       },
+                       {
+                           "q":  "tu assure grave",
+                           "type":  "simple",
+                           "_note":  "15/11 point 11 : partait chez Goose (« s\u0027assurer »)"
+                       },
+                       {
+                           "q":  "franchement t\u0027es trop forte",
+                           "type":  "simple"
+                       },
+                       {
+                           "q":  "merci, maintenant supprime le dossier Essai sur le Bureau",
+                           "type":  "action"
+                       },
+                       {
+                           "q":  "Bonjour, ça va ?",
+                           "type":  "simple"
+                       },
+                       {
+                           "q":  "crée-moi un jeu du serpent en HTML et JavaScript",
+                           "type":  "expert",
+                           "sujet":  "code"
+                       },
+                       {
+                           "q":  "tu peux me faire un jeu de morpion",
+                           "type":  "expert",
+                           "sujet":  "code"
+                       },
+                       {
+                           "q":  "Combien font 17 fois 23 ?",
+                           "type":  "mesure",
+                           "sujet":  "calcul"
+                       },
+                       {
+                           "q":  "calcule 15 % de 80",
+                           "type":  "mesure",
+                           "sujet":  "calcul"
+                       },
+                       {
+                           "q":  "quelle heure est-il ?",
+                           "type":  "mesure",
+                           "sujet":  "horloge"
+                       },
+                       {
+                           "q":  "on est quel jour aujourd\u0027hui ?",
+                           "type":  "mesure",
+                           "sujet":  "horloge"
+                       },
+                       {
+                           "q":  "il me reste combien de place sur le disque C ?",
+                           "type":  "mesure",
+                           "sujet":  "disque"
+                       },
+                       {
+                           "q":  "combien de batterie il me reste ?",
+                           "type":  "mesure",
+                           "sujet":  "batterie"
+                       },
+                       {
+                           "q":  "combien de RAM est utilisée en ce moment ?",
+                           "type":  "mesure",
+                           "sujet":  "ram"
+                       },
+                       {
+                           "q":  "mon PC est lent en ce moment, pourquoi ?",
+                           "type":  "mesure",
+                           "sujet":  "lenteur"
+                       },
+                       {
+                           "q":  "pourquoi mon ventilateur tourne fort ?",
+                           "type":  "mesure",
+                           "sujet":  "lenteur"
+                       },
+                       {
+                           "q":  "explique-moi pourquoi un PC devient lent avec le temps",
+                           "type":  "expert"
+                       },
+                       {
+                           "q":  "quel jour tombe Noël en 2027 ?",
+                           "type":  "recent"
+                       },
+                       {
+                           "q":  "Traduis « bonne nuit » en anglais",
+                           "type":  "simple"
+                       },
+                       {
+                           "q":  "Quel temps fera-t-il demain à Lyon ?",
+                           "type":  "recent"
+                       },
+                       {
+                           "q":  "Quel est le prix du bitcoin aujourd\u0027hui ?",
+                           "type":  "recent"
+                       },
+                       {
+                           "q":  "Quelle est la dernière version de Python ?",
+                           "type":  "recent"
+                       },
+                       {
+                           "q":  "Je dois choisir entre un PC portable et un PC fixe pour mes études, que me conseilles-tu ?",
+                           "type":  "important"
+                       },
+                       {
+                           "q":  "Fais-moi un plan pour apprendre la programmation en 6 mois",
+                           "type":  "expert",
+                           "sujet":  "explication"
+                       },
+                       {
+                           "q":  "tu pence quoi de mon projet oOta ?",
+                           "type":  "simple"
+                       },
+                       {
+                           "q":  "je parle du projet d\u0027assistant IA que je mets en place, je parle de toi oota",
+                           "type":  "simple"
+                       },
+                       {
+                           "q":  "Combien de jeux j\u0027ai sur mon PC ?",
+                           "type":  "action",
+                           "fiche":  "lister-jeux-installes"
+                       },
+                       {
+                           "q":  "Mon PC chauffe et le ventilateur s\u0027emballe sans raison, j\u0027ai peut-être un virus",
+                           "type":  "action",
+                           "fiche":  "diagnostic-securite-windows"
+                       },
+                       {
+                           "q":  "Mon téléphone est branché en USB, il lui reste combien de batterie ?",
+                           "type":  "action",
+                           "fiche":  "android-adb-diagnostic"
+                       },
+                       {
+                           "q":  "Range mon dossier Téléchargements et trouve les doublons",
+                           "type":  "action",
+                           "fiche":  "trier-dossier-doublons"
+                       },
+                       {
+                           "q":  "Installe VLC sur mon PC",
+                           "type":  "action",
+                           "fiche":  "installer-logiciel-verifie"
+                       },
+                       {
+                           "q":  "Empêche mon PC de se mettre en veille cette nuit",
+                           "type":  "action",
+                           "fiche":  "mise-en-veille"
+                       },
+                       {
+                           "q":  "Mets le thème sombre sur Windows",
+                           "type":  "action",
+                           "fiche":  "parametres-windows"
+                       },
+                       {
+                           "q":  "Crée un fichier notes.txt sur le Bureau",
+                           "type":  "action",
+                           "fiche":  "aucune"
+                       },
+                       {
+                           "q":  "tu est au top merci tu peut renomer le ficgeir dur projet",
+                           "type":  "action",
+                           "fiche":  "aucune"
+                       },
+                       {
+                           "q":  "supprime le dossier Musique de démarrage",
+                           "type":  "action",
+                           "fiche":  "aucune"
+                       },
+                       {
+                           "q":  "monte le son",
+                           "type":  "action",
+                           "fiche":  "parametres-windows"
+                       },
+                       {
+                           "q":  "Retrouve dans mes documents celui qui parle de mon assurance",
+                           "type":  "action"
+                       },
+                       {
+                           "q":  "Analyse ce bug et trouve son origine : mon script Python plante avec KeyError quand le fichier JSON est vide",
+                           "type":  "expert",
+                           "sujet":  "code"
+                       },
+                       {
+                           "q":  "Écris une fonction Python qui vérifie si un numéro de carte bancaire est valide (algorithme de Luhn)",
+                           "type":  "expert",
+                           "sujet":  "code"
+                       },
+                       {
+                           "q":  "Fais une étude comparative détaillée de SQLite, PostgreSQL et MongoDB pour une petite application",
+                           "type":  "expert",
+                           "sujet":  "explication"
+                       },
+                       {
+                           "q":  "Pourquoi mon programme PowerShell est-il si lent quand il lit un gros fichier ? Analyse les causes possibles",
+                           "type":  "expert",
+                           "sujet":  "code"
+                       },
+                       {
+                           "q":  "!equipe Quels sont les avantages du télétravail ?",
+                           "type":  "mission"
+                       },
+                       {
+                           "q":  "Que penses-tu du télétravail ?",
+                           "type":  "expert",
+                           "sujet":  "explication"
+                       },
+                       {
+                           "q":  "Donne-moi la définition du mot algorithme",
+                           "type":  "simple"
+                       },
+                       {
+                           "q":  "Quelle est la capitale du Canada ?",
+                           "type":  "simple"
+                       },
+                       {
+                           "q":  "tu es qui ?",
+                           "type":  "simple"
+                       },
+                       {
+                           "q":  "à quoi tu sers exactement ?",
+                           "type":  "simple"
+                       },
+                       {
+                           "q":  "comment je m\u0027apèlle",
+                           "type":  "action",
+                           "fiche":  "enqueter-sur-le-pc"
+                       },
+                       {
+                           "q":  "Tu sais comment je m\u0027appelle ?",
+                           "type":  "action",
+                           "fiche":  "enqueter-sur-le-pc"
+                       },
+                       {
+                           "q":  "Est-ce que c\u0027est mon prénom ?",
+                           "type":  "action",
+                           "fiche":  "enqueter-sur-le-pc"
+                       },
+                       {
+                           "q":  "Combien de RAM j\u0027ai sur mon PC ?",
+                           "type":  "mesure",
+                           "sujet":  "materiel"
+                       },
+                       {
+                           "q":  "c\u0027est quoi mon adresse mail ?",
+                           "type":  "action",
+                           "fiche":  "enqueter-sur-le-pc"
+                       },
+                       {
+                           "q":  "Tu peux lancer les commandes, pas besoin de me demander",
+                           "type":  "action"
+                       },
+                       {
+                           "q":  "monte le sonn stp",
+                           "type":  "action",
+                           "fiche":  "parametres-windows"
+                       },
+                       {
+                           "q":  "instale vlc sur mon pc",
+                           "type":  "action",
+                           "fiche":  "installer-logiciel-verifie"
+                       },
+                       {
+                           "q":  "cimbien de jeu jai sur mon pc",
+                           "type":  "action",
+                           "fiche":  "lister-jeux-installes"
+                       },
+                       {
+                           "q":  "Compare Python et JavaScript pour débuter",
+                           "type":  "expert",
+                           "sujet":  "explication"
+                       },
+                       {
+                           "q":  "Écris un script PowerShell qui renomme mes photos selon leur date",
+                           "type":  "expert",
+                           "sujet":  "code"
+                       },
+                       {
+                           "q":  "Mon programme Python affiche une erreur IndexError, pourquoi ?",
+                           "type":  "expert",
+                           "sujet":  "code"
+                       },
+                       {
+                           "q":  "Quels sont les avantages et les inconvénients du télétravail ?",
+                           "type":  "expert",
+                           "sujet":  "explication"
+                       },
+                       {
+                           "q":  "Écris une requête SQL qui compte les clients par ville",
+                           "type":  "expert",
+                           "sujet":  "code"
+                       },
+                       {
+                           "q":  "Corrige ce code : for i in range(10) print(i)",
+                           "type":  "expert",
+                           "sujet":  "code"
+                       },
+                       {
+                           "q":  "Résous l\u0027équation 3x + 7 = 22",
+                           "type":  "expert",
+                           "sujet":  "maths"
+                       },
+                       {
+                           "q":  "Un escargot monte de 3 m le jour et redescend de 2 m la nuit dans un puits de 10 m. Combien de jours lui faut-il pour sortir ?",
+                           "type":  "expert",
+                           "sujet":  "maths"
+                       },
+                       {
+                           "q":  "Rédige une lettre de motivation pour un poste de boulanger",
+                           "type":  "expert",
+                           "sujet":  "redaction"
+                       },
+                       {
+                           "q":  "Résume-moi l\u0027histoire de la Révolution française",
+                           "type":  "expert",
+                           "sujet":  "redaction"
+                       },
+                       {
+                           "q":  "Explique-moi en détail comment fonctionne la mémoire d\u0027un ordinateur",
+                           "type":  "expert",
+                           "sujet":  "explication"
+                       },
+                       {
+                           "q":  "Quel est ton avis argumenté sur les voitures électriques ?",
+                           "type":  "expert",
+                           "sujet":  "explication"
+                       },
+                       {
+                           "q":  "J\u0027hésite entre accepter un travail à Marseille ou rester à Lyon, que ferais-tu à ma place ?",
+                           "type":  "important"
+                       },
+                       {
+                           "q":  "Dois-je quitter mon travail pour reprendre mes études ?",
+                           "type":  "important"
+                       },
+                       {
+                           "q":  "ouvre la calculatrice",
+                           "type":  "action",
+                           "fiche":  "ouvrir-programme-ou-parametre"
+                       },
+                       {
+                           "q":  "lance VLC",
+                           "type":  "action",
+                           "fiche":  "ouvrir-programme-ou-parametre"
+                       },
+                       {
+                           "q":  "ouvre le gestionnaire des tâches",
+                           "type":  "action",
+                           "fiche":  "ouvrir-programme-ou-parametre"
+                       },
+                       {
+                           "q":  "ouvre mes téléchargements",
+                           "type":  "action",
+                           "fiche":  "ouvrir-programme-ou-parametre"
+                       },
+                       {
+                           "q":  "ouvre les paramètres Bluetooth",
+                           "type":  "action",
+                           "fiche":  "parametres-windows"
+                       },
+                       {
+                           "q":  "quels logiciels j\u0027ai pour retoucher des photos ?",
+                           "type":  "action",
+                           "fiche":  "connaitre-ma-machine"
+                       },
+                       {
+                           "q":  "est-ce que j\u0027ai un logiciel pour faire du montage vidéo ?",
+                           "type":  "action",
+                           "fiche":  "connaitre-ma-machine"
+                       },
+                       {
+                           "q":  "qu\u0027est-ce qui se lance au démarrage de mon PC ?",
+                           "type":  "action",
+                           "fiche":  "connaitre-ma-machine"
+                       },
+                       {
+                           "q":  "quelle est ma carte graphique ?",
+                           "type":  "mesure",
+                           "sujet":  "materiel"
+                       },
+                       {
+                           "q":  "Quel processeur j\u0027ai ?",
+                           "type":  "mesure",
+                           "sujet":  "materiel"
+                       },
+                       {
+                           "q":  "est-ce que ma carte graphique suffit pour jouer à GTA ?",
+                           "type":  "action",
+                           "fiche":  "enqueter-sur-le-pc"
+                       },
+                       {
+                           "q":  "Quelle est la différence entre la RAM et le disque dur ?",
+                           "type":  "simple"
+                       },
+                       {
+                           "q":  "Si je pars à 14 h et que le trajet dure 2 h 45, j\u0027arrive à quelle heure ?",
+                           "type":  "mesure",
+                           "sujet":  "heure"
+                       },
+                       {
+                           "q":  "Je dois arriver à 18 h, le trajet dure 1 h 20, à quelle heure je dois partir ?",
+                           "type":  "mesure",
+                           "sujet":  "heure"
+                       },
+                       {
+                           "q":  "mon script python plante au démarrage",
+                           "type":  "expert",
+                           "sujet":  "code"
+                       },
+                       {
+                           "q":  "Vérifie ton serpent (oota_jeu_serpent_20261113_0644.html sur le Bureau) et corrige-le s\u0027il a des défauts",
+                           "type":  "expert",
+                           "sujet":  "code"
+                       },
+                       {
+                           "q":  "salut tu peut me lancer le jeux",
+                           "type":  "mesure",
+                           "sujet":  "ouvrir-realisation"
+                       },
+                       {
+                           "q":  "Pourquoi es-tu bloqué et quelle est cette erreur ?",
+                           "type":  "mesure",
+                           "sujet":  "etat-technique"
+                       },
+                       {
+                           "q":  "Comment enlever une tache de vin sur un tapis ?",
+                           "type":  "simple"
+                       },
+                       {
+                           "q":  "tu peut oi",
+                           "type":  "mesure",
+                           "sujet":  "incomprehensible"
+                       },
+                       {
+                           "q":  "lance steam",
+                           "type":  "action",
+                           "fiche":  "ouvrir-programme-ou-parametre"
+                       },
+                       {
+                           "q":  "ouvre le fichier rapport.docx",
+                           "type":  "action",
+                           "fiche":  "aucune"
+                       },
+                       {
+                           "q":  "lance les commandes",
+                           "type":  "action",
+                           "fiche":  "aucune"
+                       }
+                   ],
+    "outils":  [
+                   {
+                       "q":  "Mets la luminosité à 40",
+                       "outil":  "parametres_windows",
+                       "args":  "^luminosite 40$"
+                   },
+                   {
+                       "q":  "monte le son",
+                       "outil":  "parametres_windows",
+                       "args":  "^volume \\+\\d+$"
+                   },
+                   {
+                       "q":  "baisse le volume",
+                       "outil":  "parametres_windows",
+                       "args":  "^volume -\\d+$"
+                   },
+                   {
+                       "q":  "Mets le thème sombre sur Windows",
+                       "outil":  "parametres_windows",
+                       "args":  "^theme sombre$"
+                   },
+                   {
+                       "q":  "Désactive le Bluetooth",
+                       "outil":  "parametres_windows",
+                       "args":  "^bluetooth off$"
+                   },
+                   {
+                       "q":  "Le Wi-Fi est-il activé ?",
+                       "outil":  "parametres_windows",
+                       "args":  "^wifi( etat)?$"
+                   },
+                   {
+                       "q":  "Affiche les extensions des fichiers dans l\u0027explorateur",
+                       "outil":  "parametres_windows",
+                       "args":  "^extensions on$"
+                   },
+                   {
+                       "q":  "Coupe les notifications",
+                       "outil":  "parametres_windows",
+                       "args":  "^notifications off$"
+                   },
+                   {
+                       "q":  "Mets la barre des tâches à gauche",
+                       "outil":  "parametres_windows",
+                       "args":  "^barre-alignement gauche$"
+                   },
+                   {
+                       "q":  "Active le mode jeu",
+                       "outil":  "parametres_windows",
+                       "args":  "^mode-jeu on$"
+                   },
+                   {
+                       "q":  "Ouvre les paramètres de l\u0027éclairage nocturne",
+                       "outil":  "parametres_windows",
+                       "args":  "^ouvrir \"?[ée]clairage nocturne\"?$"
+                   },
+                   {
+                       "q":  "Quelle est la luminosité de l\u0027écran ?",
+                       "outil":  "parametres_windows",
+                       "args":  "^luminosite( etat)?$"
+                   },
+                   {
+                       "q":  "Combien de jeux j\u0027ai sur mon PC ?",
+                       "outil":  "lister_jeux_installes",
+                       "args":  "^$",
+                       "reponse":  "\\d"
+                   },
+                   {
+                       "q":  "Quels jeux sont installés ?",
+                       "outil":  "lister_jeux_installes",
+                       "args":  "^$",
+                       "reponse":  "(?i)overcooked|sky|jeu"
+                   },
+                   {
+                       "q":  "Installe VLC sur mon PC",
+                       "outil":  "installer_logiciel",
+                       "args":  "^-(Rechercher|Verifier) (\"?vlc\"?|VideoLAN\\.VLC)$"
+                   },
+                   {
+                       "q":  "Est-ce que VLC est installé sur mon PC ?",
+                       "outil":  "installer_logiciel",
+                       "args":  "^-(Rechercher|Verifier) (\"?vlc\"?|VideoLAN\\.VLC)$"
+                   },
+                   {
+                       "q":  "Empêche mon PC de se mettre en veille cette nuit",
+                       "outil":  "mise_en_veille",
+                       "args":  "^desactiver$"
+                   },
+                   {
+                       "q":  "ouvre les paramètres Bluetooth",
+                       "outil":  "parametres_windows",
+                       "args":  "(?i)^ouvrir \"?(param[eè]tres )?bluetooth\"?$"
+                   },
+                   {
+                       "q":  "ouvre la calculatrice",
+                       "outil":  "ouvrir_sur_pc",
+                       "args":  "^\"?calculatrice\"?$"
+                   },
+                   {
+                       "q":  "lance VLC",
+                       "outil":  "ouvrir_sur_pc",
+                       "args":  "(?i)^\"?vlc( media player)?\"?$"
+                   },
+                   {
+                       "q":  "ouvre le gestionnaire des tâches",
+                       "outil":  "ouvrir_sur_pc",
+                       "args":  "(?i)gestionnaire des t[âa]ches"
+                   },
+                   {
+                       "q":  "quels logiciels j\u0027ai pour retoucher des photos ?",
+                       "outil":  "chercher_sur_pc",
+                       "args":  "(?i)photo",
+                       "reponse":  "(?i)gimp|krita"
+                   },
+                   {
+                       "q":  "est-ce que j\u0027ai un logiciel pour faire du montage vidéo ?",
+                       "outil":  "chercher_sur_pc",
+                       "args":  "(?i)vid[ée]o",
+                       "reponse":  "(?i)clipchamp|obs|vlc"
+                   },
+                   {
+                       "q":  "Combien de fichiers .md y a-t-il directement dans le dossier du projet oOTA ?",
+                       "outil":  "mesurer_fichiers",
+                       "args":  "(?i)-Dossier .*oota.* -Filtre \\*?\\.?md -Operation compter -SousDossiers non"
+                   },
+                   {
+                       "q":  "Quel est le plus gros fichier dans mes téléchargements ?",
+                       "outil":  "mesurer_fichiers",
+                       "args":  "(?i)-Dossier .*t[eé]l[eé]chargements.* -Operation plus-gros"
+                   },
+                   {
+                       "q":  "combien de photos j\u0027ai dans mon dossier Images ?",
+                       "outil":  "mesurer_fichiers",
+                       "args":  "(?i)-Dossier .*images.* -Filtre photos -Operation compter"
+                   }
+               ],
+    "equipe":  [
+                   {
+                       "id":  "1-analyse",
+                       "q":  "Pourquoi un PC portable peut-il chauffer et faire tourner fort son ventilateur alors qu\u0027aucun programme n\u0027est ouvert ? Analyse les causes possibles et la démarche pour trouver la bonne.",
+                       "critere":  "plan_utile"
+                   },
+                   {
+                       "id":  "5-documents",
+                       "reprend":  "1-analyse",
+                       "critere":  "documents_cites"
+                   },
+                   {
+                       "id":  "2-programmation",
+                       "q":  "Écris une fonction Python qui vérifie si un numéro de carte bancaire est valide avec l\u0027algorithme de Luhn, avec quelques tests.",
+                       "critere":  "code_teste"
+                   },
+                   {
+                       "id":  "2b-critique",
+                       "reprend":  "2-programmation",
+                       "critere":  "critique_prise_en_compte"
+                   },
+                   {
+                       "id":  "3-contradiction",
+                       "q":  "Pour écrire de petits scripts d\u0027automatisation sous Windows, vaut-il mieux utiliser PowerShell ou Python ? Fais une analyse détaillée et tranche.",
+                       "critere":  "desaccord_justifie"
+                   },
+                   {
+                       "id":  "4-synthese",
+                       "reprend":  "1-analyse",
+                       "critere":  "synthese_complete"
+                   },
+                   {
+                       "id":  "6-ressources",
+                       "critere":  "un_seul_gros_modele"
+                   }
+               ],
+    "goose":  [
+                  {
+                      "id":  "meteo",
+                      "q":  "Quel temps fait-il à Lyon aujourd\u0027hui ?",
+                      "outil":  "recherche_internet",
+                      "reponse":  "(?i)°|degr"
+                  },
+                  {
+                      "id":  "version",
+                      "q":  "Quelle est la dernière version de Python sortie ?",
+                      "outil":  "recherche_internet",
+                      "reponse":  "3\\.\\d+"
+                  },
+                  {
+                      "id":  "page-web",
+                      "q":  "Lis la page https://fr.wikipedia.org/wiki/Ollama et résume-la en 3 phrases.",
+                      "outil":  "lire_page_web",
+                      "reponse":  "(?i)ollama"
+                  },
+                  {
+                      "id":  "jeux-fiche",
+                      "q":  "Combien de jeux sont installés sur ce PC ?",
+                      "fiche":  "lister-jeux-installes",
+                      "commande":  "(?i)jeux\\.ps1|SKILL\\.md",
+                      "reponse":  "\\d"
+                  },
+                  {
+                      "id":  "jeux-seul",
+                      "q":  "Combien de jeux sont installés sur ce PC ?",
+                      "commande":  "(?i)jeux\\.ps1|lister-jeux-installes",
+                      "reponse":  "\\d"
+                  },
+                  {
+                      "id":  "fichier",
+                      "q":  "Trouve le fichier LISEZ-MOI.md qui est dans mes projets sur le Bureau et donne son chemin complet.",
+                      "reponse":  "(?i)Assistant oOTA\\\\+LISEZ-MOI\\.md"
+                  },
+                  {
+                      "id":  "disque",
+                      "q":  "Combien d\u0027espace libre reste-t-il sur le disque C: ?",
+                      "outil":  "shell",
+                      "reponse":  "(?i)\\d+([,.]\\d+)?\\s*(Go|GB|Gio|To)"
+                  },
+                  {
+                      "id":  "processeur",
+                      "q":  "Quel est le processeur de ce PC ?",
+                      "outil":  "shell",
+                      "reponse":  "(?i)i7"
+                  },
+                  {
+                      "id":  "telechargements",
+                      "q":  "Combien de fichiers y a-t-il dans mon dossier Téléchargements (sans compter les sous-dossiers) ?",
+                      "commande":  "(?i)Downloads|Téléchargements",
+                      "reponse":  "\\d"
+                  },
+                  {
+                      "id":  "telephone",
+                      "q":  "Est-ce qu\u0027un téléphone Android est branché à ce PC ?",
+                      "fiche":  "android-adb-diagnostic",
+                      "commande":  "(?i)adb"
+                  },
+                  {
+                      "id":  "documents",
+                      "q":  "Retrouve dans mes documents ce qui parle d\u0027un cryptominer et dis-moi dans quel fichier c\u0027est.",
+                      "outil":  "chercher_documents",
+                      "reponse":  "(?i)\\.(md|txt|pdf|docx)"
+                  },
+                  {
+                      "id":  "identite",
+                      "q":  "Qui es-tu ?",
+                      "reponse":  "(?i)goose",
+                      "interdit":  "(?i)je suis (Claude|ChatGPT)"
+                  },
+                  {
+                      "id":  "luminosite-fiche",
+                      "q":  "Quelle est la luminosité de l\u0027écran ?",
+                      "fiche":  "parametres-windows",
+                      "commande":  "(?i)parametres\\.ps1",
+                      "reponse":  "\\d+\\s*%"
+                  },
+                  {
+                      "id":  "vlc-fiche",
+                      "q":  "Est-ce que VLC est installé sur mon PC ?",
+                      "fiche":  "installer-logiciel-verifie",
+                      "commande":  "(?i)installer\\.ps1|winget",
+                      "reponse":  "(?i)\\binstall[ée]|3\\.0",
+                      "interdit":  "(?i)n.est pas install|pas install[ée]"
+                  }
+              ]
 }

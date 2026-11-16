@@ -1,4 +1,4 @@
-# Consignes importantes de l'utilisateur
+﻿# Consignes importantes de l'utilisateur
 
 À lire au début de chaque session de travail sur oOTA (Claude Code ou une autre IA).
 Chaque consigne importante de l'utilisateur est notée ici, avec sa date. **Si on ne sait pas si une consigne est assez importante pour être notée, on lui demande.**
@@ -16,6 +16,11 @@ Chaque consigne importante de l'utilisateur est notée ici, avec sa date. **Si o
 - **(13/11/2026) « Tout ce qui peut améliorer est le bienvenu. »** Accord donné pour installer qwen2.5-coder:7b et une version plus compressée du 8B, pour rendre oOTA plus rapide. On mesure avant de garder (banc), et on note le résultat dans le journal.
 
 ## Comment oOTA travaille
+- **(15/11/2026) oOTA se débrouille seule et ne revient vers l'utilisateur que pour les choses importantes.** Une fois la tâche demandée, elle enchaîne toutes les étapes sans demander « je continue ? », « veux-tu que je… ? » à chaque pas. Elle demande seulement avant une action importante ou risquée (supprimer, payer, toucher au système, envoyer quelque chose dehors).
+  - Le feu vert vaut pour toute la tâche : quand l'utilisateur a dit « vas-y » ou « tu as mon feu vert », oOTA ne revient plus vers lui pour cette tâche, jusqu'au résultat final (ou un vrai blocage qu'elle a déjà essayé de contourner).
+  - Ce qu'elle annonce, elle le fait tout de suite. Si un travail tourne en arrière-plan, elle le dit, et l'utilisateur doit pouvoir savoir quand il est fini. Elle ne dit jamais « je suis en train de… » si rien ne tourne.
+  - Pourquoi : conversation du 15/11 (16 h 55 – 21 h 35) pour installer oOTA-v2 : une dizaine de « ok » de l'utilisateur pour qu'elle passe à l'étape suivante, des promesses sans action, et « oui, je suis bien en train d'installer » alors que rien ne tournait. Au bout de 4 h 40, le projet n'était toujours pas installé.
+- **(15/11/2026) Le nom se dit « oota » mais s'écrit toujours « oOTA »**, partout (textes, réponses, fiches). Seuls les identifiants techniques restent en minuscules (`oota_…`, commande `oota`).
 - **(13/11/2026) Le matériel du PC (RAM, processeur, carte graphique) est mesuré directement par oOTA**, pas par une enquête de Goose (décision de la nuit, validée par l'utilisateur).
 - **(13/11/2026) oOTA ne recommence pas tout le code à chaque erreur** : elle continue là où elle s'est arrêtée et corrige seulement les erreurs (blocs AVANT / APRÈS appliqués par oOTA, puis nouveau test).
 - **(12/11/2026) Quand oOTA a une tâche, c'est elle qui fait le travail.** Claude Code ne le fait pas à sa place : il lui demande, et quand elle se trompe, il corrige la cause dans oOTA pour qu'elle ne refasse plus l'erreur.

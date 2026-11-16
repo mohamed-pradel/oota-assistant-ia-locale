@@ -1,6 +1,6 @@
 ---
 name: telephone-sans-bouton
-description: Allumer ou redémarrer un téléphone Android (Xiaomi / Redmi) dont le bouton marche est cassé, le sortir du mode Fastboot (le lapin), et trouver pourquoi il redémarre en boucle. À utiliser pour « mon téléphone ne s'allume plus », « il est bloqué sur le lapin », « il redémarre tout seul ».
+description: Allumer ou redémarrer un téléphone Xiaomi au bouton cassé, sortir du Fastboot, redémarrage en boucle (« il ne s'allume plus »).
 ---
 
 # Téléphone sans bouton marche / bloqué sur le lapin / boucles

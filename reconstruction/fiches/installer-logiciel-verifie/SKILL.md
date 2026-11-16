@@ -1,6 +1,6 @@
 ---
 name: installer-logiciel-verifie
-description: Installer, mettre à jour, vérifier ou désinstaller un logiciel sous Windows depuis la source officielle (winget, l'installeur de Microsoft qui vérifie l'empreinte SHA256), sans droits admin. À utiliser pour toute demande « installe … », « télécharge le logiciel … », « désinstalle … ».
+description: Installer, mettre à jour ou désinstaller un logiciel Windows depuis la source officielle (« installe … », « désinstalle … »).
 ---
 
 # Installer un logiciel : utilise le script

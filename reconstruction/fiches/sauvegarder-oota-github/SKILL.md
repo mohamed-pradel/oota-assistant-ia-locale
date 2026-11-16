@@ -1,6 +1,6 @@
 ---
 name: sauvegarder-oota-github
-description: Envoyer le projet oOTA sur GitHub (dépôt privé oota-assistant-ia-locale) en copie ANONYMISÉE avec le script publier-github.ps1. À utiliser quand on demande de sauvegarder, publier, pousser ou mettre oOTA sur GitHub.
+description: Envoyer le projet oOTA sur GitHub en copie anonymisée (« sauvegarde / publie oOTA sur GitHub »).
 ---
 
 # Sauvegarder oOTA sur GitHub

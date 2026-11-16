@@ -16,6 +16,17 @@ Etape 'Journal des échecs' { & powershell -NoProfile -ExecutionPolicy Bypass -F
 # Python : celui du PATH (installé n'importe où), sinon l'emplacement habituel
 $python = (Get-Command python -ErrorAction SilentlyContinue).Source; if (-not $python) { $python = 'C:\Python314\python.exe' }
 Etape 'Base de connaissances' { & $python -I "$ici\connaissances.py" index }
+# 15/11/2026 : les fiches de Claude (~\.claude\skills) changent quand Claude se met à jour : on refait leurs « écrans » pour Goose
+Etape 'Fiches de Claude masquées pour Goose' { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path (Split-Path $ici) 'outils\masquer-fiches-claude.ps1') }
+# 15/11/2026 (idée n°40, Hermes Agent) : fiches proposées par oOTA après ses tâches réussies, en attente de vérification par Claude
+Etape 'Fiches proposées par oOTA' {
+    $p = Join-Path (Split-Path $ici) 'connaissances\fiches-proposees'
+    $n = @(Get-ChildItem $p -Filter *.md -File -ErrorAction SilentlyContinue).Count
+    "$n proposition(s) à vérifier dans $p$(if ($n) { ' (Claude : vérifier les commandes, installer dans .agents\skills, puis déplacer dans traitees\)' })"
+}
+# 16/11/2026 (idées n°16 et n°44) : les vrais échecs deviennent des tests (banc-auto.json) ; usage de chaque fiche
+Etape 'Échecs -> tests du banc' { & $python -I "$ici\echecs-vers-banc.py" }
+Etape 'Usage des fiches' { & $python -I "$ici\usage-fiches.py" | Select-String '^- ' }
 Etape 'Sauvegarde' { & powershell -NoProfile -ExecutionPolicy Bypass -File "$ici\sauvegarde.ps1" }
 # Le fichier log ne doit pas grossir sans fin
 $lignes = @(Get-Content $log -Encoding UTF8); if ($lignes.Count -gt 2000) { $lignes | Select-Object -Last 1000 | Set-Content $log -Encoding UTF8 }

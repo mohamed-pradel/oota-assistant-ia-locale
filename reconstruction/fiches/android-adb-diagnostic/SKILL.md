@@ -1,6 +1,6 @@
 ---
 name: android-adb-diagnostic
-description: Diagnostiquer un téléphone Android branché en USB avec adb (infos, batterie, stockage, applis, sauvegarde de fichiers). À utiliser pour toute demande sur le téléphone. Lecture seule par défaut.
+description: "Téléphone Android branché en USB (adb) : infos, batterie, stockage, applis, sauvegarde. Pour toute demande sur le téléphone."
 ---
 
 # Diagnostic Android avec adb

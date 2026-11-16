@@ -1,6 +1,6 @@
 ---
 name: github-mes-depots
-description: Regarder les dépôts GitHub de l'utilisateur (liste, dernier changement, pull requests, copie locale) avec gh et git, déjà installés et connectés. À utiliser pour « tu vois mon git / mon dépôt ? », « tu as accès à GitHub ? », « mes dépôts », « dernier commit », « mes pull requests », ou télécharger (cloner) un projet GitHub pour le lire. Lecture seule.
+description: "Regarder les dépôts GitHub de l'utilisateur : liste, derniers commits, pull requests, cloner pour lire (« mes dépôts »). Lecture seule."
 ---
 
 # Voir mes dépôts GitHub
@@ -57,4 +57,5 @@ N'invente aucun nom de dépôt, de branche ou de commit.
 ## Pièges
 - Lecture seule : ne fais jamais `git push`, `gh repo delete` ni `gh pr merge` sans accord clair de l'utilisateur.
 - Pour ENVOYER / PUBLIER le projet oOTA sur GitHub : utilise la fiche `sauvegarder-oota-github`, pas celle-ci.
+- Pour INSTALLER / FAIRE MARCHER un projet (site, application) : fiche `installer-un-projet`, pas celle-ci (ici on regarde seulement).
 - N'affiche jamais le jeton (token) de `gh auth status`.
