@@ -1968,6 +1968,9 @@ function Appliquer-Modifs([string]$code, [string]$rep) {
                 }
             }
         }
+        # 16/11/2026 (vu par les tests unitaires) : un bloc AVANT introuvable qui ne diffère de l'APRÈS que par la casse (« score » ->
+        # « Score ») passait la comparaison sans majuscules : « appliqué » alors que le code n'avait PAS changé. Rien de changé = pas appliqué.
+        if ($null -ne $c -and $c -ceq ($code -replace "`r", '') -and $avant.Trim() -cne $apres.Trim()) { $c = $null }
         if ($null -eq $c) {
             # Aider : le bloc APRES est déjà dans le fichier -> la modification est déjà faite, ce n'est pas un échec
             if ($apres.Trim() -and ($code -replace "`r", '').Contains($apres.Trim())) { $ok++; continue }
@@ -2353,10 +2356,7 @@ function Question-Autonome([string]$q) {
     } catch {}
     return $q
 }
-function Sans-Accents([string]$t) {
-    $d = $t.Normalize([Text.NormalizationForm]::FormD)
-    -join ($d.ToCharArray() | Where-Object { [Globalization.CharUnicodeInfo]::GetUnicodeCategory($_) -ne 'NonSpacingMark' })
-}
+# (16/11 : une 2e « Sans-Accents » ajoutée ici, sans minuscules, remplaçait celle du haut partout -> retirée ; vu par les tests unitaires)
 function Rechercher-Internet([string]$q) {
     $requete = $q
     $installes = Modeles-Installes
@@ -3141,6 +3141,9 @@ function Traiter([string]$q) {
     }
 }
 
+# 16/11/2026 : tests unitaires (tests\assistant.Tests.ps1) : « . assistant.ps1 » avec OOTA_CHARGER_FONCTIONS=1 charge les fonctions
+# et les règles sans rien lancer (ni préchargement, ni conversation).
+if ($env:OOTA_CHARGER_FONCTIONS) { return }
 Charger-Orthographe
 # --- Préchargement du modèle principal pendant que l'utilisateur tape ---------
 if (-not $Test) { Start-Job -ArgumentList $api, $modeleRapide -ScriptBlock { param($api, $m)

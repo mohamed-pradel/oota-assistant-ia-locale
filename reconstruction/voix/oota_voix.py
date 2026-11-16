@@ -33,11 +33,8 @@ RE_FIN = re.compile(r"(?i)^\W*(au revoir|arr[êe]te[- ]toi|ferme[- ]toi|stop|tai
 sys.stdout.reconfigure(encoding="utf-8")
 
 
-def dire(texte, muet=False):
-    """Lit le texte avec Piper (hors ligne). Les signes de mise en forme (**, #, tableaux, liens) sont retirés."""
-    print("  oOTA : " + texte.strip().replace("\n", "\n         "))
-    if muet or not texte.strip():
-        return
+def pour_la_voix(texte):
+    """Texte à lire à voix haute : sans mise en forme (**, #, tableaux, liens, émojis), coupé s'il est trop long."""
     t = re.sub(r"```.*?```", " (code à l'écran) ", texte, flags=re.S)
     t = re.sub(r"https?://\S+", " (lien à l'écran) ", t)
     t = re.sub(r"(?m)^\s*\|.*\|\s*$", " ", t)              # tableaux
@@ -47,6 +44,15 @@ def dire(texte, muet=False):
     if len(t) > 700:   # au-delà, c'est long à écouter : le début, puis « la suite est à l'écran »
         coupe = t.rfind(". ", 0, 700)
         t = t[: coupe + 1 if coupe > 200 else 700] + " La suite est à l'écran."
+    return t
+
+
+def dire(texte, muet=False):
+    """Lit le texte avec Piper (hors ligne)."""
+    print("  oOTA : " + texte.strip().replace("\n", "\n         "))
+    if muet or not texte.strip():
+        return
+    t = pour_la_voix(texte)
     try:
         from piper import PiperVoice
         import sounddevice as sd

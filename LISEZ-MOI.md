@@ -11,15 +11,14 @@ Installé le 09/11/2026. Tout est gratuit et local, sans abonnement.
 |---|---|
 | **oOTA (super IA)** | l'assistant : il choisit tout seul qui répond |
 | **oOTA à la voix** | parler à oOTA au micro, réponse lue à voix haute, hors ligne : commencer la phrase par « oOTA » (16/11/2026). Dans un terminal : `oota-voix` (Entrée pour parler) |
-| **Équipe IA** | interface web de l'équipe (http://127.0.0.1:8765) |
 | **Entretien maintenant** | journal des échecs, index des documents, sauvegarde |
 | **Banc d'essai** | mesurer oOTA, ses outils et Goose |
 | **Journal des échecs** | ce qui a raté ces 7 derniers jours |
-| **Rapports d'amélioration** | les rapports (banc, journal, équipe) |
+| **Rapports d'amélioration** | les rapports (banc, journal, tests) |
 | **Fiches apprises** | les fiches de procédure (skills) |
 
 Les anciens raccourcis (5 « Lancer Goose … », 3 « Conseil IA … », Configuration Goose, Journaux Goose, Modeles IA, Ollama, Android platform-tools, Sauvegardes automatiques) sont rangés dans **`Anciens raccourcis\`**. Ils marchent toujours, mais les préfixes d'oOTA les remplacent :
-`!goose` (Goose rapide), `!8b` (Goose plus intelligent), `!docs` (Word/PDF/Excel), `!web` (Internet), `!conseil` (débat d'IA), `!expert` (une seule IA experte), `!equipe` (équipe complète).
+`!goose` (Goose rapide), `!8b` (Goose plus intelligent), `!docs` (Word/PDF/Excel), `!web` (Internet), `!conseil` (débat d'IA), `!expert` (une seule IA experte).
 
 Commandes utiles dans une session Goose :
 - `/mode auto` : autonomie totale, aucune confirmation (mode par défaut depuis le 10/11/2026)
@@ -86,25 +85,24 @@ $env:GOOSE_THINKING_EFFORT='medium'; goose session --model qwen3:8b
 ## ★ oOTA : la super IA qui dirige les autres (à utiliser en priorité)
 Raccourci **oOTA** sur le Bureau (ou **oOTA (super IA)** dans ce dossier, script `assistant.ps1`) : pose ta question, oOTA choisit qui répond.
 **Tri (depuis le 11/11/2026)** : d'abord des mots-clés sûrs (décision immédiate, 0 s) ; la correction des fautes n'est faite que si le correcteur d'orthographe de Windows en trouve ; l'IA ne classe qu'en cas de doute (~3 s). Moyenne mesurée : 1 s par question.
-**Par défaut, UNE seule IA répond** (la mieux placée). Le débat et l'équipe sont l'exception.
+**Par défaut, UNE seule IA répond** (la mieux placée). Le débat est l'exception.
 
 | Ta demande | Qui répond | Durée |
 |---|---|---|
 | Question simple, calcul, traduction, discussion | qwen3.5 directement | 5 à 10 s |
-| Code, script, bug | **Expert** phi4:14b (seul) | 2 à 3 min |
+| Code, script, bug | **Expert** phi4:14b (seul ; code testé, remis en forme et corrigé par oOTA) | 2 à 3 min |
 | Maths, logique, problème pas à pas | **Expert** deepseek-r1:14b (seul) | 3 à 5 min |
 | Rédaction, résumé, lettre | **Expert** gemma4:12b (seul) | 2 à 3 min |
-| Explication approfondie, comparaison, plan, avis | **Expert** qwen3:14b (seul) | 2 à 3 min |
+| Explication approfondie, comparaison, plan, avis, conseil | **Expert** qwen3:14b (seul) | 3 à 4 min |
 | Actualité, météo, prix, dernière version | Recherche Internet + qwen3.5 | 10 à 20 s |
 | Vrai choix personnel (« j'hésite entre… », « à ma place ? ») | Conseil Qwen + Gemma + juge | 1 à 2 min |
 | Réglage Windows, jeux installés, installer un logiciel, veille, place du projet, retrouver un document | **Outil d'oOTA** (il lance lui-même le script sûr, `outils.json`) | 3 à 15 s |
 | Autre action sur le PC (fichiers, commandes, téléphone…) | Goose (qwen3.5, ou qwen3:8b si complexe) | variable |
 | Fichier Word / PDF / Excel | Goose + extension documents | variable |
-| **Seulement avec `!equipe`** | L'équipe d'IA (modèles 14B, seulement les agents utiles ; le code Python est exécuté et testé) — voir `equipe\LISEZ-MOI.md` | 10 à 40 min |
 
-Le tableau des experts est dans `experts.json` (modifiable sans toucher au script). Après une réponse de code, oOTA propose `!equipe` pour que toute l'équipe vérifie.
-Forcer un choix en début de message : `!simple`, `!expert`, `!web`, `!conseil`, `!equipe`, `!goose`, `!8b`, `!docs`, `!modele <nom>`. Exemple : `!conseil quel téléphone acheter ?`
-Interface web de l'équipe (mission en cours, débats, mémoire, réglages) : raccourci **Équipe IA** → http://127.0.0.1:8765
+Le tableau des experts est dans `experts.json` (modifiable sans toucher au script).
+**L'équipe d'IA (5 agents) a été retirée le 16/11/2026** : au banc « grosses tâches », elle faisait moins bien qu'un seul expert sur le code et à peine mieux sur un conseil, en 4 à 8 fois plus de temps (`amelioration\rapports\banc-equipe-20261116_1436.md`). Un « deuxième avis » plus léger (un autre modèle relit, l'expert corrige) a été essayé ensuite : +1 point sur 30 pour 2,4 fois plus de temps (`banc-equipe-20261116_1617.md`), retiré aussi.
+Forcer un choix en début de message : `!simple`, `!expert`, `!web`, `!conseil`, `!goose`, `!8b`, `!docs`, `!modele <nom>`. Exemple : `!conseil quel téléphone acheter ?`
 Tape `nouveau` pour repartir de zéro, `quitter` pour fermer. L'assistant garde le fil de la conversation, et Goose reprend la même session d'une action à l'autre.
 
 ## Conseil d'IA : plusieurs agents qui travaillent ensemble
@@ -147,6 +145,7 @@ Le but : savoir ce qui rate, prouver qu'une correction marche, ne jamais perdre 
 | Base de connaissances (`connaissances.py`) | (outil de Goose) | Index « par le sens » des txt, md, csv, docx et pdf du Bureau, de Documents et de Téléchargements (modèle `nomic-embed-text`). Goose s'en sert avec l'outil `chercher_documents`. Index : `%LOCALAPPDATA%\GooseConnaissances` |
 | Sauvegarde (`sauvegarde.ps1`) | (dans `Anciens raccourcis\`) | Fichier .zip de la config, des fiches et des scripts, créé seulement si quelque chose a changé. Garde les 30 dernières. Rafraîchit aussi `reconstruction\`. Restaurer : `sauvegarde.ps1 -Restaurer <fichier.zip>` |
 | Entretien (`entretien.ps1`) | **Entretien maintenant** | Journal, puis index, puis échecs → tests, usage des fiches, puis sauvegarde. Compte rendu : `rapports\entretien.log` |
+| Tests de non-régression (`tests\lancer-tests.ps1`) | — | ~410 tests SANS IA (~2 min) : tri par règles (82 questions), suites de tâche, fonctions d'oOTA, code autour du modèle avec une IA simulée, outils et serveur MCP, garde-fous de Goose, fiches, journal des échecs, équipe, voix, syntaxe. `-Complet` ajoute les bancs avec IA (seulement après un changement de consigne ou de modèle) et l'anonymisation. Lancés par l'entretien et avant chaque envoi sur GitHub (16/11/2026) |
 | Usage des fiches (`usage-fiches.py`) | (dans l'entretien) | Pour chaque fiche : sessions qui l'ont lue, ratées, appelée par erreur comme un outil ; fiches jamais servies. Rapport : `rapports\usage-fiches-<date>.md` (16/11/2026) |
 | Échecs → banc (`echecs-vers-banc.py`) | (dans l'entretien) | Chaque vraie demande ratée, en lecture seule, devient un test de `banc-auto.json` ; `banc-essai.ps1 -Goose -Auto` les rejoue. Le banc sort avec le code 2 en cas de régression (16/11/2026) |
 | Commandes de Goose (`outils\restaurer-fichier.ps1`) | — | Ce que Goose a lancé (`%LOCALAPPDATA%\oOTA\commandes-goose.jsonl`) ; un fichier changé par une commande de Goose est copié avant (14 jours) : `restaurer-fichier.ps1 -Copies` pour la liste, `-Fichier "C:\…"` pour le remettre (16/11/2026) |

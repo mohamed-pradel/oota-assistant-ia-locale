@@ -6,12 +6,12 @@
 #    expert     -> UNE seule IA, la mieux placée selon le sujet (experts.json) : code, maths, rédaction, explication
 #    recent     -> recherche Internet puis réponse (qwen3.5:4b)
 #    important  -> conseil d'IA (Qwen + Gemma débattent) : SEULEMENT pour un vrai choix personnel, ou !conseil
-#    mission    -> ÉQUIPE complète (equipe\oota_equipe.py) : SEULEMENT avec !equipe (jamais toute seule)
+#                  (l'équipe d'IA et le « deuxième avis » ont été retirés le 16/11/2026 : un seul expert faisait aussi bien)
 #    action     -> outil sûr lancé par oOTA lui-même (outils.json) si la fiche en a un,
 #                  sinon Goose agit sur le PC (qwen3.5:4b, ou qwen3:8b si complexe, + documents si Word/PDF/Excel)
 #
 #  Forcer un mode en début de message :
-#    !simple ...   !expert ...   !web ...   !conseil ...   !equipe ...   !goose ...   !8b ...   !docs ...
+#    !simple ...   !expert ...   !web ...   !conseil ...   !goose ...   !8b ...   !docs ...
 #    !modele <nom> ...   -> réponse directe par le modèle choisi (ex. !modele qwen3:14b explique...)
 #  Commandes : 'nouveau' (oublie la conversation), 'quitter'
 #  Option : -Test  -> affiche seulement le choix de l'aiguilleur (et le temps du tri), sans répondre
@@ -984,7 +984,7 @@ Si la demande fait suite à la précédente (ex. « et maintenant… », « c'es
 }
 function Classer([string]$q) {
     $liste = @(Fiches)
-    # Étape 2 bis : plus de type « mission » ici (l'équipe ne part qu'avec !equipe) ; nouveau type « expert » + son sujet
+    # Étape 2 bis : plus de type « mission » ici (équipe retirée le 16/11/2026) ; type « expert » + son sujet
     $schema = @{ type = 'object'; required = @('type','sujet','complexe','documents','fiche');
         properties = @{ type = @{ type = 'string'; enum = @('simple','recent','expert','important','action') };
                         sujet = @{ type = 'string'; enum = @('aucun','code','maths','redaction','explication') };
@@ -1968,6 +1968,9 @@ function Appliquer-Modifs([string]$code, [string]$rep) {
                 }
             }
         }
+        # 16/11/2026 (vu par les tests unitaires) : un bloc AVANT introuvable qui ne diffère de l'APRÈS que par la casse (« score » ->
+        # « Score ») passait la comparaison sans majuscules : « appliqué » alors que le code n'avait PAS changé. Rien de changé = pas appliqué.
+        if ($null -ne $c -and $c -ceq ($code -replace "`r", '') -and $avant.Trim() -cne $apres.Trim()) { $c = $null }
         if ($null -eq $c) {
             # Aider : le bloc APRES est déjà dans le fichier -> la modification est déjà faite, ce n'est pas un échec
             if ($apres.Trim() -and ($code -replace "`r", '').Contains($apres.Trim())) { $ok++; continue }
@@ -2353,10 +2356,7 @@ function Question-Autonome([string]$q) {
     } catch {}
     return $q
 }
-function Sans-Accents([string]$t) {
-    $d = $t.Normalize([Text.NormalizationForm]::FormD)
-    -join ($d.ToCharArray() | Where-Object { [Globalization.CharUnicodeInfo]::GetUnicodeCategory($_) -ne 'NonSpacingMark' })
-}
+# (16/11 : une 2e « Sans-Accents » ajoutée ici, sans minuscules, remplaçait celle du haut partout -> retirée ; vu par les tests unitaires)
 function Rechercher-Internet([string]$q) {
     $requete = $q
     $installes = Modeles-Installes
@@ -2438,6 +2438,9 @@ function Choisir-Expert([string]$sujet) {
     return $e
 }
 
+# (16/11/2026 : l'équipe d'IA, puis le « deuxième avis » d'un autre modèle, ont été mesurés au banc « grosses tâches » et
+#  retirés : un seul expert fait aussi bien, 2 à 8 fois plus vite. Voir JOURNAL_DU_PROJET.md, 16/11.)
+
 # --- Juge IA (demande de l'utilisateur, 11/11/2026) ---------------------------------------------
 # Après une réponse directe, un juge vérifie qu'elle répond bien à la question. Si elle est « à côté
 # de la plaque », oOTA passe tout seul au modèle au-dessus (qwen3.5:4b -> qwen3:8b -> qwen3:14b).
@@ -2495,7 +2498,9 @@ function Traiter([string]$q) {
         }
     }
     if ($q -match '^\s*!modele\s+(\S+)\s+(.*)$') { $force = 'modele'; $modeleImpose = $Matches[1]; $q = $Matches[2] }
-    elseif ($q -match '^\s*!(simple|web|conseil|equipe|expert|goose|8b|docs|chef)\s+(.*)$') { $force = $Matches[1]; $q = $Matches[2] }
+    elseif ($q -match '^\s*!(simple|web|conseil|expert|goose|8b|docs|chef)\s+(.*)$') { $force = $Matches[1]; $q = $Matches[2] }
+    # 16/11/2026 : l'équipe d'IA est retirée (banc « grosses tâches ») ; une vieille habitude « !equipe » = un expert
+    elseif ($q -match '^\s*!(equipe|[eé]quipe)\s+(.*)$') { $force = 'expert'; $q = $Matches[2] }
 
     if ($force) {
         $c = switch ($force) {
@@ -2504,7 +2509,6 @@ function Traiter([string]$q) {
             'modele'  { [pscustomobject]@{ type = 'simple';    complexe = $false; documents = $false; fiche = 'aucune' } }
             'web'     { [pscustomobject]@{ type = 'recent';    complexe = $false; documents = $false; fiche = 'aucune' } }
             'conseil' { [pscustomobject]@{ type = 'important'; complexe = $false; documents = $false; fiche = 'aucune' } }
-            'equipe'  { [pscustomobject]@{ type = 'mission';   complexe = $true;  documents = $false; fiche = 'aucune' } }
             'goose'   { [pscustomobject]@{ type = 'action';    complexe = $false; documents = $false; fiche = 'aucune' } }
             '8b'      { [pscustomobject]@{ type = 'action';    complexe = $true;  documents = $false; fiche = 'aucune' } }
             'docs'    { [pscustomobject]@{ type = 'action';    complexe = $false; documents = $true; fiche = 'aucune' } }
@@ -2597,8 +2601,8 @@ function Traiter([string]$q) {
     if (-not $force -and $c.type -eq 'action' -and $q.Length -gt 2500 -and $qR -match '(?i)<html|<script|<!doctype|```|\bfunction\b|\bconst\b|\.html?\b') {
         $c.type = 'expert'; $c | Add-Member -NotePropertyName sujet -NotePropertyValue 'code' -Force
     }
-    # Étape 2 bis : l'équipe ne part JAMAIS toute seule (seulement avec !equipe) ; le conseil (débat) seulement pour un vrai choix personnel.
-    if (-not $force -and $c.type -eq 'mission') { $c.type = 'expert' }
+    # Étape 2 bis : un ancien type « mission » (équipe retirée le 16/11/2026) devient un expert ; le conseil (débat) seulement pour un vrai choix personnel.
+    if ($c.type -eq 'mission') { $c.type = 'expert' }
     if (-not $force -and $c.type -eq 'important' -and $qR -notmatch $reChoixPerso -and $qR -notmatch '(?i)choi[sx]|h[eé]site|[àa] ma place|d[eé]cid|devrais[- ]je|dois[- ]je') { $c.type = 'expert' }
     # 12/11/2026 : question PRATIQUE courte (« quel est le meilleur moment pour planter des tomates ? ») : l'aiguilleur IA prenait
     # l'expert 14B (plusieurs minutes). Le 8B y répond bien en ~35 s ; « approfondis » reste possible pour l'expert.
@@ -2640,7 +2644,6 @@ function Traiter([string]$q) {
         'simple'    { if ($modeleImpose) { "Réponse directe (modèle imposé : $modeleImpose)" } elseif ((Est-Compliment $q) -or $estBavardage) { 'Réponse directe (qwen3.5)' } elseif (Est-Simple $q) { 'Réponse directe (qwen3.5, question simple)' } else { "Réponse directe ($modele8b)" } }
         'mesure'    { "Mesure directe sur le PC, sans deviner | sujet : $($c.sujet)" }
         'expert'    { "Expert unique : $($expert.libelle) ($($expert.modele)) | sujet : $($c.sujet)" }
-        'mission'   { "Mission d'équipe : oOTA dirige l'équipe (plan, agents un par un, critique, synthèse)" }
         'recent'    { 'Recherche Internet + réponse (qwen3.5)' }
         'important' { "Conseil d'IA : Qwen + Gemma débattent" }
         'action'    { if ($outil) { "Outil d'oOTA : $($outil.nom) ($modeleRapide | fiche : $($c.fiche))" } else { 'Goose agit sur le PC (' + $(if ($c.complexe -and $force -ne '8b' -and (-not $c.fiche -or $c.fiche -eq 'aucune')) { "plan du chef qwen3:14b, exécution $modeleRapide" } elseif ($c.complexe) { $modeleExpert } else { $modeleRapide }) + $(if ($c.documents) { ' + documents' }) + $(if ($c.fiche -and $c.fiche -ne 'aucune') { ' | fiche : ' + $c.fiche }) + ')' } }
@@ -2860,7 +2863,7 @@ function Traiter([string]$q) {
             } else { [void]$historique.Add(@{ role = 'user'; content = $q }) }
             # Longueurs limitées : un 14B écrit ~3 tokens/s, 300 mots ≈ 2 à 3 min (mesure du 11/11 : 1 400 tokens = 8 min)
             $consigne = switch ($c.sujet) {
-                'code'      { "Tu réponds en expert en programmation : code complet et correct dans un bloc de code. En Python, termine par 3 à 5 tests écrits avec assert (pas avec print), et vérifie à la main chaque exemple de test avant de l'écrire : oOTA lance ces tests automatiquement. Pour une page web ou un jeu dans le navigateur (HTML/JavaScript) : donne UNE seule page complète dans un seul bloc ``````html (CSS et JavaScript dedans), avec des guillemets normaux (jamais \`" ), et n'écris AUCUN test Python : oOTA ouvre la page dans un faux navigateur pour la tester. Pour un jeu : rien ne doit bouger ni se terminer avant que le joueur appuie sur une touche, pas de demi-tour, et vérifie à la main ce qui se passe au premier tour. Puis une explication de 80 mots maximum. Pas de longue introduction." }
+                'code'      { "Tu réponds en expert en programmation : code complet et correct dans un bloc de code. En Python, termine par 3 à 5 tests écrits avec assert (pas avec print), rangés dans des fonctions def test_…() et appelés SEULEMENT sous if __name__ == `"__main__`": (jamais au niveau du fichier : un test faux ne doit pas empêcher d'utiliser le code), et vérifie à la main chaque exemple de test avant de l'écrire : oOTA lance ces tests automatiquement. Pour une page web ou un jeu dans le navigateur (HTML/JavaScript) : donne UNE seule page complète dans un seul bloc ``````html (CSS et JavaScript dedans), avec des guillemets normaux (jamais \`" ), et n'écris AUCUN test Python : oOTA ouvre la page dans un faux navigateur pour la tester. Pour un jeu : rien ne doit bouger ni se terminer avant que le joueur appuie sur une touche, pas de demi-tour, et vérifie à la main ce qui se passe au premier tour. Puis une explication de 80 mots maximum. Pas de longue introduction." }
                 'maths'     { "Tu réponds en expert en maths et en logique : raisonne pas à pas en étapes courtes, vérifie ton calcul, puis donne clairement le résultat final. 250 mots maximum." }
                 'redaction' { "Tu réponds en expert en rédaction : un texte clair, bien structuré, au ton adapté, prêt à être utilisé, sans commentaire autour. 350 mots maximum sauf si l'utilisateur demande une autre longueur." }
                 default     { "Tu réponds en expert : une explication structurée et argumentée (quelques titres courts ou une liste), avec un exemple concret et une conclusion nette. 300 mots maximum : va à l'essentiel." }
@@ -2918,6 +2921,7 @@ function Traiter([string]$q) {
                     $ancienEnc4 = [Console]::OutputEncoding; try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
                     $env:PYTHONIOENCODING = 'utf-8'
                     $test4 = (& $py4 -I (Join-Path $dossier 'equipe\tester_code.py') $tmp4 1 | Out-String) | ConvertFrom-Json
+                    if ($test4 -and $test4.repare) { $rep4 = [IO.File]::ReadAllText($tmp4, [Text.Encoding]::UTF8) }
                 } catch {} finally { try { [Console]::OutputEncoding = $ancienEnc4 } catch {} }
                 if ($test4 -and $test4.statut -eq 'ok') {
                     Write-Host ("  ✔ le 4B a réussi : $($test4.resume) (en {0} s, phi4 pas nécessaire)" -f [math]::Round($chrono4.Elapsed.TotalSeconds)) -ForegroundColor Green
@@ -2972,6 +2976,13 @@ function Traiter([string]$q) {
                     $env:PYTHONIOENCODING = 'utf-8'
                     try { $test = (& $py -I (Join-Path $dossier 'equipe\tester_code.py') $tmp $essai | Out-String) | ConvertFrom-Json } catch {}
                     finally { try { [Console]::OutputEncoding = $ancienEnc } catch {} }
+                    # 16/11/2026 (banc « grosses tâches ») : le testeur remet en forme un code mal emballé (phrase DANS le bloc, guillemets ’) :
+                    # c'est cette version réparée qui est testée, et donnée à l'utilisateur
+                    if ($test -and $test.repare) {
+                        $rep = [IO.File]::ReadAllText($tmp, [Text.Encoding]::UTF8)
+                        Write-Host "  (oOTA a remis le code en forme : $(@($test.repare) -join ' ; ') ; version à copier :)" -ForegroundColor DarkCyan
+                        Write-Host $rep
+                    }
                     $codeMaintenant = & $codeDe $rep
                     $memeCode = $codeAvant -and $codeMaintenant -eq $codeAvant
                     $codeAvant = $codeMaintenant
@@ -2981,7 +2992,7 @@ function Traiter([string]$q) {
                     if ($test.statut -notin 'echec', 'erreur') { Write-Host "  ($($test.resume))" -ForegroundColor DarkGray; break }
                     Write-Host "  ✘ Test du code raté : $($test.resume)" -ForegroundColor Yellow
                     Noter $q 'expert-code-test-rate' $rep
-                    if ($essai -eq $maxEssais) { Write-Host "  (toujours raté après $($maxEssais - 1) corrections : vérifie ce code, ou tape !equipe pour que toute l'équipe s'en occupe)" -ForegroundColor Yellow; break }
+                    if ($essai -eq $maxEssais) { Write-Host "  (toujours raté après $($maxEssais - 1) corrections : vérifie ce code, ou redis-moi ce qui ne va pas pour que je reprenne)" -ForegroundColor Yellow; break }
                     $aide = ''
                     # pas de progrès après une correction (autant ou moins de tests réussis) : la dernière correction passe au remplaçant
                     # page web (nuit du 13/11, essai 4) : moins de défauts = progrès (avant : toujours « pas de progrès », et qwen3:14b
@@ -3029,7 +3040,7 @@ function Traiter([string]$q) {
                         # 12/11/2026 : pour une page web, plus de « tests Python » (phi4 en écrivait sans rapport avec le jeu en JavaScript)
                         "oOTA a ouvert ta page dans un faux navigateur et elle ne marche pas : $($test.resume)`nDétails : $(@($test.details) -join ' | ')$garde`n`nCorrige la PAGE. Renvoie la page HTML complète corrigée dans un seul bloc ``````html (guillemets normaux, jamais \`" ), SANS aucun test Python, puis 2 phrases maximum sur ce que tu as corrigé.$aide"
                     } else {
-                        "Le test automatique de ton code a échoué : $($test.resume)`nDétails : $(@($test.details) -join ' | ')`nSortie : $($test.sortie)`n`nCorrige. Attention : l'erreur peut venir de la fonction OU d'un test faux (vérifie chaque exemple de test à la main avant de le garder). Renvoie le code complet corrigé dans un seul bloc ``````python, avec ses tests en assert, puis 2 phrases maximum sur ce que tu as corrigé.$aide"
+                        "Le test automatique de ton code a échoué : $($test.resume)`nDétails : $(@($test.details) -join ' | ')`nSortie : $($test.sortie)`n`nCorrige. Attention : l'erreur peut venir de la fonction OU d'un test faux (vérifie chaque exemple de test à la main avant de le garder). Renvoie le code complet corrigé dans un seul bloc ``````python, avec ses tests en assert dans des fonctions def test_…() appelées seulement sous if __name__ == `"__main__`":, puis 2 phrases maximum sur ce que tu as corrigé.$aide"
                     }
                     $rep = Repondre (@($sys) + @($historique | Select-Object -Last 6) + @(@{ role = 'assistant'; content = $rep }, @{ role = 'user'; content = $corr })) $modeleCorr ([int]$expert.num_predict) ([bool]$expert.think) -SansAccroche
                 }
@@ -3060,7 +3071,6 @@ function Traiter([string]$q) {
                     }
                 }
             }
-            elseif (-not $force) { Write-Host "  (tape !conseil pour un débat entre plusieurs IA, ou !equipe pour l'équipe complète)" -ForegroundColor DarkGray }
             if ($fc) {   # l'historique garde un résumé (sinon 30 Ko de fichiers alourdissent toutes les questions suivantes)
                 $historique[$idxQuestion] = @{ role = 'user'; content = "$q`n(oOTA a lu : $(($fc.fichiers | ForEach-Object { Split-Path $_ -Leaf }) -join ', '))" }
                 $script:ctxExpert = $null
@@ -3075,21 +3085,6 @@ function Traiter([string]$q) {
                 try { Invoke-RestMethod "$api/api/generate" -Method Post -Body (@{ model = $m; keep_alive = 0 } | ConvertTo-Json) -ContentType 'application/json' -TimeoutSec 20 | Out-Null } catch {}
             }
             $modeleCorr = $null
-        }
-        'mission' {
-            # Le moteur Python de l'équipe ; sa sortie s'affiche au fil de l'eau
-            $py = (Get-Command python -ErrorAction SilentlyContinue).Source
-            if (-not $py) { Write-Host "  Python est introuvable : impossible de lancer l'équipe." -ForegroundColor Yellow; return }
-            $fil = ($historique | Select-Object -Last 2 | ForEach-Object { $t = [string]$_.content; if ($t.Length -gt 400) { $t = $t.Substring(0, 400) + '…' }; $(if ($_.role -eq 'user') { 'Utilisateur' } else { 'oOTA' }) + ' : ' + $t }) -join "`n"
-            $demande = if ($fil) { "$q`n(Conversation juste avant : $fil)" } else { $q }
-            $demande = ($demande -replace '(\\*)"', '$1$1\"') -replace '(\\+)$', '$1$1'   # même piège des guillemets que pour Goose
-            $ancien = [Console]::OutputEncoding; [Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:PYTHONIOENCODING = 'utf-8'
-            try { & $py -I (Join-Path $dossier 'equipe\oota_equipe.py') --mission $demande | ForEach-Object { "$_" } | Tee-Object -Variable sortieEquipe | Out-Host }
-            finally { [Console]::OutputEncoding = $ancien }
-            $tout = ($sortieEquipe -join "`n")
-            $rep = if ($tout -match '(?s)=== SYNTHÈSE ===\s*(.*?)\s*=== FIN ===') { $Matches[1] } else { $tout.Substring([math]::Max(0, $tout.Length - 2000)) }
-            [void]$historique.Add(@{ role = 'user'; content = $q }); [void]$historique.Add(@{ role = 'assistant'; content = $rep })
-            Noter $q 'mission' $rep
         }
         'recent' {
             $qOriginale = $q
@@ -3141,6 +3136,9 @@ function Traiter([string]$q) {
     }
 }
 
+# 16/11/2026 : tests unitaires (tests\assistant.Tests.ps1) : « . assistant.ps1 » avec OOTA_CHARGER_FONCTIONS=1 charge les fonctions
+# et les règles sans rien lancer (ni préchargement, ni conversation).
+if ($env:OOTA_CHARGER_FONCTIONS) { return }
 Charger-Orthographe
 # --- Préchargement du modèle principal pendant que l'utilisateur tape ---------
 if (-not $Test) { Start-Job -ArgumentList $api, $modeleRapide -ScriptBlock { param($api, $m)
@@ -3219,10 +3217,10 @@ if (-not $Question -and -not $Test -and -not $Simuler -and -not $env:OOTA_SANS_T
 }
 if (-not $Question -and (Activer-Couleurs)) {
     $e = [char]27; $c = "$e[38;2;0;255;231m"; $g = "$e[38;2;140;150;170m"; $f = "$e[0m"
-    [Console]::Out.Write("`n  ${g}Forcer      ${c}!simple  !expert  !web  !conseil  !equipe  !goose  !chef  !8b  !docs  !modele <nom>${f}`n")
+    [Console]::Out.Write("`n  ${g}Forcer      ${c}!simple  !expert  !web  !conseil  !goose  !chef  !8b  !docs  !modele <nom>${f}`n")
     [Console]::Out.Write("  ${g}Mémoire     ${c}!retiens <info sur toi>${g}   ·   ${c}!details${g} = voir le travail de Goose   ·   ${c}nouveau${g} = oublier   ·   ${c}quitter${f}`n")
 } else {
-Write-Host "  Forcer : !simple  !expert  !web  !conseil  !equipe  !goose  !8b  !chef  !docs  !modele <nom>   |   !retiens <info sur toi>   |   'nouveau' = oublier   |   'quitter'" -ForegroundColor DarkGray
+Write-Host "  Forcer : !simple  !expert  !web  !conseil  !goose  !8b  !chef  !docs  !modele <nom>   |   !retiens <info sur toi>   |   'nouveau' = oublier   |   'quitter'" -ForegroundColor DarkGray
 }
 
 # Idée n°30 (mem0, 15/11/2026) : « ma fille Sara adore peindre, trouve-moi un atelier » -> le fait sur Sara était perdu (seul !retiens

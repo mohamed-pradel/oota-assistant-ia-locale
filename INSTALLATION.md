@@ -10,8 +10,8 @@ de l'utilisateur, **sans droits d'administrateur**.
 | Système | Windows 10 ou 11 (64 bits) | Windows 11 |
 | Mémoire vive | 16 Go | 32 Go |
 | Carte graphique | aucune (tout tourne sur le processeur, lentement) | NVIDIA 6 Go ou plus, pilote **570 ou plus récent** |
-| Disque libre | 20 Go | 65 Go avec l'équipe d'IA 14B |
-| Connexion | ~15 Go à télécharger (~40 Go de plus pour l'équipe) | |
+| Disque libre | 20 Go | 65 Go avec les experts 14B |
+| Connexion | ~15 Go à télécharger (~40 Go de plus pour les experts 14B) | |
 
 Logiciels installés par le script s'ils manquent : **Python 3.14** (via winget), **Goose 1.58.0**, **Ollama 0.40.16**,
 **adb / fastboot** (téléphone Android). Facultatif : **Node.js** (pour tester les pages web créées par oOTA).
@@ -39,7 +39,7 @@ Logiciels installés par le script s'ils manquent : **Python 3.14** (via winget)
 | Option | Effet |
 |---|---|
 | `-Essai` | n'installe rien ; écrit la configuration adaptée dans `%TEMP%\oota-installation-essai` pour la relire |
-| `-AvecEquipe` | ajoute l'équipe d'IA (qwen3:14b, deepseek-r1:14b, phi4:14b, gemma4:12b ; ~33 Go, environ 1 h par modèle) et le raccourci « Équipe IA » |
+| `-AvecEquipe` | ajoute les experts 14B (qwen3:14b, deepseek-r1:14b, phi4:14b, gemma4:12b ; ~33 Go, environ 1 h par modèle). Sans eux, oOTA utilise qwen3:8b |
 | `-AvecIndex` | indexe tout de suite les documents (Bureau, Documents, Téléchargements) pour la recherche |
 | `-SansModeles` | ne télécharge pas les modèles (à faire plus tard avec `ollama pull`) |
 | `-SansAndroid` | n'installe pas adb / fastboot |
@@ -92,6 +92,6 @@ Après une première question, `ollama ps` doit montrer `qwen3.5:4b` à **100 % 
 | « ollama n'est pas reconnu » | Ouvrir un **nouveau** terminal (le PATH vient d'être modifié) |
 | Réponses très lentes | `ollama ps` : si le modèle n'est pas « 100% GPU », mettre à jour le pilote NVIDIA (570+) |
 | Un script refuse de se lancer | Lancer avec `powershell -NoProfile -ExecutionPolicy Bypass -File …` |
-| Tout se bloque pendant une mission de l'équipe | Ollama traite une demande à la fois : ne pas lancer deux missions ou Goose en même temps |
+| Tout se bloque pendant une réponse d'expert | Ollama traite une demande à la fois : ne pas lancer deux questions d'expert ou Goose en même temps |
 
 Historique complet et détails techniques : `JOURNAL_DU_PROJET.md` (section 5 : refaire le projet de zéro).
