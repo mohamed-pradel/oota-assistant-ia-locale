@@ -3,7 +3,7 @@
 <img src="image/logo-oota-256.png" alt="Logo oOTA" width="128">
 
 oOTA est un assistant IA qui tourne entièrement sur un PC Windows, sans abonnement ni cloud :
-**Goose** (agent) + **Ollama** (modèles Qwen3 4b / 8b / 14b, phi4) + une **équipe d'IA** en Python.
+**Goose** (agent) + **Ollama** (modèles Qwen3 4b / 8b / 14b, phi4, deepseek-r1, gemma4) : un expert par sujet, et le code testé dans un bac à sable.
 
 ![Aperçu du démarrage](image/apercu-demarrage.gif)
 
@@ -23,11 +23,11 @@ copie la configuration de Goose et les fiches en adaptant les chemins, télécha
 
 | Élément | Rôle |
 |---|---|
-| `assistant.ps1`, `lancer.ps1` | point d'entrée d'oOTA (tri des demandes, préfixes `!goose`, `!8b`, `!docs`, `!web`, `!conseil`, `!expert`, `!equipe`) |
+| `assistant.ps1`, `lancer.ps1` | point d'entrée d'oOTA (tri des demandes, préfixes `!goose`, `!8b`, `!docs`, `!web`, `!conseil`, `!expert`) |
 | `conseil.ps1` | débat entre plusieurs IA |
 | `experts.json`, `outils.json` | experts et outils connus d'oOTA |
 | `oota_identite.md` | identité et règles d'oOTA |
-| `equipe/` | équipe d'IA 14B : orchestration, mémoire, bac à sable, interface web (http://127.0.0.1:8765) |
+| `equipe/` | outils de vérification et mémoire : bac à sable du code Python, testeur de pages web, mémoire du profil |
 | `amelioration/` | banc d'essai, juge, journal des échecs, sauvegarde |
 | `outils/` | carte de la machine, recherche sur le PC |
 | `reconstruction/` | tout pour réinstaller : config Goose, fiches de procédure (skills) |

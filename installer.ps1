@@ -1,7 +1,7 @@
 ﻿# installer.ps1 : installe oOTA (assistant IA 100 % local) sur un PC Windows 10 / 11.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File .\installer.ps1            installation standard (~15 Go de modèles)
-#   ... -File .\installer.ps1 -AvecEquipe                                            + l'équipe d'IA 14B (~40 Go de plus, long)
+#   ... -File .\installer.ps1 -AvecEquipe                                            + les experts 14B (~40 Go de plus, long)
 #   ... -File .\installer.ps1 -Essai                                                 n'installe RIEN : montre ce qui serait fait
 #
 # Options : -SansModeles (ne télécharge pas les modèles)  -SansAndroid (pas d'adb)  -AvecIndex (indexe tout de suite les documents)
@@ -238,8 +238,8 @@ else {
         Faire "ollama pull $m" { & $ollama pull $m; if ($LASTEXITCODE -ne 0) { Attention "$m : téléchargement raté, relance « ollama pull $m »" } else { Ok $m } }
     }
     if ($AvecEquipe) {
-        Faire "modèles de l'équipe (5 × ~9 Go, un par un)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $projet 'equipe\installer_modeles.ps1') }
-    } else { Info "Équipe d'IA 14B non installée (relancer avec -AvecEquipe, ~40 Go)" }
+        Faire "modèles experts 14B (code, maths, rédaction, explication, relecteur ; ~9 Go chacun, un par un)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $projet 'equipe\installer_modeles.ps1') }
+    } else { Info "Experts 14B non installés (relancer avec -AvecEquipe, ~40 Go) : oOTA utilisera qwen3:8b à leur place" }
 }
 
 # --- 8. Raccourcis ----------------------------------------------------------------------
@@ -247,7 +247,6 @@ Titre '8. Raccourcis sur le Bureau'
 $bureau = [Environment]::GetFolderPath('Desktop')
 $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $raccourcis = @(@{ nom = 'oOTA'; args = "-NoExit -NoProfile -ExecutionPolicy Bypass -File `"$projet\assistant.ps1`"" })
-if ($AvecEquipe) { $raccourcis += @{ nom = 'Équipe IA'; args = "-NoProfile -ExecutionPolicy Bypass -File `"$projet\equipe\demarrer.ps1`"" } }
 foreach ($r in $raccourcis) {
     Faire "raccourci « $($r.nom) » sur le Bureau" {
         $ws = New-Object -ComObject WScript.Shell

@@ -12,6 +12,8 @@ function Etape([string]$titre, [scriptblock]$code) {
 if (-not (Get-Process ollama -ErrorAction SilentlyContinue)) {
     $o = "$env:LOCALAPPDATA\Programs\Ollama\ollama app.exe"; if (Test-Path $o) { Start-Process $o; Start-Sleep 15 }
 }
+# 16/11/2026 : tests de non-régression (sans IA) ; une ligne « ÉCHEC » dans entretien.log = quelque chose est cassé
+Etape 'Tests de non-régression' { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path (Split-Path $ici) 'tests\lancer-tests.ps1') }
 Etape 'Journal des échecs' { & powershell -NoProfile -ExecutionPolicy Bypass -File "$ici\journal-echecs.ps1" }
 # Python : celui du PATH (installé n'importe où), sinon l'emplacement habituel
 $python = (Get-Command python -ErrorAction SilentlyContinue).Source; if (-not $python) { $python = 'C:\Python314\python.exe' }
