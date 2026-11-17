@@ -1,6 +1,6 @@
 ---
 name: parametres-windows
-description: "Changer un réglage Windows : luminosité, volume, Bluetooth, Wi-Fi, thème, souris, notifications, appli au démarrage… (« active / désactive / règle … »)."
+description: "Changer un réglage Windows : luminosité, volume, Bluetooth, Wi-Fi, point d'accès mobile (partage de connexion pour un téléphone), thème, souris, notifications, appli au démarrage… (« active / désactive / règle … »)."
 ---
 
 # Paramètres Windows : utilise la boîte à outils
@@ -22,6 +22,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.age
 | Bluetooth on/off | `bluetooth on` / `bluetooth off` |
 | Wi-Fi on/off, mode avion | `wifi off` / `mode-avion on` |
 | se connecter à un Wi-Fi | `wifi-reseaux` puis `wifi-connecter "Nom"` |
+| point d'accès mobile / partage de connexion (un téléphone se connecte au PC) | `point-acces on` / `point-acces off` / `point-acces etat` : donne le nom du réseau et le mot de passe à dire à l'utilisateur |
 | écran éteint après 5 min | `ecran-extinction 5` (ajoute `batterie` pour sur batterie) |
 | plus de veille | `veille 0` |
 | mode performances | `mode-alimentation liste` puis `mode-alimentation performances` |
@@ -46,5 +47,6 @@ Recopie la ligne « Avant -> Après » à l'utilisateur.
 
 ## Pièges
 - N'invente pas d'action : lance `liste` si tu as un doute.
+- `point-acces on` coupe le Wi-Fi du PC quelques secondes pendant que la carte bascule : lance-le seulement si l'utilisateur l'a demandé, et préviens-le.
 - Mets les noms et chemins avec espaces entre guillemets.
 - Après `icones-bureau`, lance `redemarrer-explorateur` pour voir le changement.

@@ -136,6 +136,50 @@ def extraire(texte):
     return "\n\n".join(py), sorted(autres)
 
 
+GUILLEMETS = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
+
+
+def _se_compile(code):
+    try:
+        ast.parse(code)
+        return True
+    except SyntaxError:
+        return False
+
+
+def reparer(texte):
+    """Remet en forme les blocs Python d'une réponse (banc « grosses tâches » du 16/11/2026 : 4 codes justes sur 4 rendus
+    inutilisables par leur emballage). Renvoie (texte, [corrections]). Ne touche qu'à un bloc qui ne se compile PAS :
+    - guillemets typographiques (’ “ ”) mis par le modèle dans le code -> guillemets normaux ;
+    - phrase de fin (« mon capitaine, le code est prêt… ») écrite DANS le bloc, avant le ``` -> sortie du bloc.
+    Un bloc qui reste faux après ça n'est pas modifié : le test le signalera à l'expert, qui corrigera."""
+    corrections = []
+
+    def un_bloc(m):
+        entete, code = m.group(1), m.group(2)
+        if _se_compile(code):
+            return m.group(0)
+        candidats = [(code, [])]
+        if code.translate(GUILLEMETS) != code:   # (’ dans une chaîne 'n’est' casserait la chaîne : essayé seulement en second)
+            candidats.append((code.translate(GUILLEMETS), ["guillemets typographiques remplacés dans le code"]))
+        for essai, faits in candidats:
+            if faits and _se_compile(essai):
+                corrections.extend(faits)
+                return entete + essai + "```"
+            lignes = essai.rstrip("\n").split("\n")
+            for n in range(len(lignes) - 1, 0, -1):
+                reste = "\n".join(lignes[n:]).strip()
+                if not reste or not lignes[n].strip() or lignes[n][:1] in " \t#":
+                    continue                      # la prose commence en début de ligne, après le code
+                if len(re.findall(r"[A-Za-zÀ-ÿ]{2,}", reste)) >= 5 and not _se_compile(reste) and _se_compile("\n".join(lignes[:n])):
+                    corrections.extend(faits + ["texte d'explication sorti du bloc de code"])
+                    return entete + "\n".join(lignes[:n]).rstrip() + "\n```\n\n" + reste
+        return m.group(0)
+
+    nouveau = re.sub(r"(```[ \t]*(?:python|py|python3)[^\n]*\n)(.*?)```", un_bloc, texte or "", flags=re.S | re.I)
+    return nouveau, corrections
+
+
 def compter_asserts(code):
     try:
         return sum(isinstance(n, ast.Assert) for n in ast.walk(ast.parse(code)))

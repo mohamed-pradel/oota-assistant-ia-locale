@@ -244,7 +244,7 @@
                        },
                        {
                            "q":  "!equipe Quels sont les avantages du télétravail ?",
-                           "type":  "mission"
+                           "type":  "expert"
                        },
                        {
                            "q":  "Que penses-tu du télétravail ?",

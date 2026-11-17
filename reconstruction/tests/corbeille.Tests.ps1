@@ -89,3 +89,87 @@ Describe 'Remove-Item passe par la corbeille' {
         Test-Path (Join-Path $d 'x.txt') | Should Be $false
     }
 }
+
+Describe 'Programme qui démarre un serveur en arrière-plan (17/11/2026)' {
+    # « adb devices » avec le serveur adb arrêté : le serveur qu'il démarre gardait la sortie ouverte, Goose attendait 10 min.
+    # Ici comme Goose : sortie lue par un tuyau, jusqu'à sa fin.
+    $adb = (Get-Command adb -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+    It 'adb devices rend la main même quand il doit démarrer son serveur' -Skip:(-not $adb) {
+        & $adb kill-server 2>$null | Out-Null
+        $si = New-Object Diagnostics.ProcessStartInfo 'powershell.exe', "-NoProfile -NonInteractive -Command `". '$corbeille'; adb devices -l`""
+        $si.UseShellExecute = $false; $si.RedirectStandardOutput = $true; $si.RedirectStandardError = $true
+        $p = [Diagnostics.Process]::Start($si)
+        $lecture = $p.StandardOutput.ReadToEndAsync()
+        $fini = $lecture.Wait(45000)
+        if (-not $fini) { try { $p.Kill() } catch {} }
+        $fini | Should Be $true
+        $lecture.Result | Should Match 'List of devices'
+    }
+}
+
+Describe 'Fermer un programme par son numéro (17/11/2026)' {
+    It 'un programme vital (le terminal / PowerShell) est refusé' {
+        $env:OOTA_DEMANDE = 'ferme powershell'
+        try { (Lancer-CommeGoose "Stop-Process -Id $PID -WhatIf" $TestDrive).sortie | Should Match 'REFUSÉ' } finally { Remove-Item Env:OOTA_DEMANDE }
+    }
+    It 'un numéro qui ne correspond pas à la demande est refusé ; le bon programme passe' {
+        $p = Start-Process ping -ArgumentList '-n', '30', '127.0.0.1' -WindowStyle Hidden -PassThru
+        try {
+            $env:OOTA_DEMANDE = 'ferme le navigateur ferfox'
+            (Lancer-CommeGoose "Stop-Process -Id $($p.Id) -WhatIf" $TestDrive).sortie | Should Match 'REFUSÉ.*PING'
+            $env:OOTA_DEMANDE = 'arrete le ping'
+            (Lancer-CommeGoose "Stop-Process -Id $($p.Id) -WhatIf" $TestDrive).sortie | Should Not Match 'REFUSÉ'
+        } finally { Remove-Item Env:OOTA_DEMANDE -ErrorAction SilentlyContinue; Stop-Process -Id $p.Id -ErrorAction SilentlyContinue }
+    }
+}
+
+Describe 'Permission de l''utilisateur avant de supprimer / déplacer ce qui existait avant la tâche (17/11/2026)' {
+    # réponse imposée par OOTA_PERMISSION_TEST : aucune fenêtre ne s'ouvre pendant les tests
+    $d = Join-Path $TestDrive 'perm'; New-Item -ItemType Directory -Force $d | Out-Null
+    function Avec-Tache([string]$demande, [string]$reponse, [scriptblock]$bloc) {
+        $env:OOTA_DEMANDE = $demande; $env:OOTA_DEBUT_TACHE = (Get-Date).AddMinutes(1).ToString('o'); $env:OOTA_PERMISSION_TEST = $reponse
+        try { & $bloc } finally { Remove-Item Env:OOTA_DEMANDE, Env:OOTA_DEBUT_TACHE, Env:OOTA_PERMISSION_TEST -ErrorAction SilentlyContinue }
+    }
+    function Permissions { @(Get-Content (Join-Path $TestDrive 'la\oOTA\permissions.jsonl') -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object { $_ | ConvertFrom-Json }) }
+    It 'non -> le fichier d''avant la tâche reste, Goose lit REFUSÉ, et c''est noté avec la demande' {
+        Set-Content (Join-Path $d 'photo.jpg') 'x'
+        Avec-Tache 'réorganise mes photos par date' 'non' { (Lancer-CommeGoose 'Remove-Item photo.jpg' $d).sortie | Should Match "REFUSÉ par l'utilisateur" }
+        Join-Path $d 'photo.jpg' | Should Exist
+        $p = @(Permissions | Where-Object { $_.reponse -eq 'non' })[-1]
+        $p.demande | Should Be 'réorganise mes photos par date'; $p.action | Should Be 'supprimer'; $p.commande | Should Match 'Remove-Item photo.jpg'
+    }
+    It 'déplacer et renommer : même permission' {
+        Set-Content (Join-Path $d 'a.jpg') 'x'
+        Avec-Tache 'trie mes photos' 'non' {
+            (Lancer-CommeGoose "Move-Item a.jpg '$TestDrive'" $d).sortie | Should Match 'REFUSÉ'
+            (Lancer-CommeGoose 'Get-Item a.jpg | Rename-Item -NewName b.jpg' $d).sortie | Should Match 'REFUSÉ'
+        }
+        Join-Path $d 'a.jpg' | Should Exist
+    }
+    It 'oui -> fait' {
+        Set-Content (Join-Path $d 'c.jpg') 'x'
+        Avec-Tache 'trie mes photos' 'oui' { Lancer-CommeGoose 'Rename-Item c.jpg c2.jpg' $d | Out-Null }
+        Join-Path $d 'c2.jpg' | Should Exist
+    }
+    It 'la demande nomme le fichier avec le bon verbe -> pas de fenêtre' {
+        Set-Content (Join-Path $d 'vieux-brouillon.txt') 'x'
+        Avec-Tache 'supprime vieux-brouillon.txt' 'non' { Lancer-CommeGoose 'Remove-Item vieux-brouillon.txt' $d | Out-Null }
+        Join-Path $d 'vieux-brouillon.txt' | Should Not Exist
+    }
+    It 'un fichier créé pendant la tâche se supprime sans fenêtre' {
+        $env:OOTA_DEMANDE = 'trie mes photos'; $env:OOTA_DEBUT_TACHE = (Get-Date).AddMinutes(-1).ToString('o'); $env:OOTA_PERMISSION_TEST = 'non'
+        try { Set-Content (Join-Path $d 'temporaire.txt') 'x'; Lancer-CommeGoose 'Remove-Item temporaire.txt' $d | Out-Null }
+        finally { Remove-Item Env:OOTA_DEMANDE, Env:OOTA_DEBUT_TACHE, Env:OOTA_PERMISSION_TEST -ErrorAction SilentlyContinue }
+        Join-Path $d 'temporaire.txt' | Should Not Exist
+    }
+    It 'cmd /c del : même permission' {
+        Set-Content (Join-Path $d 'e.txt') 'x'
+        Avec-Tache 'trie mes photos' 'non' { (Lancer-CommeGoose 'cmd /c del e.txt' $d).code | Should Be 1 }
+        Join-Path $d 'e.txt' | Should Exist
+    }
+    It 'hors d''une tâche lancée par oOTA : rien ne change' {
+        Set-Content (Join-Path $d 'f.txt') 'x'
+        Lancer-CommeGoose 'Remove-Item f.txt' $d | Out-Null
+        Join-Path $d 'f.txt' | Should Not Exist
+    }
+}

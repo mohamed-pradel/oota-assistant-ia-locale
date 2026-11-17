@@ -10,6 +10,18 @@
 # « cerveau » pendant 40 min. Ces commandes-là sont refusées avant de tourner, avec la raison, pour que Goose prenne une autre voie.
 $cmdOota = [Environment]::CommandLine
 $cmdSeule = if ($cmdOota -match "corbeille\.ps1';\s*(.*)$") { $Matches[1] } else { '' }
+# 16/11/2026 : chaque commande de Goose héritait de l'environnement de Goose À SON DÉMARRAGE : une variable enregistrée pour
+# l'utilisateur (ex. PHPRC) ou le PATH d'un logiciel qu'il venait d'installer restaient invisibles jusqu'à la session suivante.
+# On relit ici les variables de l'utilisateur et le PATH (machine + utilisateur), comme le ferait une nouvelle fenêtre.
+# (17/11 : placé en tête, pour que tout ce qui suit, dont le démarrage des serveurs, trouve les programmes.)
+try {
+    $envU = [Environment]::GetEnvironmentVariables('User')
+    foreach ($k in $envU.Keys) { if ($k -notin 'Path', 'TEMP', 'TMP') { [Environment]::SetEnvironmentVariable($k, [string]$envU[$k], 'Process') } }
+    $pathM = [Environment]::GetEnvironmentVariable('Path', 'Machine'); $pathU = [Environment]::GetEnvironmentVariable('Path', 'User')
+    $neuf = @(($pathM, $pathU) -join ';' -split ';' | Where-Object { $_ } | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_) })
+    $actuel = @($env:Path -split ';' | Where-Object { $_ })
+    $env:Path = (@($actuel) + @($neuf | Where-Object { $_ -notin $actuel })) -join ';'   # on AJOUTE ce qui manque, sans rien retirer
+} catch {}
 if ($cmdSeule) {
     $refus = ''
     if ($cmdSeule -match '(?i)Assistant oOTA\\(installer|assistant|lancer|conseil|publier-github|espace-libre)\.ps1') { $refus = "ce script fait partie d'oOTA elle-même (son installation, son lancement) : le lancer depuis Goose arrête Ollama et casse oOTA. Pour un projet à installer, travaille dans le dossier de CE projet (donné par pc__inspecter_projet, ligne PROJET)." }
@@ -31,6 +43,35 @@ if ($cmdSeule) {
         if ($chemin -and (Test-Path -LiteralPath $chemin -PathType Leaf)) {
             $taille = (Get-Item -LiteralPath $chemin).Length
             $refus = "« $chemin » existe déjà ($taille octets) : New-Item -Force le remplacerait par un fichier VIDE. Pour le lire : Get-Content. Pour changer son contenu : Set-Content (ou l'outil edit). Pour le créer seulement s'il manque : if (-not (Test-Path `"$chemin`")) { New-Item `"$chemin`" -ItemType File }."
+        }
+    }
+    # 17/11/2026 : « ferme le navigateur ferfox » -> Goose a lancé « Stop-Process -Id 35640 -Force » sans avoir regardé quel programme
+    # c'était (Firefox n'était même pas ouvert). Fermer de force un programme par son NUMÉRO : on regarde d'abord son nom. Refusé si
+    # c'est un programme vital (Windows, Ollama, oOTA, Goose, le terminal) ou si son nom ne ressemble à aucun mot de la demande.
+    if (-not $refus -and $cmdSeule -match '(?i)(Stop-Process|\bspps\b|\bkill\b)\s[^;|]*-Id\s+(\d+)|taskkill[^;|]*/pid\s+(\d+)') {
+        $pidOota = [int]"$($Matches[2])$($Matches[3])"
+        $procOota = Get-Process -Id $pidOota -ErrorAction SilentlyContinue
+        if ($procOota) {
+            $nomP = $procOota.ProcessName.ToLower()
+            $vitaux = '^(system|idle|svchost|csrss|wininit|winlogon|services|lsass|smss|dwm|explorer|fontdrvhost|sihost|ctfmon|ollama.*|goose|claude|node|powershell|pwsh|windowsterminal|openconsole|conhost|cmd|python\d*)$'
+            $mots = @(([regex]::Matches(([string]$env:OOTA_DEMANDE).ToLower(), '[a-zà-ÿ0-9]{3,}')) | ForEach-Object { $_.Value })
+            function Proche([string]$a, [string]$b) {   # même mot à 3 fautes près (« ferfox » / « firefox ») ou l'un contient l'autre
+                if ($a.Contains($b) -or $b.Contains($a)) { return $true }
+                if ($a[0] -ne $b[0] -or [math]::Abs($a.Length - $b.Length) -gt 2) { return $false }
+                # distance d'édition, ligne par ligne (deux tableaux simples)
+                $avant = @(0..$b.Length)
+                for ($i = 1; $i -le $a.Length; $i++) {
+                    $ligne = @($i) + @(1..$b.Length | ForEach-Object { 0 })
+                    for ($j = 1; $j -le $b.Length; $j++) {
+                        $cout = if ($a[$i - 1] -eq $b[$j - 1]) { 0 } else { 1 }
+                        $ligne[$j] = [math]::Min([math]::Min($avant[$j] + 1, $ligne[$j - 1] + 1), $avant[$j - 1] + $cout)
+                    }
+                    $avant = $ligne
+                }
+                return ($avant[$b.Length] -le 3)
+            }
+            if ($nomP -match $vitaux) { $refus = "le processus $pidOota est « $($procOota.ProcessName) », un programme dont Windows ou oOTA elle-même ont besoin : il ne se ferme pas de force. Vérifie d'abord le bon programme avec Get-Process -Name <nom>." }
+            elseif ($env:OOTA_DEMANDE -and -not @($mots | Where-Object { Proche $_ $nomP }).Count) { $refus = "le processus $pidOota est « $($procOota.ProcessName) », qui ne correspond pas à la demande (« $(([string]$env:OOTA_DEMANDE).Trim()) »). Retrouve d'abord le bon programme avec Get-Process -Name <nom> (ou Get-Process | Where-Object MainWindowTitle -like '*<nom>*'), puis ferme-le par son nom." }
         }
     }
     # 16/11/2026 (idée n°15) : journal de TOUTES les commandes de Goose + copie des fichiers AVANT qu'une commande les change.
@@ -80,6 +121,18 @@ if ($cmdSeule) {
     } catch {} } | Out-Null
     # [Environment]::Exit : un simple « exit » dans ce script chargé laissait la commande s'exécuter quand même (vérifié)
     if ($refus) { [Console]::Out.WriteLine("REFUSÉ par oOTA : $refus"); [Console]::Out.Flush(); [Environment]::Exit(1) }
+    # 17/11/2026 (« active le point d'accès mobile », à la voix) : Goose lance « adb devices -l » ; adb démarre alors son serveur en
+    # arrière-plan, qui HÉRITE de la sortie de la commande et la garde ouverte. Goose attend la fin de cette sortie pour toujours :
+    # bloqué jusqu'au temps limite de 10 min, sans rien dire. Même piège pour tout programme qui lance un serveur à son 1er usage.
+    # On démarre ce serveur AVANT, détaché (Start-Process : il n'hérite pas de la sortie) ; la commande de Goose le trouve déjà prêt.
+    # Un nouveau programme de ce genre = une ligne de plus ici (nom du programme -> commande qui démarre son serveur).
+    $serveursOota = [ordered]@{ 'adb' = 'start-server' }
+    foreach ($progOota in $serveursOota.Keys) {
+        if ($cmdSeule -notmatch "(?i)(^|[\s;|&(""'\\/.])$progOota(\.exe|\.bat)?(\s|$|""|'|;)") { continue }
+        $exeOota = (Get-Command $progOota -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1).Source
+        if (-not $exeOota) { continue }
+        try { $pOota = Start-Process $exeOota -ArgumentList $serveursOota[$progOota] -WindowStyle Hidden -PassThru -ErrorAction Stop; [void]$pOota.WaitForExit(20000) } catch {}
+    }
     # 16/11/2026 (idée n°47) : Goose écrit souvent  powershell -Command "…$x…"  alors qu'il est DÉJÀ dans PowerShell. Le PowerShell
     # extérieur remplace $x par du vide AVANT de lancer l'autre (« if() », « .SizeRemaining ») : 122 commandes sur 123 en erreur
     # dans 19 sessions, d'où les boucles du test « disque ». Ici on a encore le texte intact : on lance la commande intérieure
@@ -93,17 +146,85 @@ if ($cmdSeule) {
         [Console]::Out.Flush(); [Environment]::Exit($codeOota)
     }
 }
-# 16/11/2026 : chaque commande de Goose héritait de l'environnement de Goose À SON DÉMARRAGE : une variable enregistrée pour
-# l'utilisateur (ex. PHPRC) ou le PATH d'un logiciel qu'il venait d'installer restaient invisibles jusqu'à la session suivante.
-# On relit ici les variables de l'utilisateur et le PATH (machine + utilisateur), comme le ferait une nouvelle fenêtre.
-try {
-    $envU = [Environment]::GetEnvironmentVariables('User')
-    foreach ($k in $envU.Keys) { if ($k -notin 'Path', 'TEMP', 'TMP') { [Environment]::SetEnvironmentVariable($k, [string]$envU[$k], 'Process') } }
-    $pathM = [Environment]::GetEnvironmentVariable('Path', 'Machine'); $pathU = [Environment]::GetEnvironmentVariable('Path', 'User')
-    $neuf = @(($pathM, $pathU) -join ';' -split ';' | Where-Object { $_ } | ForEach-Object { [Environment]::ExpandEnvironmentVariables($_) })
-    $actuel = @($env:Path -split ';' | Where-Object { $_ })
-    $env:Path = (@($actuel) + @($neuf | Where-Object { $_ -notin $actuel })) -join ';'   # on AJOUTE ce qui manque, sans rien retirer
-} catch {}
+# 17/11/2026 : en rangeant des photos, Goose a supprimé le dossier d'origine, renommé les originaux et en a déplacé un sur le Bureau
+# (essai de Claude, sur des images d'essai). L'utilisateur : « les fenêtres qui demandent de supprimer ou faire quelque chose s'affichent sur
+# mon écran et ne partent pas tant que je n'ai pas appuyé ; tu les notes ; tu me donnes l'action que j'ai dit de faire qui l'a affichée ».
+# Règle : supprimer, déplacer ou renommer un élément qui existait AVANT la tâche (OOTA_DEBUT_TACHE) -> fenêtre de permission, sauf si la
+# demande nomme cet élément (ou son dossier) avec le verbe qui va avec. Ce que Goose a créé pendant sa tâche reste libre.
+# Une seule fenêtre par commande et par action (« … et les autres éléments de cette commande »). Journal : %LOCALAPPDATA%\oOTA\permissions.jsonl
+# (lisible avec outils\permissions.ps1). Sans écran (oOTA par SSH) : refusé, et Goose doit le demander dans la conversation.
+$script:permisOota = @{}
+function Avant-Tache-Oota($e) {
+    if (-not $env:OOTA_DEBUT_TACHE) { return $false }   # hors d'une tâche de Goose lancée par oOTA : pas de fenêtre
+    try { $debut = [datetime]::Parse($env:OOTA_DEBUT_TACHE) } catch { return $true }
+    return $e.CreationTime -lt $debut.AddSeconds(-2)
+}
+function Demande-Cite-Oota($e, [string]$verbes) {
+    $d = ([string]$env:OOTA_DEMANDE).ToLower()
+    if ($d -notmatch $verbes) { return $false }
+    $noms = @($e.FullName.ToLower()) + @(($e.FullName -split '\\' | Select-Object -Skip 1 | Select-Object -Last 3) | ForEach-Object { $_.ToLower() } | Where-Object { $_.Length -ge 4 })
+    return [bool](@($noms | Where-Object { $d.Contains($_) }).Count)
+}
+function Demander-Permission([string]$action, [string]$cible, [int]$nombre = 1) {
+    $cle = $action
+    if ($script:permisOota.ContainsKey($cle)) { return $script:permisOota[$cle] }
+    $demande = ([string]$env:OOTA_DEMANDE).Trim()
+    $id = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+    $commande = ($cmdSeule -replace '\\"', '"' -replace '"\s*$', '').Trim()
+    $noter = { param($rep) try { $l = [ordered]@{ id = $id; date = (Get-Date -Format 's'); qui = 'Goose (oOTA)'; action = $action; cible = $cible; demande = $demande; commande = $commande; reponse = $rep } | ConvertTo-Json -Compress; [IO.File]::AppendAllText((Join-Path $env:LOCALAPPDATA 'oOTA\permissions.jsonl'), $l + "`n", (New-Object Text.UTF8Encoding $false)) } catch {} }
+    & $noter 'en attente'
+    if ($env:OOTA_PERMISSION_TEST) { $rep = $env:OOTA_PERMISSION_TEST }   # tests : réponse imposée, sans fenêtre
+    elseif ($env:SSH_CONNECTION) { $rep = 'non (oOTA utilisée à distance : pas de fenêtre possible)' }
+    else {
+        if (-not ('OotaNs.Boite' -as [type])) { Add-Type -Namespace OotaNs -Name Boite -MemberDefinition '[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int MessageBoxW(IntPtr h, string texte, string titre, uint type);' }
+        $texte = "oOTA (Goose) veut $action :`n$cible`n`nTa demande à oOTA : « $demande »`n`nCommande : $(if ($commande.Length -gt 300) { $commande.Substring(0, 300) + '…' } else { $commande })`n`nOui = autoriser    Non = refuser"
+        # Oui/Non + avertissement + modale système + premier plan + toujours au-dessus ; pas de délai : elle reste jusqu'au clic
+        $r = [OotaNs.Boite]::MessageBoxW([IntPtr]::Zero, $texte, "oOTA demande ta permission ($(Get-Date -Format 'HH:mm'))", [uint32](0x4 -bor 0x30 -bor 0x1000 -bor 0x10000 -bor 0x40000))
+        $rep = if ($r -eq 6) { 'oui' } else { 'non' }
+    }
+    & $noter $rep
+    $script:permisOota[$cle] = ($rep -eq 'oui')
+    return $script:permisOota[$cle]
+}
+function Verifier-Permission-Oota($e, [string]$action, [string]$verbes) {
+    # $true = on peut continuer ; $false = refusé (le message est écrit pour Goose)
+    if (-not $env:OOTA_DEMANDE -or -not (Avant-Tache-Oota $e) -or (Demande-Cite-Oota $e $verbes)) { return $true }
+    if (Demander-Permission $action "$($e.FullName)  (et les autres éléments de cette même commande)") { return $true }
+    [Console]::Out.WriteLine("REFUSÉ par l'utilisateur : il n'a pas autorisé à $action « $($e.FullName) » (ça existait avant ta tâche et sa demande ne le demande pas). Ne réessaie pas autrement : fais la demande sans y toucher, ou demande-lui dans ta réponse.")
+    return $false
+}
+$verbesSupprimer = 'supprim|efface|enl[eè]v|retir|vide[rsz]?\b|nettoi|jette|poubelle|corbeille|d[eé]sinstall'
+$verbesDeplacer = 'd[eé]plac|bouge|renomm|transf[eè]r|mets? .{0,40}\bdans\b|range'
+function Move-Item {
+    [CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'P')]
+    param(
+        [Parameter(ParameterSetName = 'P', Position = 0, ValueFromPipeline = $true)][string[]]$Path,
+        [Parameter(ParameterSetName = 'L', ValueFromPipelineByPropertyName = $true)][Alias('PSPath', 'LP')][string[]]$LiteralPath,
+        [Parameter(Position = 1)][string]$Destination, [string]$Filter, [string[]]$Include, [string[]]$Exclude, [switch]$Force, [switch]$PassThru
+    )
+    process {
+        $elems = @(if ($LiteralPath) { Get-Item -LiteralPath $LiteralPath -Force } else { Get-Item -Path $Path -Filter $Filter -Include $Include -Exclude $Exclude -Force })
+        foreach ($e in $elems) {
+            if (-not (Verifier-Permission-Oota $e 'déplacer' $verbesDeplacer)) { continue }
+            if ($Destination) { Microsoft.PowerShell.Management\Move-Item -LiteralPath $e.PSPath -Destination $Destination -Force:$Force -PassThru:$PassThru }
+            else { Microsoft.PowerShell.Management\Move-Item -LiteralPath $e.PSPath -Force:$Force -PassThru:$PassThru }
+        }
+    }
+}
+function Rename-Item {
+    [CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'P')]
+    param(
+        [Parameter(ParameterSetName = 'P', Position = 0, ValueFromPipeline = $true)][string]$Path,
+        [Parameter(ParameterSetName = 'L', ValueFromPipelineByPropertyName = $true)][Alias('PSPath', 'LP')][string]$LiteralPath,
+        [Parameter(Position = 1, Mandatory = $true, ValueFromPipelineByPropertyName = $true)][string]$NewName, [switch]$Force, [switch]$PassThru
+    )
+    process {
+        $e = if ($LiteralPath) { Get-Item -LiteralPath $LiteralPath -Force } else { Get-Item -Path $Path -Force }
+        if (-not $e) { return }
+        if (-not (Verifier-Permission-Oota $e 'renommer' $verbesDeplacer)) { return }
+        Microsoft.PowerShell.Management\Rename-Item -LiteralPath $e.PSPath -NewName $NewName -Force:$Force -PassThru:$PassThru
+    }
+}
 function Remove-Item {
     [CmdletBinding(SupportsShouldProcess = $true, DefaultParameterSetName = 'P')]
     param(
@@ -116,6 +237,8 @@ function Remove-Item {
         $vrai = 'Microsoft.PowerShell.Management\Remove-Item'
         $elems = @(if ($LiteralPath) { Get-Item -LiteralPath $LiteralPath -Force } else { Get-Item -Path $Path -Filter $Filter -Include $Include -Exclude $Exclude -Force })
         foreach ($e in $elems) {
+            # 17/11 : même le dossier temporaire passe par la permission (le dossier de photos à ranger y a été effacé pour de bon)
+            if ($e.PSProvider.Name -eq 'FileSystem' -and -not (Verifier-Permission-Oota $e 'supprimer' $verbesSupprimer)) { continue }
             if ($Definitif -or $e.PSProvider.Name -ne 'FileSystem' -or $e.FullName -like ($env:TEMP + '*')) {
                 & $vrai -LiteralPath $e.PSPath -Recurse:$Recurse -Force:$Force -Confirm:$false
                 continue
@@ -126,5 +249,12 @@ function Remove-Item {
                 "(mis à la corbeille, récupérable : $($e.FullName))"
             }
         }
+    }
+}
+# 17/11/2026 : la même permission pour « cmd /c del | rd | move | ren » (ces commandes ne passent pas par les fonctions ci-dessus)
+if ($cmdSeule -and $env:OOTA_DEMANDE -and $cmdSeule -match '(?i)\bcmd(\.exe)?\s+/[ck]\b.*\b(del|erase|rd|rmdir|move|ren|rename)\b') {
+    if (-not (Demander-Permission 'lancer une commande cmd qui supprime, déplace ou renomme' (($cmdSeule -replace '\\"', '"').Trim()))) {
+        [Console]::Out.WriteLine("REFUSÉ par l'utilisateur : il n'a pas autorisé cette commande cmd (suppression / déplacement). Fais la demande sans elle, ou demande-lui dans ta réponse.")
+        [Console]::Out.Flush(); [Environment]::Exit(1)
     }
 }

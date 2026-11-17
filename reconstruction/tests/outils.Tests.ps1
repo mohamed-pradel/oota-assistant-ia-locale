@@ -112,3 +112,98 @@ Describe 'Outils qui lisent le PC (lecture seule)' {
         Lancer-Outil 'php-extensions.ps1' @{ Lister = $true } | Should Match 'EXTENSIONS ACTIVES :'
     }
 }
+
+Describe 'carnet-commandes : la bonne commande au lieu d''une commande inventée (tldr-pages, 17/11/2026)' {
+    $carnet = Join-Path (Split-Path $o) 'connaissances\carnet-commandes.json'
+    It 'le carnet existe et ne contient aucune commande Linux de Git ni commande interne de cmd' {
+        $c = [IO.File]::ReadAllText($carnet, [Text.Encoding]::UTF8) | ConvertFrom-Json
+        $c.pages.Count | Should BeGreaterThan 300
+        @($c.pages | Where-Object { $_.cle -in 'grep', 'ls', 'cat', 'find', 'sed', 'dir', 'copy', 'del', 'wmic', 'findstr' }).Count | Should Be 0
+    }
+    $cas = @(@('voir mon adresse ip', 'ipconfig'), @('fermer un processus', 'taskkill'), @('désinstaller une application du téléphone', 'adb-uninstall'),
+             @('annuler le dernier commit git', 'git-revert|git-reset'), @('installer un logiciel', 'winget'), @('lister les services', '## sc '))
+    foreach ($c in $cas) {
+        It "« $($c[0]) » -> $($c[1])" { Lancer-Outil 'carnet-commandes.ps1' @{ Quoi = $c[0] } | Should Match $c[1] }
+    }
+    # 17/11 : sources en plus (Paramètres ms-settings, aide PowerShell, adb, dépannage Microsoft) ; banc : top 3 20/34 -> 31/34
+    $cas2 = @(@("ouvrir les réglages du point d'accès mobile", 'ms-settings:network-mobilehotspot'), @('voir les cartes réseau', 'get-netadapter'),
+              @('ouvrir un port dans le pare-feu', 'netfirewallrule'), @("le son ne marche plus par l'hdmi", 'depannage:.*hdmi'),
+              @("éteindre l'ordinateur dans une heure", '## shutdown '), @('installer une application apk sur le téléphone', 'adb'),
+              @('lancer un programme tous les jours à 8 heures', 'schtasks'))
+    foreach ($c in $cas2) {
+        It "(sources) « $($c[0]) » -> $($c[1])" { Lancer-Outil 'carnet-commandes.ps1' @{ Quoi = $c[0] } | Should Match $c[1] }
+    }
+    It 'les sources en plus existent (Paramètres, aide PowerShell, adb, dépannage)' {
+        foreach ($s in 'parametres', 'aide-powershell', 'adb', 'depannage') {
+            (Join-Path (Split-Path $o) "connaissances\carnet-sources\$s.json") | Should Exist
+            (Join-Path (Split-Path $o) "connaissances\carnet-sources\$s-sens.json") | Should Exist
+        }
+    }
+    It 'rien trouvé -> renvoie vers Internet (pas une réponse inventée)' { Lancer-Outil 'carnet-commandes.ps1' @{ Quoi = 'zzqx wwkj' } | Should Match 'Internet' }
+    It 'hors sujet (recette) -> Internet, pas une commande « proche » par le sens (seuil 0,45)' { Lancer-Outil 'carnet-commandes.ps1' @{ Quoi = 'recette de gâteau au chocolat' } | Should Match '^Rien dans le carnet' }
+}
+Describe 'fermer-programme : fermer par le nom, vérifié, jamais un programme vital (17/11/2026)' {
+    # Essais SEULEMENT sur un programme lancé exprès (ping) : le 17/11, un essai sur « le navigateur » a fermé le Chrome de l'utilisateur.
+    $script = Join-Path $env:USERPROFILE '.agents\skills\fermer-programme\fermer.ps1'
+    function Lancer-Fermer([string[]]$a) { (& powershell -NoProfile -ExecutionPolicy Bypass -File $script @a 2>&1 | ForEach-Object { "$_" }) -join "`n" }
+    . $script
+    It 'fautes tolérées : « ferfox » ressemble à firefox, pas « ping » à « pong »' {
+        Est-Proche 'ferfox' 'firefox' | Should Be $true
+        Est-Proche 'ping' 'pong' | Should Be $false
+        Est-Proche 'vlc' 'svchost' | Should Be $false
+    }
+    It 'un programme ouvert passe devant ceux qui tournent en fond (Edge en fond pas fermé pour « navigateur »)' {
+        $t = @{ firefox = @([pscustomobject]@{ MainWindowHandle = 5 }); msedge = @([pscustomobject]@{ MainWindowHandle = 0 }) }
+        @((Garder-Visibles $t).Keys) | Should Be @('firefox')
+    }
+    It 'deux programmes ouverts gardés tous les deux (le script demande alors lequel)' {
+        $t = @{ firefox = @([pscustomobject]@{ MainWindowHandle = 5 }); chrome = @([pscustomobject]@{ MainWindowHandle = 7 }) }
+        (Garder-Visibles $t).Count | Should Be 2
+    }
+    It 'ferme le programme demandé et vérifie qu''il ne tourne plus' {
+        $p = Start-Process ping -ArgumentList '-n', '60', '127.0.0.1' -WindowStyle Hidden -PassThru
+        Start-Sleep -Milliseconds 500
+        Lancer-Fermer @('fermer', 'ping') | Should Match '^FERMÉ : ping'
+        Get-Process -Id $p.Id -ErrorAction SilentlyContinue | Should BeNullOrEmpty
+    }
+    It 'refuse un programme vital (explorer) et ne le ferme pas' {
+        Lancer-Fermer @('fermer', 'explorer') | Should Match 'REFUS'
+        Get-Process explorer -ErrorAction SilentlyContinue | Should Not BeNullOrEmpty
+    }
+    It 'rien d''ouvert à ce nom -> le dit (en simulation : le 17/11 « zzqxprogramme » a fermé wpscloudsvr)' { Lancer-Fermer @('fermer', 'zzqxprogramme', '-Simuler') | Should Match '^RIEN À FERMER' }
+    It 'un nom de programme n''est pas trouvé DANS un mot plus long de la demande' { Est-Proche 'zzqxprogramme' 'program' | Should Be $false; Est-Proche 'fire' 'firefox' | Should Be $true }
+}
+Describe 'site-local : lancer, état, arrêter un site local (17/11/2026, idée n°2)' {
+    # sur une page d'essai, port 18793 ; LOCALAPPDATA redirigé (sites.json de test) ; le navigateur ne s'ouvre pas
+    $projets = Join-Path $TestDrive 'Projets'; New-Item -ItemType Directory -Force (Join-Path $projets 'mon-blog') | Out-Null
+    [IO.File]::WriteAllText((Join-Path $projets 'mon-blog\index.html'), '<html><head><title>Blog essai</title></head><body>ok</body></html>')
+    $la = Join-Path $TestDrive 'la'; New-Item -ItemType Directory -Force $la | Out-Null
+    function Site([string]$action, [string]$nom) {
+        $a = $env:LOCALAPPDATA; $env:LOCALAPPDATA = $la
+        try { (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'site-local.ps1') -Action $action -Projet $nom -Port 18793 -SansNavigateur -DossierProjets $projets 2>&1 | ForEach-Object { "$_" }) -join "`n" }
+        finally { $env:LOCALAPPDATA = $a }
+    }
+    It 'nom approché (« mon blog ») -> le bon projet ; lancé, page testée' {
+        $s = Site 'lancer' 'mon blog'
+        $s | Should Match 'PROJET : mon-blog'; $s | Should Match 'LANCÉ ET VÉRIFIÉ'; $s | Should Match 'TITRE DE LA PAGE : Blog essai'
+    }
+    It 'état : MARCHE, puis relancer ne relance pas ce qui marche' {
+        Site 'etat' 'mon-blog' | Should Match 'ÉTAT : MARCHE'
+        Site 'lancer' 'mon-blog' | Should Match 'DÉJÀ EN MARCHE'
+    }
+    It 'arrêter : le port est libéré, état ARRÊTÉ' {
+        Site 'arreter' 'mon-blog' | Should Match 'ARRÊTÉ : python'
+        Site 'etat' 'mon-blog' | Should Match 'ÉTAT : ARRÊTÉ'
+    }
+    It 'projet inconnu -> ÉCHEC avec la liste des projets' { Site 'etat' 'zzz' | Should Match 'introuvable.*mon-blog' }
+    It 'jamais le dossier d''oOTA' {
+        $a = $env:LOCALAPPDATA; $env:LOCALAPPDATA = $la
+        try { (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'site-local.ps1') -Action lancer -Projet (Split-Path $o) -SansNavigateur 2>&1) -join ' ' | Should Match 'REFUSÉ' } finally { $env:LOCALAPPDATA = $a }
+    }
+    It 'outils.json : site_local appelle le script par position (« lancer oota-v2 »), lecture seule pour « etat »' {
+        $s = @((Get-Content (Join-Path (Split-Path $o) 'outils.json') -Raw -Encoding UTF8 | ConvertFrom-Json).outils | Where-Object nom -eq 'site_local')[0]
+        ($s.commande -join ' ') | Should Match 'site-local\.ps1 \{action\} \{nom\}$'
+        'etat oota-v2' | Should Match $s.lecture_si
+        'lancer oota-v2' | Should Not Match $s.lecture_si
+    }
+}

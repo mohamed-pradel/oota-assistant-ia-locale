@@ -58,7 +58,12 @@ $tools = @(
     @{ name = 'php_extensions'
        description = "Active des extensions PHP (ex. intl,gd,fileinfo) même si php.ini est protégé (sans droits administrateur), puis vérifie avec php -m et dit quels serveurs PHP relancer."
        inputSchema = @{ type = 'object'; properties = @{
-            activer = @{ type = 'string'; description = 'Extensions séparées par des virgules (ex. intl,gd,fileinfo). Vide = voir les extensions actives.' } } } }
+            activer = @{ type = 'string'; description = 'Extensions séparées par des virgules (ex. intl,gd,fileinfo). Vide = voir les extensions actives.' } } } },
+    # 17/11 : carnet tldr-pages (497 commandes présentes sur ce PC) : chercher une commande au lieu de l'inventer
+    @{ name = 'carnet_commandes'
+       description = "Donne la bonne commande pour une action (Windows, PowerShell, page des Paramètres, adb/téléphone, git, winget…) avec des exemples prêts à copier, ou les étapes de Microsoft pour une panne Windows. À utiliser avant d'écrire une commande dont tu n'es pas sûr, au lieu de l'inventer."
+       inputSchema = @{ type = 'object'; properties = @{
+            quoi = @{ type = 'string'; description = "2 à 5 mots sur l'action (ex. « fermer un processus », « adresse ip », « désinstaller application téléphone »)" } }; required = @('quoi') } }
 )
 
 while ($null -ne ($ligne = $in.ReadLine())) {
@@ -80,6 +85,7 @@ while ($null -ne ($ligne = $in.ReadLine())) {
                     'mesurer_fichiers' { $texte = Lancer 'mesurer-fichiers.ps1' @{ Dossier = $a.dossier; Filtre = $(if ($a.filtre) { $a.filtre } else { 'tout' }); Operation = $a.operation; SousDossiers = $(if ($a.sous_dossiers) { $a.sous_dossiers } else { 'non' }) } }
                     'inspecter_projet' { $texte = Lancer 'inspecter-projet.ps1' @{ Depot = $a.depot; Dossier = $a.dossier } }
                     'php_extensions'   { $texte = if ($a.activer) { Lancer 'php-extensions.ps1' @{ Activer = $a.activer } } else { Lancer 'php-extensions.ps1' @{} } }
+                    'carnet_commandes' { $texte = Lancer 'carnet-commandes.ps1' @{ Quoi = $a.quoi } }
                     'tester_page'      { $texte = Lancer 'tester-page.ps1' @{ Adresse = $a.adresse; Dossier = $a.dossier } }
                     'lancer_en_fond'   { $texte = Lancer 'lancer-en-fond.ps1' @{ Programme = $a.programme; Arguments = $a.arguments; Dossier = $a.dossier; Attendre = $(if ($a.attendre) { [string]$a.attendre } else { '' }) } }
                     default            { $texte = "Outil inconnu : $($msg.params.name)"; $erreur = $true }

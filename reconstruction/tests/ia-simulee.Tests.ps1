@@ -115,3 +115,45 @@ Describe 'Juger-Reponse (juge) : règles sans IA puis avis du modèle' {
     }
     It 'juge en panne -> la réponse est gardée (pas de blocage)' { Mock Envoyer { throw 'panne' }; (Juger-Reponse 'q ?' 'Une réponse.').ok | Should Be $true }
 }
+
+Describe 'Juger-Action : le juge des actions (17/11/2026)' {
+    Mock Envoyer { $script:nbAppelsModele++; $script:reponses[$script:nbAppelsModele - 1] }
+    It 'l''outil a fait autre chose que la demande -> refusé, avec la raison' {
+        Simuler-Modele @(, (Reponse-Modele '{"raison":"affiche les réglages au lieu de retenir","fait_la_demande":false}'))
+        $j = Juger-Action 'enregistre ces actions' 'parametres_windows' 'Luminosité : 50 %, Volume : 35 %'
+        $j.ok | Should Be $false
+        $j.raison | Should Match 'retenir'
+    }
+    It 'l''outil a fait la demande -> gardé' {
+        Simuler-Modele @(, (Reponse-Modele '{"raison":"son baissé","fait_la_demande":true}'))
+        (Juger-Action 'baisse le son' 'parametres_windows' 'Volume : 50 % -> 40 %').ok | Should Be $true
+    }
+    It 'réponse illisible du juge -> en cas de doute, gardé' {
+        Simuler-Modele @(, (Reponse-Modele 'pas du JSON'))
+        (Juger-Action 'baisse le son' 'parametres_windows' 'Volume : 50 % -> 40 %').ok | Should Be $true
+    }
+}
+
+Describe 'Rechercher-Internet : Wikipédia hors ligne lu AVANT Internet (17/11, idée n°49)' {
+    Mock Write-Host {}
+    Mock Modeles-Installes { @() }
+    Mock Passages-Utiles { '' }
+    It 'l''article Wikipédia arrive dans ce que lit le modèle, avec les résultats Internet' {
+        Mock Wikipedia-HorsLigne { "## Canberra`nCanberra est la capitale de l'Australie." }
+        Mock Chercher-Web { 'Aucun résultat (Internet coupé)' }
+        $script:vu = ''
+        Mock Envoyer { if ($corps.messages[1].content -match 'Résultats de recherche') { $script:vu = $corps.messages[1].content; [pscustomobject]@{ message = [pscustomobject]@{ content = '{"faits":"Canberra est la capitale de l''Australie.","complet":true,"requete":""}' } } } else { [pscustomobject]@{ message = [pscustomobject]@{ content = '{"requete":"capitale Australie","indices":[]}' } } } }
+        $r = Rechercher-Internet "quelle est la capitale de l'Australie ?"
+        $script:vu | Should Match 'Wikipédia \(hors ligne'
+        $script:vu | Should Match 'Canberra est la capitale'
+        $r | Should Match 'FAITS TROUVÉS SUR INTERNET : Canberra'
+    }
+    It 'Wikipédia absent -> Internet seul, comme avant' {
+        Mock Wikipedia-HorsLigne { '' }
+        Mock Chercher-Web { "[1] Page`n    https://exemple.fr" }
+        $script:vu = ''
+        Mock Envoyer { if ($corps.messages[1].content -match 'Résultats de recherche') { $script:vu = $corps.messages[1].content; [pscustomobject]@{ message = [pscustomobject]@{ content = '{"faits":"x","complet":true,"requete":""}' } } } else { [pscustomobject]@{ message = [pscustomobject]@{ content = '{"requete":"x","indices":[]}' } } } }
+        $null = Rechercher-Internet 'question'
+        $script:vu | Should Not Match 'Wikipédia'
+    }
+}
