@@ -29,6 +29,9 @@ Etape 'Fiches proposées par oOTA' {
 # 16/11/2026 (idées n°16 et n°44) : les vrais échecs deviennent des tests (banc-auto.json) ; usage de chaque fiche
 Etape 'Échecs -> tests du banc' { & $python -I "$ici\echecs-vers-banc.py" }
 Etape 'Usage des fiches' { & $python -I "$ici\usage-fiches.py" | Select-String '^- ' }
+# 17/11/2026 : tâches fréquentes faites par Goose sans outil (prochains outils à écrire) ; réussites exportées pour un ré-entraînement
+Etape 'Tâches de Goose sans outil' { & $python -I "$ici\taches-goose.py" --jours 30 | Select-String '^\|' }
+Etape 'Exemples tirés des réussites' { & $python -I "$ici\exemples-reussis.py" }
 Etape 'Sauvegarde' { & powershell -NoProfile -ExecutionPolicy Bypass -File "$ici\sauvegarde.ps1" }
 # Le fichier log ne doit pas grossir sans fin
 $lignes = @(Get-Content $log -Encoding UTF8); if ($lignes.Count -gt 2000) { $lignes | Select-Object -Last 1000 | Set-Content $log -Encoding UTF8 }

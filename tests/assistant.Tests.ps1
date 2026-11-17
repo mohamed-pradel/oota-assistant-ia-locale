@@ -48,6 +48,26 @@ Describe 'Petites fonctions' {
     It 'Nom-oOTA écrit toujours « oOTA »' { Nom-oOTA 'je parle de toi oota' | Should Match 'oOTA' }
 }
 
+Describe 'Lecture du clavier (Lire-Suite) : Effacer marche, même par SSH (17/11)' {
+    function Touche([char]$c, [int]$cle) { New-Object ConsoleKeyInfo $c, ([Enum]::ToObject([ConsoleKey], $cle)), $false, $false, $false }
+    Mock Write-Host {}
+    It 'Effacer (Backspace, caractère 8) retire aussi la 1re lettre déjà lue pour F2' {
+        $script:touches = [Collections.Queue]@((Touche ([char]8) 8), (Touche 'o' 79), (Touche "`r" 13))
+        Mock Lire-Touche { $script:touches.Dequeue() }
+        Lire-Suite 'x' | Should BeExactly 'o'
+    }
+    It 'Effacer envoyé par SSH (caractère 127, DEL) efface aussi' {
+        $script:touches = [Collections.Queue]@((Touche 'a' 65), (Touche 'b' 66), (Touche ([char]127) 0), (Touche "`r" 13))
+        Mock Lire-Touche { $script:touches.Dequeue() }
+        Lire-Suite '' | Should BeExactly 'a'
+    }
+    It 'Effacer sur une ligne vide ne plante pas' {
+        $script:touches = [Collections.Queue]@((Touche ([char]127) 0), (Touche "`r" 13))
+        Mock Lire-Touche { $script:touches.Dequeue() }
+        Lire-Suite '' | Should BeExactly ''
+    }
+}
+
 Describe 'Suites de conversation (règles)' {
     It '« et dans mes documents ? » est une suite' { 'et dans mes documents ?' -match $reSuite | Should Be $true }
     It '« ok vas-y lance le » est une suite' { 'ok vas-y lance le' -match $reSuite | Should Be $true }

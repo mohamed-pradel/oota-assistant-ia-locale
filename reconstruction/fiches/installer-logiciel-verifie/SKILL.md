@@ -13,6 +13,7 @@ Lance TOUJOURS la commande complète en une seule fois (les variables ne sont pa
 powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.agents\skills\installer-logiciel-verifie\installer.ps1" -Rechercher "nom du logiciel"
 ```
 Choisis la ligne de l'éditeur officiel (ex. : PowerToys → `Microsoft.PowerToys`, VLC → `VideoLAN.VLC`, Discord → `Discord.Discord`).
+Sans nom précis, décris l'usage en 2 à 4 mots (ex. `-Rechercher "lecteur vidéo"`, `"retoucher des photos"`) : le catalogue winget propose alors des logiciels qui conviennent, avec leur identifiant.
 
 ## Étape 2 — Vérifier s'il est déjà installé
 ```powershell

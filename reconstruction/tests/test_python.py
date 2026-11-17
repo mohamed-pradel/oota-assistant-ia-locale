@@ -116,6 +116,17 @@ class Voix(unittest.TestCase):
             self.assertNotIn(interdit, t)
         self.assertIn("Mon capitaine", t)
 
+    def test_oreille_sans_mot_de_reveil(self):
+        # 17/11 : micro ouvert dans la conversation -> la phrase entière est la demande ; « oOTA » dit en tête est enlevé
+        self.assertEqual(voix.nettoyer_entendu("Quelle heure est-il ?"), "Quelle heure est-il ?")
+        self.assertEqual(voix.nettoyer_entendu("Oota, quelle heure est-il ?"), "quelle heure est-il ?")
+
+    def test_oreille_ignore_le_bruit(self):
+        for t in ["", "  ", "Merci.", "Sous-titres réalisés par la communauté d'Amara.org", "Merci d'avoir regardé cette vidéo !",
+                  "Euh...", "Musique", "Oota.", "Merci beaucoup d'avoir regardé cette vidéo."]:
+            self.assertEqual(voix.nettoyer_entendu(t), "", t)
+        self.assertEqual(voix.nettoyer_entendu("Merci beaucoup pour ton aide"), "Merci beaucoup pour ton aide")
+
     def test_texte_long_coupe(self):
         t = voix.pour_la_voix("Une phrase assez longue pour remplir. " * 60)
         self.assertLessEqual(len(t), 760)

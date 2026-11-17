@@ -12,10 +12,17 @@ Options : --muet (pas de voix, texte seulement) ; --test-voix « texte » (lit u
           --fichier x.wav (transcrit un fichier au lieu du micro, pour les essais) ; --sans-oota (n'envoie rien à oOTA).
 Pour arrêter : « au revoir oOTA », « arrête-toi », ou Ctrl+C.
 
+--oreille (17/11/2026, l'utilisateur : « quand je tape oota, le terminal s'ouvre prêt à écouter, pas besoin de dire oOTA ») :
+  les oreilles et la bouche de la conversation d'oOTA (assistant.ps1), pilotées par lignes sur l'entrée standard :
+    ECOUTE -> écoute ; la première phrase entendue est renvoyée « ENTENDU <texte> », puis pause
+    PAUSE  -> arrête d'écouter (l'utilisateur tape au clavier, ou oOTA travaille)
+    DIRE <base64 utf-8> -> lit la réponse à voix haute (le micro est coupé pendant ce temps : oOTA ne s'entend pas)
+  Sorties : PRET (micro et transcription chargés) ou ERREUR <raison> puis fin. Rien d'autre sur la sortie standard.
+
 -E -P et pas -I : -I ignore les paquets installés pour l'utilisateur (faster-whisper, piper) ; -P empêche quand même de
 charger du code depuis le dossier courant.
 """
-import argparse, json, os, queue, re, subprocess, sys, tempfile, time, wave
+import argparse, base64, json, os, queue, re, subprocess, sys, tempfile, threading, time, wave
 
 import numpy as np
 
@@ -29,6 +36,22 @@ TAUX = 16000
 # whisper écrit « oOTA » de plusieurs façons : Oota, Ota, Outa, Hota, Houta, O.T.A., Hôta…
 RE_REVEIL = re.compile(r"^\W*(h?[oôö]+[ .-]*u?[ .-]*t+[ .-]*a+h?|o\.? ?t\.? ?a\.?)\b[\s,.!?:;-]*", re.I)
 RE_FIN = re.compile(r"(?i)^\W*(au revoir|arr[êe]te[- ]toi|ferme[- ]toi|stop|tais[- ]toi)\b")
+# Sans mot de réveil, tout son peut devenir une demande : whisper « entend » des phrases toutes faites dans le bruit ou le
+# silence (génériques de vidéos sur lesquels il a appris). Elles ne sont jamais une vraie demande.
+RE_BRUIT = re.compile(r"(?i)sous-?titr|amara\.org|merci(\s+\w+){0,3}\s+d.avoir (regard|suivi|[ée]cout)|regard[ée] cette vid[ée]o|"
+                      r"abonnez-vous|n.oubliez pas de vous abonner|[àa] la prochaine (vid[ée]o|fois)\W*$|"
+                      r"^\W*(merci|musique|applaudissements|rires?|\.+|euh+|hm+|ah+|oh+)\W*$")
+
+
+def nettoyer_entendu(t):
+    """Texte entendu -> demande pour oOTA, ou "" si ce n'est que du bruit. Le mot « oOTA » en tête est enlevé s'il est dit."""
+    t = (t or "").strip()
+    if not t or RE_BRUIT.search(t):
+        return ""
+    m = RE_REVEIL.match(t)
+    if m:
+        t = t[m.end():].strip()
+    return t if len(re.sub(r"\W", "", t)) >= 2 else ""
 
 sys.stdout.reconfigure(encoding="utf-8")
 
@@ -47,20 +70,29 @@ def pour_la_voix(texte):
     return t
 
 
+_voix_chargee = None
+
+
+def parler(texte):
+    """Lit le texte avec Piper (hors ligne), sans rien afficher. La voix est chargée une seule fois."""
+    global _voix_chargee
+    from piper import PiperVoice
+    import sounddevice as sd
+    if _voix_chargee is None:
+        _voix_chargee = PiperVoice.load(VOIX)
+    morceaux = [c.audio_int16_array for c in _voix_chargee.synthesize(pour_la_voix(texte))]
+    if morceaux:
+        sd.play(np.concatenate(morceaux), _voix_chargee.config.sample_rate)
+        sd.wait()
+
+
 def dire(texte, muet=False):
-    """Lit le texte avec Piper (hors ligne)."""
+    """Affiche puis lit le texte avec Piper (hors ligne)."""
     print("  oOTA : " + texte.strip().replace("\n", "\n         "))
     if muet or not texte.strip():
         return
-    t = pour_la_voix(texte)
     try:
-        from piper import PiperVoice
-        import sounddevice as sd
-        voix = PiperVoice.load(VOIX)
-        morceaux = [c.audio_int16_array for c in voix.synthesize(t)]
-        if morceaux:
-            sd.play(np.concatenate(morceaux), voix.config.sample_rate)
-            sd.wait()
+        parler(texte)
     except Exception as e:   # pas de haut-parleur, voix absente… : le texte est déjà affiché
         print("  (voix indisponible : %s)" % e)
 
@@ -92,13 +124,19 @@ class Oreille:
         while not self.q.empty():
             self.q.get_nowait()
 
-    def phrase(self, attente_max=None, silence_fin=0.9, duree_max=20):
-        """Attend une phrase (parole puis silence) et la renvoie, ou None si rien entendu pendant attente_max s."""
+    def phrase(self, attente_max=None, silence_fin=0.9, duree_max=20, interrompre=None):
+        """Attend une phrase (parole puis silence) et la renvoie, ou None si rien entendu pendant attente_max s
+        (ou si interrompre() devient vrai : une commande d'oOTA est arrivée)."""
         self.vider()
         debut, morceaux, avant = time.time(), [], []
         parle, dernier_son = False, 0.0
         while True:
-            b = self.q.get()
+            if interrompre and interrompre():
+                return None
+            try:
+                b = self.q.get(timeout=0.2)
+            except queue.Empty:
+                continue
             fort = float(np.sqrt(np.mean(b ** 2))) > self.seuil
             if not parle:
                 avant = (avant + [b])[-10:]   # 0,3 s gardées avant le début de la parole
@@ -118,7 +156,67 @@ class Oreille:
 def transcrire(modele, audio):
     segs, _ = modele.transcribe(audio, language="fr", beam_size=3, vad_filter=True,
                                 initial_prompt="oOTA, l'assistant de l'utilisateur.")   # aide whisper à écrire « oOTA »
-    return " ".join(s.text.strip() for s in segs).strip()
+    # un morceau que whisper juge « probablement pas de la parole » est laissé de côté (bruit, toux, porte…)
+    return " ".join(s.text.strip() for s in segs if getattr(s, "no_speech_prob", 0) < 0.6).strip()
+
+
+def mode_oreille():
+    """Oreilles et bouche de la conversation d'oOTA (voir --oreille en tête du fichier)."""
+    # Les messages techniques des bibliothèques (avertissements…) iraient dans la fenêtre d'oOTA : ils vont dans un journal.
+    try:
+        os.makedirs(DONNEES, exist_ok=True)
+        journal = open(os.path.join(DONNEES, "oreille.log"), "a", encoding="utf-8")
+        os.dup2(journal.fileno(), 2)
+        sys.stderr = journal
+    except Exception:
+        pass
+
+    def envoyer(ligne):
+        print(ligne, flush=True)
+
+    cmds = queue.Queue()
+
+    def lire_commandes():
+        for ligne in sys.stdin:
+            cmds.put(ligne.strip())
+        cmds.put("FIN")   # oOTA fermée
+    threading.Thread(target=lire_commandes, daemon=True).start()
+    try:
+        from faster_whisper import WhisperModel
+        modele = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4, download_root=os.path.join(DONNEES, "whisper"))
+        oreille = Oreille()
+    except Exception as e:
+        envoyer("ERREUR " + (str(e).splitlines() or ["micro ou transcription indisponible"])[0][:200])
+        return
+    envoyer("PRET")
+    ecoute = False
+    while True:
+        while not cmds.empty():
+            c = cmds.get()
+            if c == "FIN":
+                return
+            if c == "ECOUTE":
+                ecoute = True
+            elif c == "PAUSE":
+                ecoute = False
+            elif c.startswith("DIRE "):
+                ecoute = False
+                try:
+                    parler(base64.b64decode(c[5:]).decode("utf-8"))
+                except Exception as e:
+                    print("voix : %s" % e, file=sys.stderr, flush=True)
+            oreille.vider()   # ce qui a été capté pendant ce temps (dont la voix d'oOTA) n'est pas une demande
+        if not ecoute:
+            time.sleep(0.05)
+            oreille.vider()
+            continue
+        audio = oreille.phrase(interrompre=lambda: not cmds.empty())
+        if audio is None or not cmds.empty():
+            continue
+        t = nettoyer_entendu(transcrire(modele, audio))
+        if t and cmds.empty():
+            envoyer("ENTENDU " + t.replace("\n", " "))
+            ecoute = False
 
 
 def demander_a_oota(texte):
@@ -146,13 +244,17 @@ def main():
     ap.add_argument("--test-voix")
     ap.add_argument("--fichier")
     ap.add_argument("--sans-oota", action="store_true")
+    ap.add_argument("--oreille", action="store_true")
     a = ap.parse_args()
+    if a.oreille:
+        mode_oreille()
+        return
     if a.test_voix:
         dire(a.test_voix)
         return
     from faster_whisper import WhisperModel
     print("oOTA (voix) : chargement de la transcription…")
-    modele = WhisperModel("small", device="cpu", compute_type="int8", download_root=os.path.join(DONNEES, "whisper"))
+    modele = WhisperModel("small", device="cpu", compute_type="int8", cpu_threads=os.cpu_count() or 4, download_root=os.path.join(DONNEES, "whisper"))
 
     if a.fichier:   # essai sans micro
         with wave.open(a.fichier) as w:

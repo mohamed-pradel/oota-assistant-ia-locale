@@ -106,6 +106,117 @@ Describe 'outils.json : chaque outil est complet et ses scripts existent' {
     }
 }
 
+Describe 'Lenteur : verdict calculé par oOTA, mise en phrases sans invention (idée n°48, 17/11/2026)' {
+    function M([int]$cpu = 10, [double]$libre = 8, [double]$disque = 100, [int]$occ = 5, [double]$jours = 1, $temp = $null, $cpuTop = @(), $ramTop = @([pscustomobject]@{ nom = 'chrome'; go = 2.5 })) {
+        [pscustomobject]@{ cpu = $cpu; coeurs = 8; cpuTop = $cpuTop; ramTotGo = 16; ramLibreGo = $libre; ramTop = $ramTop; disqueOcc = $occ; libreGo = $disque; tailleGo = 475; jours = $jours; tempC = $temp }
+    }
+    It 'tout va bien -> « rien d''anormal », aucune cause inventée' {
+        $v = Verdict-Lenteur (M)
+        $v.normal | Should Be $true
+        $v.constats[0] | Should Match "rien d'anormal.*processeur \(10 %\).*mémoire \(50 %\)"
+        (Texte-Verdict $v) | Should Not Match '(?i)poussi|virus|ventilat'
+    }
+    It 'cas réel du 16/11 : 42 Go libres sur 475 Go n''est PAS une cause' {
+        (Verdict-Lenteur (M -disque 42)).normal | Should Be $true
+    }
+    It 'processeur pris par un programme -> nommé, avec son chiffre, et l''action de le fermer' {
+        $v = Verdict-Lenteur (M -cpu 92 -cpuTop @([pscustomobject]@{ nom = 'MsMpEng'; pct = 61.4 }))
+        $v.constats[0] | Should Match 'très occupé \(92 %\) : surtout MsMpEng \(61 %\)'
+        $v.actions[0] | Should Match 'ferme MsMpEng'
+    }
+    It 'mémoire pleine, disque presque plein, pas redémarré depuis 9 jours, très chaud : 4 constats' {
+        $v = Verdict-Lenteur (M -libre 1 -disque 6.2 -jours 9.4 -temp 91)
+        $v.normal | Should Be $false
+        ($v.constats -join ' | ') | Should Match 'presque pleine \(94 %\).*chrome \(2[,.]5 Go\)'
+        ($v.constats -join ' | ') | Should Match 'très peu de place sur C: \(6[,.]2 Go\)'
+        ($v.constats -join ' | ') | Should Match 'redémarré depuis 9 jours'
+        ($v.constats -join ' | ') | Should Match 'très chaud \(91 °C\)'
+    }
+    It 'Phrase-Fidele : refuse un chiffre ou une cause absents, accepte une reformulation fidèle' {
+        $aut = "Processeur : 10 %. RAM 50 %.`nRien d'anormal mesuré en ce moment."
+        Phrase-Fidele "Ton PC va bien : le processeur est à 10 % et la mémoire à 50 %." $aut | Should Be $true
+        Phrase-Fidele "Le disque est occupé à 91 % sur 31,8 Go." $aut | Should Be $false
+        Phrase-Fidele "Pense à enlever la poussière des ventilateurs." $aut | Should Be $false
+        Phrase-Fidele "C'est peut-être une mise à jour Windows." $aut | Should Be $false
+    }
+}
+
+Describe 'Réponse d''un outil tutoyée (17/11/2026)' {
+    It 'la réponse finale du modèle après l''outil passe au tutoiement' {
+        $script:n = 0
+        Mock Envoyer { $script:n++; if ($script:n -eq 1) { [pscustomobject]@{ message = [pscustomobject]@{ content = ''; tool_calls = @([pscustomobject]@{ function = [pscustomobject]@{ name = 'echo'; arguments = [pscustomobject]@{ texte = 'x' } } }) } } } else { [pscustomobject]@{ message = [pscustomobject]@{ content = 'Il y a 3 fichiers dans vos téléchargements. Souhaitez-vous plus de détails ?' } } } }
+        Mock Juger-Action { [pscustomobject]@{ ok = $true; raison = '' } }
+        $o = [pscustomobject]@{ nom = 'echo'; description = 'test'; parametres = [pscustomobject]@{ texte = [pscustomobject]@{ type = 'string'; description = 'x' } }; requis = @('texte'); commande = @('cmd', '/c', 'echo', '{texte}'); modifie_pc = $false }
+        $r = Lancer-Outil $o 'combien de fichiers ?' 6>$null
+        $r.reponse | Should Match 'tes téléchargements'
+        $r.reponse | Should Not Match '(?i)\bvos\b|souhaitez'
+    }
+}
+
+Describe 'Apprendre de ses réussites : exemples pour l''outil (17/11/2026)' {
+    function P([string]$demande, [bool]$ok = $true, [int]$incidents = 0, [bool]$banc = $false, [string]$nom = 'mesurer_fichiers', [bool]$juge = $true) {
+        $e = @(@{ quoi = 'decision'; type = 'action' }, @{ quoi = 'outil'; nom = $nom; ok = $ok; params = @{ dossier = 'Téléchargements'; operation = 'compter' } }, @{ quoi = 'juge'; ok = $juge })
+        ([ordered]@{ date = '2026-11-17T10:00:00'; demande = $demande; etapes = $e; incidents = $incidents; banc = $banc } | ConvertTo-Json -Compress -Depth 5)
+    }
+    It 'seules les vraies réussites proches servent d''exemple (pas un échec, un incident, le banc, un reproche, un autre outil)' {
+        $ancien = $fichierParcours; $script:fichierParcours = Join-Path $TestDrive 'p-ex.jsonl'
+        try {
+            @((P 'combien de fichiers dans mes téléchargements ?'), (P 'combien de fichiers dans le bureau' -ok $false), (P 'combien de fichiers images ?' -incidents 1),
+              (P 'combien de fichiers vidéos' -banc $true), (P 'combien de fichiers musique'), ('{"date":"2026-11-17T10:01:00","demande":"non c''est faux","etapes":[]}'),
+              (P 'combien de fichiers pdf' -juge $false), (P 'combien de fichiers dans mes documents' -nom 'chercher_documents')) | Set-Content $script:fichierParcours -Encoding UTF8
+            $ex = @(Exemples-Reussis 'mesurer_fichiers' 'combien de fichiers dans mes documents ?')
+            $ex.Count | Should Be 1
+            $ex[0] | Should Match '^« combien de fichiers dans mes téléchargements \? » -> mesurer_fichiers \{.*"operation":"compter"'
+            @(Exemples-Reussis 'mesurer_fichiers' 'quelle heure est-il').Count | Should Be 0    # sans rapport : rien
+        } finally { $script:fichierParcours = $ancien }
+    }
+    It 'pas de parcours : pas d''exemple, pas d''erreur' {
+        $ancien = $fichierParcours; $script:fichierParcours = Join-Path $TestDrive 'absent.jsonl'
+        try { @(Exemples-Reussis 'mesurer_fichiers' 'combien de fichiers').Count | Should Be 0 } finally { $script:fichierParcours = $ancien }
+    }
+}
+
+Describe 'Parcours complet de chaque demande (idée n°17, 17/11/2026)' {
+    It 'début, étapes (outil, juge, réponse) et fin : une ligne JSON avec le chemin et les incidents' {
+        $ancien = $fichierParcours; $script:fichierParcours = Join-Path $TestDrive 'parcours.jsonl'; $Simuler = $false
+        try {
+            Debut-Parcours 'ferme ping'
+            Etape-Parcours 'decision' @{ type = 'action'; fiche = 'fermer-programme'; outil = 'fermer_programme' }
+            $o = [pscustomobject]@{ nom = 'echo'; commande = @('cmd', '/c', 'echo', 'FERMÉ {nom}'); modifie_pc = $false }
+            (Executer-Outil $o @{ nom = 'ping' } 6>$null).ok | Should Be $true
+            Etape-Parcours 'juge' @{ sur = 'echo'; ok = $false; raison = 'à côté' }
+            Noter 'ferme ping' 'outil' 'Fait, ping est fermé.'
+            Fin-Parcours
+            $l = @(Get-Content $script:fichierParcours -Encoding UTF8)
+            $l.Count | Should Be 1
+            $p = $l[0] | ConvertFrom-Json
+            $p.demande | Should Be 'ferme ping'
+            $p.chemin | Should Be 'decision > outil > juge > reponse'
+            $p.incidents | Should Be 1
+            @($p.etapes)[1].args | Should Match 'FERMÉ ping'
+            @($p.etapes)[1].ok | Should Be $true
+            @($p.etapes)[3].texte | Should Be 'Fait, ping est fermé.'
+            $script:parcours | Should BeNullOrEmpty   # fini : plus rien ne s'ajoute
+        } finally { $script:fichierParcours = $ancien }
+    }
+    It 'sans parcours en cours (fonctions appelées seules), rien n''est écrit ni cassé' {
+        $ancien = $fichierParcours; $script:fichierParcours = Join-Path $TestDrive 'parcours2.jsonl'
+        try { $script:parcours = $null; Etape-Parcours 'outil' @{ ok = $true }; Fin-Parcours; Test-Path $script:fichierParcours | Should Be $false }
+        finally { $script:fichierParcours = $ancien }
+    }
+    It 'en banc (-Simuler), la ligne est marquée banc' {
+        $ancien = $fichierParcours; $script:fichierParcours = Join-Path $TestDrive 'parcours3.jsonl'; $Simuler = $true
+        try { Debut-Parcours 'x'; Fin-Parcours; (Get-Content $script:fichierParcours -Encoding UTF8 | ConvertFrom-Json).banc | Should Be $true }
+        finally { $script:fichierParcours = $ancien; $Simuler = $false }
+    }
+    It 'Traiter note le parcours même si la demande plante en route' {
+        $ancien = $fichierParcours; $script:fichierParcours = Join-Path $TestDrive 'parcours4.jsonl'
+        Mock Traiter-Demande { Etape-Parcours 'decision' @{ type = 'simple' }; throw 'panne' }
+        try { { Traiter 'bonjour' } | Should Throw; (Get-Content $script:fichierParcours -Encoding UTF8 | ConvertFrom-Json).chemin | Should Be 'decision' }
+        finally { $script:fichierParcours = $ancien }
+    }
+}
+
 Describe 'Executer-Outil' {
     It 'en simulation, un outil qui modifie le PC n''est PAS lancé' {
         $Simuler = $true
@@ -118,6 +229,27 @@ Describe 'Executer-Outil' {
         $o = [pscustomobject]@{ nom = 'echo'; commande = @('cmd', '/c', 'echo', 'valeur={texte}'); modifie_pc = $false }
         $r = Executer-Outil $o @{ texte = 'bonjour' } 6>$null
         $r.ok | Should Be $true; $r.sortie | Should Match 'valeur=bonjour'
+    }
+    It 'les options -E -P de Python ne cachent pas la lecture (ranger_photos simuler, 17/11)' {
+        $Simuler = $true
+        $s = Join-Path $TestDrive 'photos.ps1'; [IO.File]::WriteAllText($s, '"lu : $args"', (New-Object Text.UTF8Encoding $true))
+        $o = [pscustomobject]@{ nom = 'photos'; commande = @('powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $s, '-E', '-P', 'simuler', '{dossier}'); modifie_pc = $true; lecture_si = '^simuler\b' }
+        $r = Executer-Outil $o @{ dossier = 'C:\x' } 6>$null
+        $r.simule | Should Be $false; $r.sortie | Should Match 'simuler C:\\x'
+    }
+    It 'simulation puis vraie action dans le même tour : la vraie attend l''accord (photos, 17/11)' {
+        $Simuler = $false; $script:simulesDuTour = @{}
+        $s = Join-Path $TestDrive 'copie.ps1'; [IO.File]::WriteAllText($s, '"fait : $args"', (New-Object Text.UTF8Encoding $true))
+        $o = [pscustomobject]@{ nom = 'photos2'; commande = @('powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $s, '{action}'); modifie_pc = $true; lecture_si = '^simuler\b'; confirmer_apres_simulation = $true }
+        (Executer-Outil $o @{ action = 'simuler' } 6>$null).sortie | Should Match 'fait : simuler'
+        $r = Executer-Outil $o @{ action = 'copier' } 6>$null
+        $r.simule | Should Be $true; $r.sortie | Should Match "RIEN N'A ÉTÉ LANCÉ"
+        $script:simulesDuTour = @{}   # tour suivant (« oui vas-y ») : la copie part
+        (Executer-Outil $o @{ action = 'copier' } 6>$null).sortie | Should Match 'fait : copier'
+        $script:accordDonne = $true   # « oui vas-y » : même après une nouvelle simulation dans ce tour, la copie part
+        (Executer-Outil $o @{ action = 'simuler' } 6>$null) | Out-Null
+        (Executer-Outil $o @{ action = 'copier' } 6>$null).sortie | Should Match 'fait : copier'
+        $script:accordDonne = $false
     }
     It 'un code de sortie non nul = échec' {
         $o = [pscustomobject]@{ nom = 'rate'; commande = @('cmd', '/c', 'exit', '3'); modifie_pc = $false }
@@ -186,6 +318,74 @@ Describe 'Aide après une erreur de commande (Aide-Erreur)' {
 Describe 'Questions sur la conversation' {
     It 'question de capacité' { Est-Question-Capacite "tu serais capable d'installer VLC ?" | Should Be $true }
     It 'un ordre n''est pas une question de capacité' { Est-Question-Capacite 'installe VLC' | Should Be $false }
+    It '17/11 : « dis-moi, est-ce que tu es capable… ? » est une question' { Est-Question-Capacite "dis-moi, est-ce que tu es capable d'activer le point d'accès ?" | Should Be $true }
+    It '17/11 : « Bonjour oOTA, est-ce que tu serais capable… ? » reste une question' { Est-Question-Capacite "Bonjour oOTA, est-ce que tu serais capable de couper le wifi ?" | Should Be $true }
+    It '17/11 : le salut et le nom en tête sont enlevés, pas un salut seul' {
+        Sans-Interpellation "Bonjour oOTA, tu peux désactiver le point d'accès ?" | Should Be "tu peux désactiver le point d'accès ?"
+        Sans-Interpellation "Oota, baisse le son" | Should Be 'baisse le son'
+        Sans-Interpellation 'Bonjour oOTA.' | Should Be 'Bonjour oOTA.'
+        Sans-Interpellation 'les otages sont libres' | Should Be 'les otages sont libres'
+    }
+    It '17/11 : une réponse sans outil qui dit changer un réglage est repérée' {
+        "Bien reçu, mon capitaine. Je désactive le point d'accès sans fil sur ton PC." | Should Match $reAffirmeReglage
+        "Le point d'accès mobile est maintenant activé sur ton PC." | Should Match $reAffirmeReglage
+        "Bonjour mon capitaine ! Comment va l'équipage ?" | Should Not Match $reAffirmeReglage
+    }
+    It '17/11 : carnet des méthodes : une tâche réussie est notée puis retrouvée pour une demande semblable' {
+        $ancien = $fichierRecettes; $script:fichierRecettes = Join-Path $TestDrive 'recettes.json'
+        try {
+            Noter-Recette "Ferme l'outil de navigation Firefox." @('shell|Get-Process firefox|firefox 23108', 'shell|Stop-Process -Id 23108 -Force|') "Fait, mon capitaine : Firefox est fermé."
+            $r = Trouver-Recette 'ferme firefox stp'
+            $r | Should Not BeNullOrEmpty
+            @($r.commandes)[1] | Should Be 'Stop-Process -Id 23108 -Force'
+            Trouver-Recette 'installe firefox et ouvre le site de la météo' | Should BeNullOrEmpty   # autre sujet : un seul mot en commun
+            Noter-Recette "active le point d'accès sans fil" @('shell|parametres.ps1 point-acces on|OK') 'Fait.'
+            (Trouver-Recette "tu peux activer le point d'accès sans fil ?").demande | Should Match '^active'
+            Trouver-Recette "désactive le point d'accès sans fil" | Should BeNullOrEmpty                 # action contraire
+        } finally { $script:fichierRecettes = $ancien }
+    }
+    It '17/11 : relance du juge : la demande recopiée telle quelle, sans le but supposé par le juge' {
+        $c = Consigne-Relance-Juge "réorganise les photos du dossier C:\x par date (l'utilisateur a répondu « oui » à ta question « je lance ? » : fais-le)"
+        $c | Should Match 'exactement : « réorganise les photos du dossier C:\\x par date »'
+        $c | Should Match 'aucune suppression'
+        $c | Should Not Match 'nettoie le dossier'
+    }
+    It '17/11 : carnet : une tâche ratée ou une commande en erreur n''est pas notée' {
+        $ancien = $fichierRecettes; $script:fichierRecettes = Join-Path $TestDrive 'recettes2.json'
+        try {
+            Noter-Recette 'ferme firefox' @('shell|Stop-Process -Name firefox|') "Je n'ai pas pu fermer Firefox, mon capitaine."
+            Noter-Recette 'vide la corbeille' @('shell|Clear-Corbeille|Clear-Corbeille n''est pas reconnu') 'Fait.'
+            # 17/11 : suppression ou déplacement que la demande ne demandait pas -> jamais une « méthode qui a marché »
+            Noter-Recette 'réorganise les photos du dossier C:\x par date' @('shell|Get-ChildItem C:\x|ok', 'shell|Remove-Item "C:\x" -Recurse -Force|') 'Fait.'
+            Noter-Recette 'trie mes photos par date' @('shell|Move-Item C:\x\a.jpg C:\y\|') 'Fait.'
+            @(Lire-Recettes).Count | Should Be 0
+            Noter-Recette 'supprime le dossier C:\x' @('shell|Remove-Item "C:\x" -Recurse|') 'Fait.'
+            @(Lire-Recettes).Count | Should Be 1   # là, c'était bien la demande
+        } finally { $script:fichierRecettes = $ancien }
+    }
+    It '17/11 : « ferme le navigateur ferfox » n''est pas du charabia' { Est-Incomprehensible 'ferme le navigateur ferfox' | Should Be $false }
+    It '17/11 : une question de capacité ne lance pas un outil qui modifie le PC' {
+        $script:questionCapacite = $true
+        $o = [pscustomobject]@{ nom = 'essai'; commande = @('powershell', '-Command', 'Set-Content x.txt 1'); modifie_pc = $true; lecture_si = '' }
+        $r = Executer-Outil $o @{}
+        $script:questionCapacite = $false
+        $r.simule | Should Be $true
+        $r.sortie | Should Match "RIEN N'A ÉTÉ LANCÉ"
+    }
+    # 16/11 (bilan du soir) : « Fermez le navigateur Firefox » -> l'outil « ouvrir » a OUVERT Firefox
+    It '16/11 : un outil n''est jamais choisi pour l''action inverse de la demande (fermer -> pas l''outil ouvrir)' {
+        Outil-Pour 'ouvrir-programme-ou-parametre' 'Fermez le navigateur Firefox.' | Should BeNullOrEmpty
+        Outil-Pour 'ouvrir-programme-ou-parametre' 'quitte steam stp' | Should BeNullOrEmpty
+        Outil-Pour 'localiser' 'ferme le dossier factures' | Should BeNullOrEmpty
+        (Outil-Pour 'ouvrir-programme-ou-parametre' 'ouvre la calculatrice').nom | Should Be 'ouvrir_sur_pc'
+        (Outil-Pour 'ouvrir-programme-ou-parametre' 'lance Steam et arrête le son').nom | Should Be 'ouvrir_sur_pc'
+        (Outil-Pour 'ouvrir-programme-ou-parametre' 'tu es là ? ouvre VLC').nom | Should Be 'ouvrir_sur_pc'
+        (Outil-Pour 'ouvrir-programme-ou-parametre').nom | Should Be 'ouvrir_sur_pc'
+        (Outil-Pour 'fermer-programme' 'ferme le navigateur ferfox').nom | Should Be 'fermer_programme'   # 17/11 : l'outil sûr, plus « Stop-Process -Id »
+        Outil-Pour 'fermer-programme' 'ouvre firefox' | Should BeNullOrEmpty
+        (Outil-Pour 'ranger-photos' 'trie mes photos').nom | Should Be 'ranger_photos'
+        (Outil-Pour 'site-local' 'lance mon site oota-v2').nom | Should Be 'site_local'
+    }
     It '« tu as créé le fichier ? » parle de ce qu''oOTA a fait' { $historique = New-Object System.Collections.ArrayList; Parle-De-La-Conversation 'tu as créé le fichier ?' | Should Be $true }
 }
 

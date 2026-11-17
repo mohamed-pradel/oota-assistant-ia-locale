@@ -387,5 +387,100 @@
     {
         "q":  "lance les commandes",
         "type":  "action"
+    },
+    {
+        "q":  "dis-moi, est-ce que tu es capable d\u0027activer le point d\u0027accès sans fil mobile pour que mon téléphone puisse se connecter ?",
+        "type":  "action",
+        "fiche":  "parametres-windows"
+    },
+    {
+        "q":  "active le partage de connexion",
+        "type":  "action",
+        "fiche":  "parametres-windows"
+    },
+    {
+        "q":  "mon téléphone est branché en usb, il reste combien de batterie ?",
+        "type":  "action",
+        "fiche":  "android-adb-diagnostic"
+    },
+    {
+        "q":  "Bonjour oOTA, tu peux désactiver le point d\u0027accès sans fil ?",
+        "type":  "action",
+        "fiche":  "parametres-windows"
+    },
+    {
+        "q":  "Bonjour oOTA, baisse le son",
+        "type":  "action",
+        "fiche":  "parametres-windows"
+    },
+    {
+        "q":  "ferme le navigateur ferfox",
+        "type":  "action",
+        "fiche":  "fermer-programme"
+    },
+    {
+        "q":  "tu peux fermer Word stp",
+        "type":  "action",
+        "fiche":  "fermer-programme"
+    },
+    {
+        "q":  "quitte steam",
+        "type":  "action",
+        "fiche":  "fermer-programme"
+    },
+    {
+        "q":  "tu peux me réorganiser toutes ces photos par date et par endroit",
+        "type":  "action",
+        "fiche":  "ranger-photos"
+    },
+    {
+        "q":  "trie mes images du dossier C:\\<ancien-PC>\\photos",
+        "type":  "action",
+        "fiche":  "ranger-photos"
+    },
+    {
+        "q":  "range mes photos de vacances",
+        "type":  "action",
+        "fiche":  "ranger-photos"
+    },
+    {
+        "q":  "tu peux me réorganiser toutes les photos du dossier C:\\Users\\<utilisateur>\\AppData\\Local\\Temp\\essai-photos-oota par date et par endroit",
+        "type":  "action",
+        "fiche":  "ranger-photos"
+    },
+    {
+        "q":  "tu peux me réorganiser toutes les photos du dossier C:\\Photos par date (l\u0027utilisateur a répondu « oui vas-y » à ta question « Veux-tu que je procède à la copie maintenant ? » : fais-le maintenant, sans redemander)",
+        "type":  "action",
+        "fiche":  "ranger-photos"
+    },
+    {
+        "q":  "lance mon site oota-v2, je veux le voir",
+        "type":  "action",
+        "fiche":  "site-local"
+    },
+    {
+        "q":  "est ce que mon site oota-v2 marche en ce moment ?",
+        "type":  "action",
+        "fiche":  "site-local"
+    },
+    {
+        "q":  "le site oota-v2 ne répond plus, relance-le",
+        "type":  "action",
+        "fiche":  "site-local"
+    },
+    {
+        "q":  "arrête mon site oota-v2",
+        "type":  "action",
+        "fiche":  "site-local"
+    },
+    {
+        "q":  "relance le site que tu as installé",
+        "type":  "action",
+        "fiche":  "site-local"
+    },
+    {
+        "q":  "installe le projet oota-v2 qui est sur mon github",
+        "type":  "action",
+        "fiche":  "installer-un-projet"
     }
 ]

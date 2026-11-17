@@ -83,6 +83,13 @@ def tester_powershell(texte):
     return None
 
 
+# 16/11/2026 (banc « grosses tâches ») : un code juste était rendu inutilisable par son emballage (phrase de fin DANS le bloc,
+# guillemets ’). oOTA le remet en forme ici, dans le fichier même : l'assistant relit le fichier et donne la version réparée.
+texte, reparations = bac.reparer(texte)
+if reparations:
+    with open(sys.argv[1], "w", encoding="utf-8") as f:
+        f.write(texte)
+
 web = tester_web(texte)
 code, autres = bac.extraire(texte)
 ps1 = tester_powershell(texte) if not web and not code else None
@@ -93,11 +100,21 @@ elif ps1:
 elif not code:
     r = {"statut": "sans_code", "resume": "pas de code Python à tester" + (" (%s non exécuté)" % ", ".join(autres) if autres else ""), "details": []}
 elif bac.risque(code):
-    r = {"statut": "risque", "resume": "code non lancé : " + bac.risque(code), "details": []}
+    # 16/11/2026 : le gestionnaire de budget (os.remove dans ses tests) n'était pas lancé, et sa faute de syntaxe partait
+    # telle quelle chez l'utilisateur. Le code n'est toujours pas EXÉCUTÉ, mais sa syntaxe est vérifiée (sans risque).
+    try:
+        import ast
+        ast.parse(code)
+        r = {"statut": "risque", "resume": "code non lancé : " + bac.risque(code) + " (syntaxe vérifiée : correcte)", "details": []}
+    except SyntaxError as e:
+        r = {"statut": "erreur", "resume": "erreur de syntaxe ligne %s : %s (code non lancé : %s)" % (e.lineno, e.msg, bac.risque(code)),
+             "details": ["SyntaxError ligne %s : %s" % (e.lineno, e.msg)], "sortie": ""}
 else:
     # sans assert : on le lance quand même pour vérifier qu'il tourne sans planter (statut « lance » si tout va bien)
     e = bac.executer(code, "expert", essai)
     r = {"statut": e["statut"], "resume": bac.resume(e), "details": e.get("details", [])[:6], "sortie": e.get("sortie", "")[-600:]}
     if not bac.a_des_tests(code) and e["statut"] == "ok":
         r["statut"], r["resume"] = "lance", "code lancé sans erreur, mais sans assert : résultats non vérifiés"
+if reparations:
+    r["repare"] = reparations
 print(json.dumps(r, ensure_ascii=False))

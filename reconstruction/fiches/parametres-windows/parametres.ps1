@@ -123,6 +123,35 @@ function Radio($genre, $valeur) {
     } else { Write-Output "$genre : $avant" }
 }
 
+# Point d'accès sans fil mobile (le PC partage sa connexion Internet en Wi-Fi) via l'API Windows (sans admin). 17/11/2026.
+function Asynchrone($op, $type) {
+    Add-Type -AssemblyName System.Runtime.WindowsRuntime
+    $m = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { $_.Name -eq 'AsTask' -and $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' } | Select-Object -First 1
+    $t = $m.MakeGenericMethod($type).Invoke($null, @($op)); $t.Wait(-1) | Out-Null; $t.Result
+}
+function PointAcces($valeur) {
+    [void][Windows.Networking.Connectivity.NetworkInformation, Windows.Networking.Connectivity, ContentType = WindowsRuntime]
+    [void][Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager, Windows.Networking.NetworkOperators, ContentType = WindowsRuntime]
+    $profil = [Windows.Networking.Connectivity.NetworkInformation]::GetInternetConnectionProfile()
+    if (-not $profil) { throw "Le PC n'a pas de connexion Internet : rien à partager." }
+    $tm = [Windows.Networking.NetworkOperators.NetworkOperatorTetheringManager]::CreateFromConnectionProfile($profil)
+    $etat = { if ("$($tm.TetheringOperationalState)" -eq 'On') { 'activé' } else { 'désactivé' } }
+    $avant = & $etat
+    if ($valeur -and $valeur -ne 'etat') {
+        $op = if (OnOff $valeur) { $tm.StartTetheringAsync() } else { $tm.StopTetheringAsync() }
+        $r = Asynchrone $op ([Windows.Networking.NetworkOperators.NetworkOperatorTetheringOperationResult])
+        if ("$($r.Status)" -ne 'Success') { throw "Windows a refusé : $($r.Status) $($r.AdditionalErrorMessage)" }
+        Start-Sleep -Milliseconds 800
+        Rapport "Point d'accès mobile" $avant (& $etat)
+    } else { "Point d'accès mobile : $avant" }
+    if ((& $etat) -eq 'activé') {
+        $cfg = $tm.GetCurrentAccessPointConfiguration()
+        "Nom du réseau (à choisir sur le téléphone) : $($cfg.Ssid)"
+        "Mot de passe : $($cfg.Passphrase)"
+        "Appareils connectés : $($tm.ClientCount) / $($tm.MaxClientCount)"
+    }
+}
+
 function Aide {
 @"
 Usage : parametres.ps1 <action> [valeur] [option]      (toutes les actions vérifient le résultat)
@@ -137,6 +166,7 @@ APPAREILS
 RÉSEAU
   wifi <on|off|etat>                 mode-avion <on|off|etat>          wifi-reseaux
   wifi-connecter "Nom du réseau"     wifi-deconnecter
+  point-acces <on|off|etat>          (le PC partage sa connexion : un téléphone peut s'y connecter)
 PERSONNALISATION
   theme <sombre|clair|etat>          transparence <on|off>            fond-ecran "C:\chemin\image.jpg"
   barre-alignement <gauche|centre>   barre-recherche <masquer|icone|boite>
@@ -241,6 +271,7 @@ switch -regex ($Action.ToLower()) {
 
   '^bluetooth$'  { Radio 'Bluetooth' $Valeur }
   '^wifi$'       { Radio 'WiFi' $Valeur }
+  '^(point-acces|point-d-acces|hotspot|partage-connexion)$' { PointAcces $Valeur }
   '^mode-avion$' {
     if (-not $Valeur -or $Valeur -eq 'etat') { @(Radios) | ForEach-Object { "$($_.Kind) : $($_.State)" }; break }
     $cible = if (OnOff $Valeur) { 'Off' } else { 'On' }   # mode avion ON = radios OFF

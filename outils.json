@@ -6,7 +6,7 @@
       "fiche": "parametres-windows",
       "description": "Change ou lit UN réglage de Windows, puis montre « Avant -> Après ». Exemples (action valeur) : luminosite 40 | volume +10 | volume 50 | muet on | theme sombre | bluetooth off | wifi etat | mode-avion on | veille 0 | ecran-extinction 5 | notifications off | barre-alignement gauche | souris-vitesse 15 | demarrage liste | webcam off | ouvrir \"éclairage nocturne\" | etat. « Ouvre les paramètres de X » ou « ouvre la page X » = action ouvrir avec valeur X (ex. ouvrir bluetooth), jamais etat. N'utilise PAS cet outil pour installer un logiciel, ni pour la mise en veille toute la nuit (outil mise_en_veille).",
       "parametres": {
-        "action": { "type": "string", "description": "le nom exact du réglage, choisi dans la liste. Ex. « baisse le son » -> volume ; « mode sombre » -> theme ; « coupe le wifi » -> wifi.", "enum": ["luminosite", "volume", "muet", "ecran-extinction", "veille", "mode-alimentation", "notifications", "presse-papiers", "bluetooth", "souris-vitesse", "souris-boutons", "molette-lignes", "imprimante", "wifi", "mode-avion", "wifi-reseaux", "wifi-connecter", "wifi-deconnecter", "theme", "transparence", "fond-ecran", "barre-alignement", "barre-recherche", "widgets", "vue-taches", "secondes-horloge", "icones-bureau", "extensions", "fichiers-caches", "redemarrer-explorateur", "demarrage", "fuseau", "format-regional", "mode-jeu", "localisation", "webcam", "micro", "ouvrir", "etat", "liste"] },
+        "action": { "type": "string", "description": "le nom exact du réglage, choisi dans la liste. Ex. « baisse le son » -> volume ; « mode sombre » -> theme ; « coupe le wifi » -> wifi ; « point d'accès mobile, partage de connexion pour le téléphone » -> point-acces.", "enum": ["luminosite", "volume", "muet", "ecran-extinction", "veille", "mode-alimentation", "notifications", "presse-papiers", "bluetooth", "souris-vitesse", "souris-boutons", "molette-lignes", "imprimante", "wifi", "mode-avion", "wifi-reseaux", "wifi-connecter", "wifi-deconnecter", "point-acces", "theme", "transparence", "fond-ecran", "barre-alignement", "barre-recherche", "widgets", "vue-taches", "secondes-horloge", "icones-bureau", "extensions", "fichiers-caches", "redemarrer-explorateur", "demarrage", "fuseau", "format-regional", "mode-jeu", "localisation", "webcam", "micro", "ouvrir", "etat", "liste"] },
         "valeur": { "type": "string", "description": "la valeur, sans phrase : on | off | etat | un nombre (40) | +10 | -10 | sombre | clair | gauche | centre | liste | le nom de la page pour ouvrir. Ex. « monte le son de 10 » -> +10 ; « luminosité à 40 % » -> 40 ; « affiche les extensions des fichiers » -> on ; « le wifi est-il activé ? » -> etat. Laisse vide si action vaut etat ou liste." }
       },
       "requis": ["action"],
@@ -81,7 +81,50 @@
       "requis": ["quoi"],
       "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\trouver-sur-pc.ps1", "{quoi}", "-Ouvrir"],
       "modifie_pc": true,
-      "ouvre_seulement": true
+      "ouvre_seulement": true,
+      "contraire_si": "(?i)^(?:(?!\\b(ouvr|lance|d[eé]marr|relance)).)*\\b(ferme[rsz]?|fermes|quitte[rsz]?|arr[eê]te[rsz]?|tue[rsz]?|stoppe[rsz]?|kill)\\b"
+    },
+    {
+      "nom": "fermer_programme",
+      "fiche": "fermer-programme",
+      "description": "FERME un programme ouvert par son nom (fautes de frappe tolérées), comme un clic sur la croix, puis vérifie qu'il ne tourne plus ; ou liste les programmes ouverts. Refuse les programmes dont Windows a besoin. Exemples (action nom) : « ferme Firefox » -> fermer firefox | « quitte le navigateur ferfox » -> fermer ferfox | « ferme Word » -> fermer word | « quels programmes sont ouverts ? » -> liste. N'utilise PAS cet outil pour éteindre le PC, couper le son ou arrêter un téléchargement.",
+      "parametres": {
+        "action": { "type": "string", "enum": ["fermer", "liste"], "description": "fermer = fermer le programme nommé ; liste = voir les programmes ouverts sans rien fermer" },
+        "nom": { "type": "string", "description": "le nom du programme, 1 ou 2 mots, tel que l'utilisateur l'a écrit, sans verbe. Ex. « tu peux fermer le navigateur Firefox stp » -> firefox ; « quitte steam » -> steam. Vide pour liste." }
+      },
+      "requis": ["action"],
+      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{fiches}\\fermer-programme\\fermer.ps1", "{action}", "{nom}"],
+      "modifie_pc": true,
+      "lecture_si": "^liste",
+      "contraire_si": "(?i)\\b(ouvr\\w*|lance[rsz]?|d[eé]marre[rsz]?|relance[rsz]?)\\b"
+    },
+    {
+      "nom": "site_local",
+      "fiche": "site-local",
+      "description": "Lance, relance, arrête un site web local DÉJÀ installé (un projet du dossier Projets, comme oOTA-v2) ou dit s'il marche : base de données, serveur, puis page et ressources testées, puis ouverture dans le navigateur. Exemples (action projet) : « lance mon site oota-v2 » -> lancer oota-v2 | « le site ne répond plus, relance-le » -> lancer oota-v2 | « est-ce que mon site marche ? » -> etat oota-v2 | « arrête mon site » -> arreter oota-v2. N'utilise PAS cet outil pour installer ou réparer un projet (fiche installer-un-projet), ni pour un site d'Internet.",
+      "parametres": {
+        "action": { "type": "string", "enum": ["etat", "lancer", "arreter"], "description": "etat = dire s'il marche, sans rien changer ; lancer = le lancer (ou le relancer s'il répond mal) ; arreter = l'arrêter" },
+        "nom": { "type": "string", "description": "le nom du projet tel que l'utilisateur l'écrit (ex. oota-v2) ; vide s'il dit seulement « mon site »" }
+      },
+      "requis": ["action"],
+      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\site-local.ps1", "{action}", "{nom}"],
+      "modifie_pc": true,
+      "lecture_si": "^etat\\b"
+    },
+    {
+      "nom": "ranger_photos",
+      "fiche": "ranger-photos",
+      "description": "Trie des photos et vidéos dans une COPIE rangée par année, mois, contexte (nom du dossier d'origine) et lieu (GPS des photos), sépare les images d'Internet et copie les doublons une seule fois. L'original n'est jamais modifié. Toujours simuler d'abord, puis copier si l'utilisateur est d'accord. Exemples (action dossier) : « trie mes photos du dossier C:\\Photos » -> simuler C:\\Photos | « vas-y range-les » (après une simulation) -> copier C:\\Photos | « organise mes images » -> simuler mes images. N'utilise PAS cet outil pour ranger d'autres fichiers (documents, téléchargements) ni pour chercher des doublons sans trier (fiche trier-dossier-doublons).",
+      "parametres": {
+        "action": { "type": "string", "enum": ["simuler", "copier"], "description": "simuler = montrer le plan sans rien copier (toujours en premier) ; copier = faire la copie triée, seulement après une simulation et l'accord de l'utilisateur" },
+        "dossier": { "type": "string", "description": "le chemin complet du dossier de photos donné par l'utilisateur (ex. C:\\<ancien-PC>\\photos), ou « mes images » pour le dossier Images de Windows" },
+        "vers": { "type": "string", "description": "seulement si l'utilisateur choisit où mettre la copie triée : chemin complet ; sinon vide (copie à côté : « <dossier> - TRIÉES »)" }
+      },
+      "requis": ["action", "dossier"],
+      "commande": ["python", "-E", "-P", "{projet}\\outils\\ranger-photos.py", "{action}", "{dossier}", "{vers}"],
+      "modifie_pc": true,
+      "lecture_si": "^simuler\\b",
+      "confirmer_apres_simulation": true
     },
     {
       "nom": "localiser",
@@ -95,7 +138,8 @@
       "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\localiser.ps1", "-Quoi", "{quoi}", "-Action", "{action}"],
       "modifie_pc": true,
       "ouvre_seulement": true,
-      "lecture_si": "trouver$"
+      "lecture_si": "trouver$",
+      "contraire_si": "(?i)^(?:(?!\\b(ouvr|lance|d[eé]marr|relance)).)*\\b(ferme[rsz]?|fermes|quitte[rsz]?|arr[eê]te[rsz]?|tue[rsz]?|stoppe[rsz]?|kill)\\b"
     },
     {
       "nom": "chercher_sur_pc",

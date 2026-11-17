@@ -17,8 +17,20 @@ $commun = @('--accept-source-agreements', '--disable-interactivity')
 function Nettoyer($lignes) { $lignes | ForEach-Object { "$_" } | Where-Object { $_ -match '\w' -and $_ -notmatch '^[\s\-\\|/█▒■]+$' } }
 
 if ($Rechercher) {
-    Nettoyer (winget search $Rechercher --source winget @commun 2>&1) | Select-Object -First 12
-    "`nÉtape suivante : installer.ps1 -Installer `"<Id de la 2e colonne>`" (choisis l'éditeur officiel)."
+    $r = @(Nettoyer (winget search $Rechercher --source winget @commun 2>&1))
+    $rien = ($r -join ' ') -match 'Aucun package|No package'
+    if (-not $rien) { $r | Select-Object -First 12 }
+    # 17/11/2026 : winget ne cherche que des NOMS (« un lecteur vidéo » -> rien). Pour un usage décrit en plusieurs mots, ou si
+    # rien n'est trouvé, le catalogue winget d'oOTA (étiquettes + sens des 16 000 logiciels) propose des logiciels qui conviennent.
+    $catalogue = Join-Path $env:USERPROFILE 'Desktop\All projects\Assistant oOTA\outils\catalogue-winget.py'
+    $py = (Get-Command python -ErrorAction SilentlyContinue).Source
+    if (($rien -or ($Rechercher.Trim() -split '\s+').Count -ge 2) -and $py -and (Test-Path $catalogue)) {
+        $env:PYTHONIOENCODING = 'utf-8'
+        ""; & $py -I $catalogue $Rechercher
+        exit 0
+    }
+    if ($rien) { "Rien trouvé pour « $Rechercher ». Essaie un autre nom, ou décris l'usage (ex. « lecteur vidéo »)."; exit 0 }
+    "`nÉtape suivante : installer.ps1 -Installer `"<Id>`" (choisis l'éditeur officiel)."
     exit 0
 }
 

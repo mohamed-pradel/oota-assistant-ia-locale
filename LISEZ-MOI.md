@@ -10,7 +10,7 @@ Installé le 09/11/2026. Tout est gratuit et local, sans abonnement.
 | Raccourci | Rôle |
 |---|---|
 | **oOTA (super IA)** | l'assistant : il choisit tout seul qui répond |
-| **oOTA à la voix** | parler à oOTA au micro, réponse lue à voix haute, hors ligne : commencer la phrase par « oOTA » (16/11/2026). Dans un terminal : `oota-voix` (Entrée pour parler) |
+| **oOTA à la voix** | parler à oOTA au micro, réponse lue à voix haute, hors ligne : commencer la phrase par « oOTA » (16/11/2026). Dans un terminal : `oota-voix` (Entrée pour parler). **Depuis le 17/11, la conversation `oota` écoute aussi directement** : micro ouvert à chaque « Toi : », on parle ou on tape, sans dire « oOTA » ; `!micro` coupe / rouvre |
 | **Entretien maintenant** | journal des échecs, index des documents, sauvegarde |
 | **Banc d'essai** | mesurer oOTA, ses outils et Goose |
 | **Journal des échecs** | ce qui a raté ces 7 derniers jours |

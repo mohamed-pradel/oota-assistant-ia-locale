@@ -1,4 +1,4 @@
-﻿# Consignes importantes de l'utilisateur
+# Consignes importantes de l'utilisateur
 
 À lire au début de chaque session de travail sur oOTA (Claude Code ou une autre IA).
 Chaque consigne importante de l'utilisateur est notée ici, avec sa date. **Si on ne sait pas si une consigne est assez importante pour être notée, on lui demande.**
@@ -35,3 +35,7 @@ Chaque consigne importante de l'utilisateur est notée ici, avec sa date. **Si o
 - **(13/11/2026) oOTA doit garder le sujet de la conversation**, sinon elle « part dans des délires ». Une relance (« tu as pu voir ? ») ou une suite (« …dessus ») porte sur ce dont on parlait juste avant, jamais sur une vieille demande.
   - Pourquoi : conversation du 13/11 à 18 h 16 : « lance le jeu », « tu as pu voir ? » → elle reparlait des dépôts Git (session Goose qui gardait toutes les vieilles demandes).
 - **(12/11/2026) Les modèles** : qwen3:8b pour les vraies questions, le 4B seulement pour les questions très simples. Le juge relit seulement le 4B, avec une seule reprise par le 8B (pas de juge plus gros).
+- **(17/11/2026) Tout ce qu'oOTA fait sur le PC est vérifié, pas seulement ce qu'elle dit.** Après chaque outil, un juge contrôle que l'action correspond à la demande ; sinon oOTA passe seule à Goose, sans attendre que l'utilisateur la corrige. Elle ne dit jamais « c'est fait » sans l'avoir fait.
+  - Pourquoi : l'utilisateur, 17/11 : « je vais pas revenir vers toi à chaque fois », « il faut activer le juge sur les actions », « qu'elle se débrouille et agisse d'elle-même sans être corrigée toutes les deux secondes ». L'outil des réglages avait affiché tous les réglages pour « enregistre ces actions », sans aucun contrôle.
+- **(17/11/2026) Rien de ce qui existait avant ne se supprime, ne se déplace ni ne se renomme sans l'accord de l'utilisateur.** Quand Goose veut le faire, une fenêtre « oOTA demande ta permission » s'affiche sur l'écran et y reste jusqu'au clic ; elle montre la demande faite à oOTA qui l'a déclenchée. Chaque fenêtre et la réponse sont notées (%LOCALAPPDATA%\oOTA\permissions.jsonl, outils\permissions.ps1).
+  - Pourquoi : l'utilisateur, 17/11 : « pourquoi Goose me fait supprimer des choses ? » ; en essai, Goose avait supprimé le dossier de photos à ranger, renommé les originaux et mis des copies dans Images. Un outil qui montre un plan (« je lance la copie ? ») attend sa réponse : il ne passe jamais à l'action dans le même tour.

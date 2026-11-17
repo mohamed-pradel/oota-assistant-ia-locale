@@ -26,7 +26,7 @@ Get-Content "C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\equipe\j
 
 ## Étape 4 — Tester le modèle (environ 1 min)
 ```powershell
-python -I "C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\equipe\oota_equipe.py" --tester-modele NOM
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\outils\tester-modele.ps1" -Modele NOM
 ```
 La ligne affichée donne la vitesse (tokens/s) et le placement (% GPU / % CPU).
 
