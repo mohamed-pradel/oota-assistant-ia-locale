@@ -157,6 +157,14 @@ class CarnetPlusieursSources(unittest.TestCase):
         for q in ("éteindre l'ordinateur dans une heure", "ouvrir les réglages du son", "voir mon adresse ip", "installer vlc"):
             self.assertFalse(cc.est_probleme(q), q)
 
+    def test_expressions_et_pluriels(self):
+        # 17/11 (n°49) : « droits d'accès » = permissions, « point d'accès » = hotspot ; « accès » seul n'est plus « hotspot »
+        self.assertEqual(cc.mots(cc.expressions("changer les droits d'accès d'un dossier")), ['changer', 'droits', 'dossier'])
+        self.assertIn('hotspot', cc.mots(cc.expressions("ouvrir le point d'accès mobile")))
+        self.assertNotIn('hotspot', cc.SYNONYMES['acces'])
+        # « Displays » dans la page répond à « display » de la question ; « access » et « class » gardés tels quels
+        self.assertEqual(cc.avec_singuliers({'displays', 'access', 'os'}), {'displays', 'display', 'access', 'os'})
+
     def test_tldr_prioritaire_et_source_ajoutee(self):
         dossier = tempfile.mkdtemp()
         ancien_carnet, anciennes_sources = cc.CARNET, cc.SOURCES
@@ -200,6 +208,28 @@ class CatalogueWinget(unittest.TestCase):
     def test_versions_de_test_ecartees_sauf_si_demandees(self):
         self.assertEqual(self.ids('navigateur internet'), ['Brave.Brave'])
         self.assertIn('Brave.Brave.Nightly', self.ids('navigateur nightly'))
+
+    def test_popularite_rapprochee_par_le_nom(self):
+        cat = [dict(p) for p in CATALOGUE] + [{'id': 'clsid2.mpc-hc', 'nom': 'MPC-HC', 'moniker': 'mpc-hc', 'tags': ['player', 'video'], 'versions': 80}]
+        pop = [{'id': 'vlc', 'titre': 'VLC media player', 'telechargements': 22000000},
+               {'id': 'mpc-hc', 'titre': 'MPC-HC', 'telechargements': 140000},
+               {'id': '7zip.install', 'titre': '7-Zip (Install)', 'telechargements': 45000000}]
+        self.assertEqual(cw.ajouter_popularite(cat, pop), 3)
+        par_id = {p['id']: p.get('telechargements') for p in cat}
+        self.assertEqual(par_id['VideoLAN.VLC'], 22000000)
+        self.assertEqual(par_id['7zip.7zip'], 45000000)   # « 7zip.install » -> 7zip
+        self.assertIsNone(par_id['Truc.Lecteur'])
+
+    def test_logiciel_tres_telecharge_passe_devant(self):
+        # 17/11 : « lecteur vidéo » donnait MPC-HC (80 versions publiées) avant VLC ; avec les téléchargements, VLC d'abord
+        cat = [dict(p) for p in CATALOGUE if p['id'] != 'Truc.Lecteur'] + [
+            {'id': 'clsid2.mpc-hc', 'nom': 'MPC-HC', 'moniker': 'mpc-hc', 'tags': ['media-player', 'video', 'video-player'], 'versions': 80}]
+        cat[0]['versions'] = 15
+        sans = [p['id'] for p in cw.chercher('lecteur vidéo', 2, cat, {})]
+        self.assertEqual(sans[0], 'clsid2.mpc-hc')
+        cw.ajouter_popularite(cat, [{'id': 'vlc', 'titre': 'VLC media player', 'telechargements': 22000000},
+                                    {'id': 'mpc-hc', 'titre': 'MPC-HC', 'telechargements': 140000}])
+        self.assertEqual(cw.chercher('lecteur vidéo', 2, cat, {})[0]['id'], 'VideoLAN.VLC')
 
     def test_mots_inutiles_seuls_rien(self):
         self.assertEqual(self.ids('installer un logiciel'), [])

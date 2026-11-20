@@ -60,5 +60,11 @@
   {"f":"actualite","q":"Quel temps fera-t-il demain ?","ok":"°|degr|pluie|soleil|nuag|m[ée]t[ée]o|temp[ée]rature"},
   {"f":"actualite","q":"Qui est le président de la République française ?","ok":"Macron"},
   {"f":"technique","q":"Pourquoi es-tu bloqué ?","ok":"Ollama|erreur|not[ée]"},
-  {"f":"technique","q":"c'est quoi l'erreur ?","ok":"Ollama|erreur"}
+  {"f":"technique","q":"c'est quoi l'erreur ?","ok":"Ollama|erreur"},
+  {"f":"expert-maths","q":"Un train part de Paris à 14 h à 120 km/h vers Lyon (465 km). Un autre part de Lyon à 15 h à 150 km/h vers Paris. À quelle heure se croisent-ils ? Raisonne pas à pas.","ok":"16\\s?h\\s?1[67]|16:1[67]","lent":true},
+  {"f":"expert-maths","q":"Résous pas à pas l'équation 2x² - 3x - 12 = 0","ok":"3[,.]3|1[,.]8|105","lent":true},
+  {"f":"expert-maths","q":"Je place 2 000 € à 3 % d'intérêts composés par an. Combien j'aurai au bout de 10 ans ? Explique le calcul pas à pas.","ok":"2\\s?68[78]","lent":true},
+  {"f":"expert-explication","q":"Explique-moi en détail ce qu'est l'hégire et pourquoi elle est importante","ok":"M[ée]dine|Yathrib","lent":true},
+  {"f":"expert-explication","q":"Explique en détail la différence entre la fission et la fusion nucléaire","ok":"noyau|atome","lent":true},
+  {"f":"expert-explication","q":"Explique en détail comment fonctionne la mémoire vive d'un ordinateur et en quoi elle diffère d'un disque dur","ok":"volatil|effac|alimentation|coupure","lent":true}
 ]

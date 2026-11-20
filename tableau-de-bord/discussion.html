@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>oOTA · discussion</title>
+<link rel="icon" type="image/svg+xml" href="/logo.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght,SOFT,WONK@9..144,400..700,0..100,0..1&family=Manrope:wght@400..800&display=swap">
+<script>try { const t = new URLSearchParams(location.search).get('theme') || localStorage.getItem('oota-theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<style>
+/* Même design que le tableau de bord (page.html) : crème, turquoise, encre, arrondis en feuille. */
+:root {
+  --cream: #ffefd2; --turquoise: #00ffe7;
+  --bg: #fffaf1; --surface: #ffffff; --surface-2: #fff3dd;
+  --ink: #1c1a2e; --ink-2: #57546d; --ink-3: #8a87a0;
+  --line: rgb(28 26 46 / 0.12); --accent: #00a99a; --accent-ink: #ffffff; --danger: #c0392b;
+  --signature: linear-gradient(160deg, var(--cream) 60%, rgb(0 255 231 / 0.32));
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --leaf: 0.6rem 1.6rem; --leaf-flip: 1.6rem 0.6rem;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12111f; --surface: #1b1a2c; --surface-2: #232138;
+    --ink: #f6efe2; --ink-2: #bdb8d0; --ink-3: #8f8aa8;
+    --line: rgb(255 239 210 / 0.12); --accent: #2ef2dc; --accent-ink: #12111f; --danger: #e0533f;
+    --signature: linear-gradient(160deg, #1d1b31 55%, rgb(0 255 231 / 0.18));
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12111f; --surface: #1b1a2c; --surface-2: #232138;
+  --ink: #f6efe2; --ink-2: #bdb8d0; --ink-3: #8f8aa8;
+  --line: rgb(255 239 210 / 0.12); --accent: #2ef2dc; --accent-ink: #12111f; --danger: #e0533f;
+  --signature: linear-gradient(160deg, #1d1b31 55%, rgb(0 255 231 / 0.18));
+  color-scheme: dark;
+}
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+.page { max-width: 900px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; padding: 20px 16px 0; }
+header { display: flex; align-items: center; gap: 14px; padding: 16px 20px; background: var(--signature); border-radius: var(--leaf); border: 1px solid var(--line); }
+header img { width: 44px; height: 44px; }
+header h1 { margin: 0; font-family: var(--font-display); font-size: 1.6rem; font-weight: 650; }
+header h1 small { font-weight: 400; color: var(--ink-2); font-size: 1rem; }
+header p { margin: 0; color: var(--ink-2); font-size: 0.9rem; }
+header nav { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
+.lien, button.lien { font: inherit; font-size: 0.85rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; text-decoration: none; }
+.lien:hover { border-color: var(--accent); }
+#fil { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 22px 0 12px; }
+.vide { color: var(--ink-3); text-align: center; margin: 40px 0; }
+.vide b { display: block; font-family: var(--font-display); font-size: 1.3rem; color: var(--ink-2); font-weight: 500; margin-bottom: 6px; }
+.msg { max-width: 82%; padding: 12px 16px; border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.moi { align-self: flex-end; background: var(--accent); color: var(--accent-ink); border-color: transparent; border-radius: var(--leaf-flip); }
+.msg.oota { align-self: flex-start; background: var(--surface); border-radius: var(--leaf); }
+.msg.oota strong { color: var(--accent); }
+.msg code { font-family: Consolas, monospace; font-size: 0.9em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
+.travail { align-self: flex-start; max-width: 82%; background: var(--surface-2); border: 1px dashed var(--line); border-radius: var(--leaf); padding: 10px 14px; color: var(--ink-2); font-size: 0.9rem; }
+.travail .etat { display: flex; align-items: center; gap: 8px; }
+.point { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite; }
+@keyframes pulse { 50% { opacity: 0.25; } }
+details { margin-top: 8px; }
+details summary { cursor: pointer; color: var(--ink-3); font-size: 0.82rem; }
+details pre { max-height: 260px; overflow: auto; font-size: 0.78rem; white-space: pre-wrap; background: var(--surface); padding: 8px; border-radius: 8px; border: 1px solid var(--line); }
+form { position: sticky; bottom: 0; display: flex; gap: 10px; padding: 12px 0 18px; background: linear-gradient(transparent, var(--bg) 30%); }
+textarea { flex: 1; resize: none; font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--leaf); padding: 12px 16px; min-height: 52px; max-height: 180px; }
+textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.envoyer { font: inherit; font-weight: 700; background: var(--accent); color: var(--accent-ink); border: 0; border-radius: var(--leaf-flip); padding: 0 22px; cursor: pointer; }
+button.envoyer:disabled { opacity: 0.45; cursor: wait; }
+.erreur { color: var(--danger); font-size: 0.88rem; text-align: center; }
+@media (max-width: 560px) { header { flex-wrap: wrap; } header nav { margin-left: 0; } .msg, .travail { max-width: 100%; } }
+@media (prefers-reduced-motion: reduce) { .point { animation: none; } }
+</style>
+</head>
+<body>
+<div class="page">
+  <header>
+    <img src="/logo.svg" alt="">
+    <div>
+      <h1>oOTA <small>· discussion</small></h1>
+      <p>Écris à oOTA comme dans sa fenêtre : elle choisit ses outils et agit avec ses garde-fous.</p>
+    </div>
+    <nav>
+      <a class="lien" href="/">Tableau de bord</a>
+      <button class="lien" id="oublier" type="button" title="Commencer une nouvelle conversation (oOTA oublie cette discussion-ci)">Nouvelle discussion</button>
+    </nav>
+  </header>
+  <main id="fil" aria-live="polite"></main>
+  <p class="erreur" id="erreur" hidden></p>
+  <form id="form">
+    <textarea id="texte" rows="1" placeholder="Ta demande… (Entrée pour envoyer, Maj+Entrée pour aller à la ligne)" aria-label="Ta demande"></textarea>
+    <button class="envoyer" id="envoyer" type="submit">Envoyer</button>
+  </form>
+</div>
+<script>
+const fil = document.getElementById('fil'), texte = document.getElementById('texte'), bouton = document.getElementById('envoyer'), erreur = document.getElementById('erreur');
+let dernierRendu = '';
+
+function echapper(t) { return t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+function miseEnForme(t) {   // un peu de Markdown : **gras** et `code`
+  return echapper(t).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`\n]+)`/g, '<code>$1</code>');
+}
+// Lignes de travail d'oOTA (sortie de sa fenêtre) : on garde celles qui disent ce qu'elle fait
+function etapes(sortie) {
+  return sortie.split(/\r?\n/).map(l => l.trim()).filter(l => /^\(|^oOTA lance|^⚠|^…|^→/.test(l)).slice(-4);
+}
+function rendre(etat) {
+  const t = etat.travail, messages = etat.fil || [];
+  const cle = JSON.stringify([messages.length, t && t.id, t && t.fini, t && t.secondes, t && t.sortie.length]);
+  if (cle === dernierRendu) return; dernierRendu = cle;
+  let html = '';
+  if (!messages.length && !t) html = '<div class="vide"><b>Bonjour, mon capitaine.</b>Pose une question ou demande une action sur le PC.</div>';
+  for (const m of messages) html += `<div class="msg ${m.role === 'user' ? 'moi' : 'oota'}">${miseEnForme(m.texte || '')}</div>`;
+  if (t && !t.fini) {
+    const derniereQ = messages.filter(m => m.role === 'user').slice(-1)[0];
+    if (!derniereQ || derniereQ.texte !== t.texte) html += `<div class="msg moi">${miseEnForme(t.texte)}</div>`;
+    const ets = etapes(t.sortie);
+    html += `<div class="travail"><div class="etat"><span class="point"></span>oOTA travaille… ${t.secondes} s</div>` +
+            (ets.length ? `<div>${ets.map(echapper).join('<br>')}</div>` : '') +
+            `<details><summary>tout voir</summary><pre>${echapper(t.sortie.slice(-6000))}</pre></details></div>`;
+  }
+  fil.innerHTML = html;
+  bouton.disabled = !!(t && !t.fini);
+  window.scrollTo({ top: document.body.scrollHeight });
+}
+async function suivre() {
+  try {
+    const r = await fetch('/suivi', { cache: 'no-store' });
+    if (!r.ok) throw new Error('serveur ' + r.status);
+    rendre(await r.json()); erreur.hidden = true;
+  } catch (e) { erreur.textContent = 'Le tableau de bord ne répond plus (' + e.message + '). Relance oOTA.'; erreur.hidden = false; }
+}
+async function envoyer(ev) {
+  ev.preventDefault();
+  const t = texte.value.trim(); if (!t) return;
+  bouton.disabled = true;
+  try {
+    const r = await fetch('/demande', { method: 'POST', headers: { 'X-oOTA': 'discussion', 'Content-Type': 'application/json' }, body: JSON.stringify({ texte: t }) });
+    const j = await r.json();
+    if (j.erreur) { erreur.textContent = j.erreur; erreur.hidden = false; bouton.disabled = false; return; }
+    texte.value = ''; texte.style.height = '';
+  } catch (e) { erreur.textContent = 'Envoi impossible : ' + e.message; erreur.hidden = false; bouton.disabled = false; }
+  suivre();
+}
+document.getElementById('form').addEventListener('submit', envoyer);
+texte.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!bouton.disabled) envoyer(e); } });
+texte.addEventListener('input', () => { texte.style.height = ''; texte.style.height = Math.min(texte.scrollHeight, 180) + 'px'; });
+document.getElementById('oublier').addEventListener('click', async () => {
+  if (!confirm('Commencer une nouvelle discussion ? oOTA oubliera celle-ci (sa mémoire à long terme reste).')) return;
+  const r = await fetch('/oublier', { method: 'POST', headers: { 'X-oOTA': 'discussion' } });
+  if (!r.ok) { erreur.textContent = 'oOTA travaille encore : attends la fin.'; erreur.hidden = false; }
+  dernierRendu = ''; suivre();
+});
+suivre(); setInterval(suivre, 1000); texte.focus();
+</script>
+</body>
+</html>

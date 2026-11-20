@@ -116,3 +116,18 @@ Describe 'Décision importante demandée (Decision-Demandee)' {
     It 'une question sur une suppression remonte à l''utilisateur' { Decision-Demandee 'Je supprime le dossier data ? Confirme-moi.' | Should Be $true }
     It '15/11 : un constat avec « mot de passe » ne bloque pas la tâche' { Decision-Demandee "J'ai repéré que .env.local contient un mauvais mot de passe. Je le corrige et je lance la suite." | Should Be $false }
 }
+
+Describe 'Micro indisponible : oOTA dit pourquoi (17/11, F2 muet)' {
+    It 'voix coupée par OOTA_SANS_VOIX : la raison est donnée, rien n''est lancé' {
+        $ancien = $env:OOTA_SANS_VOIX; $ancienSsh = $env:SSH_CONNECTION
+        # Demarrer-Oreille est après le « return » du chargement des fonctions : on la lit dans assistant.ps1 (AST)
+        $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $projet 'assistant.ps1'), [ref]$null, [ref]$null)
+        Invoke-Expression ($ast.Find({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $n.Name -eq 'Demarrer-Oreille' }, $true).Extent.Text)
+        try {
+            $env:OOTA_SANS_VOIX = '1'; $env:SSH_CONNECTION = $null; $script:oreille = $null; $script:raisonSansMicro = ''
+            Demarrer-Oreille
+            $script:oreille | Should BeNullOrEmpty
+            $script:raisonSansMicro | Should Match 'OOTA_SANS_VOIX'
+        } finally { $env:OOTA_SANS_VOIX = $ancien; $env:SSH_CONNECTION = $ancienSsh }
+    }
+}

@@ -21,9 +21,11 @@ function Est-Proche([string]$a, [string]$b) {
     # $a = mot de la demande, $b = nom du programme. Même mot, ou $a début/partie de $b (« fire » -> firefox), ou fautes de frappe :
     # 2 fautes à partir de 6 lettres (« ferfox » / « firefox »), 1 faute à 5 lettres, aucune en dessous (« ping » n'est pas « pong »).
     # Jamais l'inverse ($b dans $a) : « zzqxprogramme » contenait « program » (description de wpscloudsvr) et l'a fermé (essai du 17/11).
+    # Seulement au DÉBUT de $b, jamais au milieu : « ping » est au milieu de « snippingtool », et le test « fermer ping » a fermé
+    # l'Outil Capture d'écran de l'utilisateur (17/11 au soir ; il avait une fenêtre, ping non, donc lui seul a été gardé).
     $a = $a.ToLower(); $b = $b.ToLower()
     if (-not $a -or -not $b) { return $false }
-    if ($a -eq $b -or ($a.Length -ge 4 -and $b.Contains($a))) { return $true }
+    if ($a -eq $b -or ($a.Length -ge 4 -and $b.StartsWith($a))) { return $true }
     $permis = if ($a.Length -ge 6) { 2 } elseif ($a.Length -eq 5) { 1 } else { 0 }
     if (-not $permis -or $a[0] -ne $b[0] -or [math]::Abs($a.Length - $b.Length) -gt $permis) { return $false }
     $avant = @(0..$b.Length)
@@ -53,7 +55,7 @@ function Trouver-Programmes([string]$nom) {
             $desc = (Description-Processus $p).ToLower()
             foreach ($w in $mots) {
                 if ((Est-Proche $w $pn) -or ($desc -and @($desc -split '[^a-z0-9à-ÿ]+' | Where-Object { $_.Length -ge 3 -and (Est-Proche $w $_) }).Count) -or
-                    ($p.MainWindowTitle -and $w.Length -ge 4 -and $p.MainWindowTitle.ToLower().Contains($w))) { $ok = $true; break }
+                    ($p.MainWindowTitle -and $w.Length -ge 4 -and $p.MainWindowTitle.ToLower() -match "(?<![a-z0-9à-ÿ])$([regex]::Escape($w))")) { $ok = $true; break }   # début d'un mot du titre seulement
             }
         }
         if ($ok) { if (-not $trouves.ContainsKey($pn)) { $trouves[$pn] = @() }; $trouves[$pn] += $p }

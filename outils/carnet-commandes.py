@@ -58,7 +58,7 @@ SYNONYMES = {
     'mettre': 'update upgrade', 'jour': 'update upgrade', 'mise': 'update', 'version': 'version',
     'telephone': 'android device phone adb', 'application': 'app package application', 'applications': 'app package',
     'capture': 'screenshot screencap capture', 'journal': 'log event', 'journaux': 'log event', 'erreur': 'error',
-    'droits': 'permission access acl', 'permissions': 'permission acl', 'proprietaire': 'owner ownership',
+    'droits': 'permission permissions access acl dacl', 'permissions': 'permission acl', 'proprietaire': 'owner ownership',
     'variable': 'variable environment', 'environnement': 'environment', 'chemin': 'path', 'heure': 'time clock',
     'date': 'date time', 'planifier': 'schedule task', 'registre': 'registry', 'pare': 'firewall', 'feu': 'firewall', 'pare-feu': 'firewall netfirewallrule',
     'depot': 'repository clone', 'branche': 'branch', 'historique': 'history log', 'modifications': 'changes diff status',
@@ -69,17 +69,28 @@ SYNONYMES = {
     'restaurer': 'restore', 'sauvegarder': 'backup save', 'sauvegarde': 'backup', 'libre': 'free available',
     'occupe': 'used usage', 'cloner': 'clone', 'publier': 'push publish', 'recuperer': 'pull fetch download get',
     'logiciel': 'software package install', 'logiciels': 'software package',
-    'dns': 'dns', 'ping': 'ping', 'serveur': 'server', 'contenu': 'content', 'texte': 'text', 'lire': 'read display',
+    'dns': 'dns', 'ping': 'ping', 'serveur': 'server', 'contenu': 'content contents list', 'texte': 'text', 'lire': 'read display',
     # 17/11 (sources en plus : Paramètres, aide PowerShell, adb, dépannage)
     'carte': 'adapter card', 'cartes': 'adapter card', 'parametres': 'settings', 'parametre': 'settings', 'reglages': 'settings', 'reglage': 'settings',
     'activer': 'enable turn on', 'desactiver': 'disable turn off', 'fond': 'background wallpaper', 'store': 'appx store package',
     'partition': 'partition volume', 'partitions': 'partition volume', 'disques': 'disk', 'zip': 'zip archive compress', 'apk': 'apk install app',
-    'acces': 'access hotspot', 'point': 'hotspot', 'partage': 'share sharing hotspot', 'clavier': 'keyboard', 'souris': 'mouse touchpad',
+    'acces': 'access', 'hotspot': 'hotspot', 'partage': 'share sharing hotspot', 'clavier': 'keyboard', 'souris': 'mouse touchpad',
     'notifications': 'notifications', 'luminosite': 'brightness display', 'resolution': 'resolution display', 'langue': 'language',
     'micro': 'microphone', 'camera': 'camera webcam', 'webcam': 'webcam camera', 'antivirus': 'defender security antivirus',
     'echoue': 'fails failed error', 'deconnecte': 'disconnect drop', 'lent': 'slow performance', 'lente': 'slow performance',
     'demarrage': 'startup boot', 'ecouteurs': 'headphones audio', 'casque': 'headset headphones audio', 'hdmi': 'hdmi displayport audio',
+    # 17/11 au soir (idée n°49, ratés du banc) : sens courants qui manquaient. « Windows » = le système d'exploitation (sinon « wsl » passait
+    # devant « ver » / systeminfo) ; « cachés » (fichiers) = hidden, pas « cache » ; « utilise le port » = qui écoute sur ce port ;
+    # « contenu d'une archive » = la liste de ce qu'elle contient ; « droits d'accès » = listes de contrôle d'accès (ACL / DACL).
+    'windows': 'windows operating system os', 'caches': 'hidden', 'cachees': 'hidden', 'cachee': 'hidden', 'masques': 'hidden',
+    'utilise': 'used listening using', 'ecoute': 'listening', 'contenus': 'contents list', 'dacl': 'dacl',
+    'changer': 'change modify set', 'modifier': 'modify change set edit',
 }
+# 17/11 (n°49) : expressions françaises dont le sens n'est pas la somme des mots : remplacées par UN mot avant la recherche.
+# « point d'accès » = hotspot (avant, « accès » seul était traduit « hotspot » et tirait « droits d'accès » vers le Wi-Fi) ;
+# « droits d'accès » = permissions (le mot « accès » seul attirait « partition access path »).
+EXPRESSIONS = [(r"\bpoints? d ?acces\b", 'hotspot'), (r"\bdroits? d ?acces\b", 'droits'), (r"\bpermissions? d ?acces\b", 'droits'),
+               (r"\bversion (de |d )?windows\b", 'version windows systeme')]
 VIDES = set('le la les un une des de du d l a au aux et ou en dans sur pour par avec sans mon ma mes ton ta tes son sa ses ce cette ces qui que quoi comment est sont je tu il on nous vous faire fait'.split())
 # 17/11 : mots de plainte (« ne marche plus ») : aucun sens technique, « marche » -> « work » attirait git (« working tree »)
 VIDES |= set('ne pas plus marche marcher fonctionne veux voudrais peux faut tout temps toujours'.split())
@@ -91,6 +102,18 @@ def sans_accents(t):
 
 def mots(t):
     return [m for m in re.findall(r"[a-z0-9][a-z0-9\-\.]*", sans_accents(t)) if m not in VIDES]
+
+
+def expressions(question):
+    q = sans_accents(question).replace("'", ' ').replace('’', ' ')
+    for motif, mot in EXPRESSIONS:
+        q = re.sub(motif, mot, q)
+    return q
+
+
+def avec_singuliers(ensemble):
+    """Les pages écrivent « Displays », « files » : la question dit « display », « file ». Ajoute le singulier (17/11, n°49)."""
+    return ensemble | {m[:-1] for m in ensemble if len(m) > 3 and m.endswith('s') and not m.endswith('ss')}
 
 
 def lire_page(chemin):
@@ -240,7 +263,7 @@ def cosinus(a, b):
 
 def chercher(question, nb=3, mode='mixte'):
     pages, fichiers_sens = charger_tout()
-    q = mots(question)
+    q = mots(expressions(question))
     probleme = est_probleme(question)
     if not q:
         return 'Donne 2 à 5 mots qui décrivent ce que tu veux faire (ex. « fermer un programme »).'
@@ -254,8 +277,8 @@ def chercher(question, nb=3, mode='mixte'):
     compte = {}
     for p in pages:
         nom = p['cle'].lower()
-        d = set(mots(p['desc'] + ' ' + p.get('en', '')))
-        e = set(mots(' '.join(x[0] + ' ' + x[1] for x in p['ex'])))
+        d = avec_singuliers(set(mots(p['desc'] + ' ' + p.get('en', ''))))
+        e = avec_singuliers(set(mots(' '.join(x[0] + ' ' + x[1] for x in p['ex']))))
         fiches.append((p, nom, d, e))
         if p['plateforme'] == 'depannage':
             continue   # 17/11 : les longs articles de dépannage gonflaient le compte des mots (shutdown, time…) et cachaient les commandes

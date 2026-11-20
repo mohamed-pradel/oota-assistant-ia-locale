@@ -1,6 +1,6 @@
 ---
 name: mesurer-fichiers
-description: "Questions chiffrées sur des fichiers : combien, le plus gros, le plus récent, taille d'un dossier (« combien de photos dans… »)."
+description: "Questions chiffrées sur des fichiers : combien, le plus gros, le plus récent, taille d'un dossier ou plus gros fichiers de tout l'ordinateur (« combien de photos dans… »)."
 ---
 
 # Mesurer des fichiers et des dossiers (lecture seule)
@@ -10,7 +10,8 @@ Le script calcule lui-même les chiffres : ne les calcule pas de tête et n'écr
 ## Étapes
 
 1. Choisis les paramètres :
-   - `-Dossier` : un nom courant (Téléchargements, Images, Bureau, Documents, Vidéos, Musique, projet oOTA) ou le chemin complet.
+   - `-Dossier` : un nom courant (Téléchargements, Images, Bureau, Documents, Vidéos, Musique, projet oOTA), `ordinateur` pour tout le PC, ou le chemin complet.
+     Une question sur tout le PC (« sur mon ordinateur ») = UN appel avec `-Dossier ordinateur`, pas un appel par dossier : le script parcourt lui-même tous les disques (`plus-gros` ou `taille`).
    - `-Filtre` : `*.md`, `*.pdf`… ou une catégorie : `photos`, `videos`, `musiques`, `documents`, `tout`.
    - `-Operation` : `compter`, `plus-gros`, `plus-recent`, `plus-ancien`, `taille`, `lister`.
    - `-SousDossiers` : `non` si la question dit « directement dans », sinon `oui`.

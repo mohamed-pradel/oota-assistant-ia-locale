@@ -22,6 +22,60 @@ $connus = [ordered]@{
     '^(documents?)$' = "$u\Documents"; '^(videos?)$' = "$u\Videos"; '^(musiques?|music)$' = "$u\Music"
     '^((projet )?oota|assistant oota|(le )?projet)$' = $racine; '^(onedrive)$' = "$u\OneDrive"
 }
+function Taille([double]$o) { if ($o -ge 1GB) { '{0:N2} Go' -f ($o / 1GB) } elseif ($o -ge 1MB) { '{0:N1} Mo' -f ($o / 1MB) } elseif ($o -ge 1KB) { '{0:N0} Ko' -f ($o / 1KB) } else { "$o octets" } }
+# filtre (catégorie ou motif), partagé par les deux modes ci-dessous
+$categories = @{
+    'photos' = '\.(jpe?g|png|gif|bmp|heic|webp|tiff?|raw|cr2|nef)$'; 'images' = '\.(jpe?g|png|gif|bmp|heic|webp|tiff?|svg)$'
+    'videos' = '\.(mp4|mkv|avi|mov|wmv|webm|m4v|flv)$'; 'musiques' = '\.(mp3|wav|flac|m4a|ogg|aac|wma)$'
+    'documents' = '\.(pdf|docx?|odt|txt|md|rtf|xlsx?|ods|pptx?|odp|csv)$'
+}
+$f = ($Filtre.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '').ToLower().Trim()
+if ($f -match '^(\.)?([a-z0-9]{1,5})$' -and -not $categories.ContainsKey($f) -and $f -notin 'tout', 'tous') { $f = "*.$($Matches[2])" }   # « md » ou « .md » -> *.md
+function Filtrer($liste) {
+    if ($categories.ContainsKey($f) -or $categories.ContainsKey($f.TrimEnd('s'))) { $re = if ($categories.ContainsKey($f)) { $categories[$f] } else { $categories[$f.TrimEnd('s')] }; return @($liste | Where-Object { $_.Name -match $re }) }
+    if ($f -and $f -notin 'tout', 'tous', '*', '*.*') { return @($liste | Where-Object { $_.Name -like $f }) }
+    return @($liste)
+}
+
+# 0) TOUT l'ordinateur (bilan du 18/11/2026) : « les fichiers les plus volumineux sur mon ordinateur » -> l'outil ne savait viser
+# qu'UN dossier ; le modèle a mesuré la taille de 4 dossiers un par un (7 min) et répondu par des dossiers, pas par des fichiers.
+# Ici, le programme parcourt tous les disques ; robocopy /L (liste sans rien copier) avec une taille minimale : ~20 s pour C:.
+$disques = @()
+if ($norm -match '^(tout )?(l.|mon |le |du )?(ordinateur|ordi|pc|disques?( durs?)?|tout|partout|tous les disques|machine)$') {
+    $disques = @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | Where-Object { $_.Used -gt 0 -and $_.Root -match '^[A-Z]:\\$' } | ForEach-Object { $_.Root })
+} elseif ($d -match '^([A-Za-z]):?\\?$' -or $norm -match '^(disque|lecteur) ([a-z]):?$') {
+    $lettre = if ($d -match '^([A-Za-z]):?\\?$') { $Matches[1] } else { $null }; if (-not $lettre -and $norm -match '^(disque|lecteur) ([a-z])') { $lettre = $Matches[2] }
+    if (Test-Path -LiteralPath "$($lettre.ToUpper()):\") { $disques = @("$($lettre.ToUpper()):\") }
+}
+if ($disques.Count) {
+    Write-Output "Dossier : tout l'ordinateur ($($disques -join ', '), avec les sous-dossiers) ; filtre : $Filtre"
+    switch -Regex ($Operation.ToLower()) {
+        'taille|poids|place' {
+            foreach ($r in $disques) { $p = Get-PSDrive -Name $r.Substring(0, 1); Write-Output "RÉSULTAT : disque $r : $(Taille ([double]$p.Used)) utilisés, $(Taille ([double]$p.Free)) libres." }
+        }
+        'gros|lourd' {
+            $oem = [Text.Encoding]::GetEncoding([Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage)
+            $ancien = [Console]::OutputEncoding; try { [Console]::OutputEncoding = $oem } catch {}
+            $trouves = @()
+            foreach ($min in 1GB, 100MB, 10MB, 1MB) {   # seuil qui baisse si le disque (ou le filtre) n'a pas assez de gros fichiers
+                $trouves = Filtrer @(foreach ($r in $disques) {
+                    robocopy $r 'C:\__oota_rien__' /L /S /NJH /NJS /BYTES /FP /NC /NDL /XJ /R:0 /W:0 "/MIN:$([int64]$min)" | ForEach-Object {
+                        if ($_ -match '^\s*(\d+)\s+(\S.*)$') { [pscustomobject]@{ Length = [int64]$Matches[1]; FullName = $Matches[2].Trim(); Name = (Split-Path $Matches[2].Trim() -Leaf) } } }
+                })
+                if ($trouves.Count -ge $Nombre) { break }
+            }
+            try { [Console]::OutputEncoding = $ancien } catch {}
+            $x = @($trouves | Sort-Object Length -Descending | Select-Object -First $Nombre)
+            if (-not $x.Count) { Write-Output 'RÉSULTAT : aucun fichier.' } else {
+                Write-Output "RÉSULTAT : le plus gros est $($x[0].Name) ($(Taille $x[0].Length))."
+                $x | ForEach-Object { $note = if ($_.Name -match '^(pagefile|hiberfil|swapfile)\.sys$') { ' [fichier de Windows : mémoire virtuelle ou veille prolongée, ne se supprime pas à la main]' } elseif ($_.FullName -match '\\\.ollama\\models\\') { " [modèle d'IA d'Ollama, utilisé par oOTA]" } else { '' }; Write-Output "  - $($_.Name) : $(Taille $_.Length) ($($_.FullName))$note" }
+            }
+        }
+        default { Write-Output "ÉCHEC : sur tout l'ordinateur, l'outil sait faire « plus-gros » et « taille ». Pour « $Operation », indique un dossier (Images, Téléchargements, Documents… ou un chemin)."; exit 1 }
+    }
+    exit 0
+}
+
 $chemin = $null
 foreach ($k in $connus.Keys) { if ($norm -match $k) { $chemin = $connus[$k]; break } }
 if (-not $chemin -and (Test-Path -LiteralPath $d -PathType Container)) { $chemin = (Resolve-Path -LiteralPath $d).Path }
@@ -32,19 +86,9 @@ if (-not $chemin) {
 if (-not $chemin -or -not (Test-Path -LiteralPath $chemin -PathType Container)) { Write-Output "ÉCHEC : dossier « $Dossier » introuvable. Donne son chemin complet, ou un nom comme Téléchargements, Images, Bureau, Documents, projet oOTA."; exit 1 }
 
 # 2) les fichiers
-$categories = @{
-    'photos' = '\.(jpe?g|png|gif|bmp|heic|webp|tiff?|raw|cr2|nef)$'; 'images' = '\.(jpe?g|png|gif|bmp|heic|webp|tiff?|svg)$'
-    'videos' = '\.(mp4|mkv|avi|mov|wmv|webm|m4v|flv)$'; 'musiques' = '\.(mp3|wav|flac|m4a|ogg|aac|wma)$'
-    'documents' = '\.(pdf|docx?|odt|txt|md|rtf|xlsx?|ods|pptx?|odp|csv)$'
-}
-$f = ($Filtre.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '').ToLower().Trim()
-if ($f -match '^(\.)?([a-z0-9]{1,5})$' -and -not $categories.ContainsKey($f) -and $f -notin 'tout', 'tous') { $f = "*.$($Matches[2])" }   # « md » ou « .md » -> *.md
 $recurse = $SousDossiers -match '^(oui|true|1|yes|o)$'
-$fichiers = @(Get-ChildItem -LiteralPath $chemin -File -Force -Recurse:$recurse -ErrorAction SilentlyContinue)
-if ($categories.ContainsKey($f) -or $categories.ContainsKey($f.TrimEnd('s'))) { $re = if ($categories.ContainsKey($f)) { $categories[$f] } else { $categories[$f.TrimEnd('s')] }; $fichiers = @($fichiers | Where-Object { $_.Name -match $re }) }
-elseif ($f -and $f -notin 'tout', 'tous', '*', '*.*') { $fichiers = @($fichiers | Where-Object { $_.Name -like $f }) }
+$fichiers = Filtrer @(Get-ChildItem -LiteralPath $chemin -File -Force -Recurse:$recurse -ErrorAction SilentlyContinue)
 
-function Taille([double]$o) { if ($o -ge 1GB) { '{0:N2} Go' -f ($o / 1GB) } elseif ($o -ge 1MB) { '{0:N1} Mo' -f ($o / 1MB) } elseif ($o -ge 1KB) { '{0:N0} Ko' -f ($o / 1KB) } else { "$o octets" } }
 $portee = if ($recurse) { 'avec les sous-dossiers' } else { 'directement dans le dossier (sans les sous-dossiers)' }
 Write-Output "Dossier : $chemin ($portee) ; filtre : $Filtre"
 

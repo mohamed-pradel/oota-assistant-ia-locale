@@ -157,3 +157,216 @@ Describe 'Rechercher-Internet : Wikipédia hors ligne lu AVANT Internet (17/11, 
         $script:vu | Should Not Match 'Wikipédia'
     }
 }
+# 19/11/2026 (idée n°50, pistes 1 et 3) : l'aiguilleur peut être un AUTRE modèle que le 4B, avec une consigne courte
+Describe 'Classer : modèle et consigne de l''aiguilleur' {
+    It 'Classer envoie au modèle de l''aiguilleur (pas forcément le modèle rapide)' {
+        $script:corps = $null
+        Mock Envoyer { $script:corps = $corps; [pscustomobject]@{ message = [pscustomobject]@{ content = '{"type":"simple","sujet":"aucun","complexe":false,"documents":false,"fiche":"aucune"}' } } }
+        $ancien = $modeleAiguilleur; $modeleAiguilleur = 'modele-aiguilleur-test'
+        try { $null = Classer 'bonjour' } finally { $modeleAiguilleur = $ancien }
+        $script:corps.model | Should Be 'modele-aiguilleur-test'
+    }
+    It 'consigne courte : quelques lignes avec les noms des fiches, et suite de conversation au même format' {
+        $script:corps = $null
+        Mock Envoyer { $script:corps = $corps; [pscustomobject]@{ message = [pscustomobject]@{ content = '{"type":"simple","sujet":"aucun","complexe":false,"documents":false,"fiche":"aucune"}' } } }
+        $ancienC = $env:OOTA_AIGUILLEUR_COURT; $env:OOTA_AIGUILLEUR_COURT = '1'; $script:derniere = [pscustomobject]@{ Question = 'capitale de l''Italie ?'; Type = 'simple' }
+        try { $null = Classer 'et combien d''habitants ?' } finally { $env:OOTA_AIGUILLEUR_COURT = $ancienC; $script:derniere = $null }
+        $sys = $script:corps.messages[0].content
+        $sys.Length | Should BeLessThan 1500
+        $sys | Should Match 'mesurer-fichiers'
+        $script:corps.messages[1].content | Should Match "Demande précédente : « capitale de l'Italie \? » \(traitée en type simple\)"
+    }
+    It 'consigne moyenne : chaque fiche avec le début de sa description, plus courte que la longue' {
+        $liste = @([pscustomobject]@{ Nom = 'mesurer-fichiers'; Description = 'Trouve les plus gros fichiers d''un dossier. Utilise l''outil mesurer_fichiers.' })
+        $ancienC = $env:OOTA_AIGUILLEUR_COURT; $env:OOTA_AIGUILLEUR_COURT = '2'
+        try { $sys = Consigne-Aiguilleur $liste } finally { $env:OOTA_AIGUILLEUR_COURT = $ancienC }
+        $sys | Should Match '- mesurer-fichiers : Trouve les plus gros fichiers d''un dossier\.'
+        $sys | Should Not Match 'mesurer_fichiers'
+        $sys.Length | Should BeLessThan (Consigne-Classer $liste).Length
+    }
+}
+
+# 19/11/2026 : « et combien d'habitants elle a ? » -> « Combien d'habitants Rome a-t-elle ? » était refusé (« a-t-elle » pris pour un sujet)
+Describe 'Question-Autonome : une tournure de question n''est pas un sujet inventé' {
+    It 'Mots-Sujet ignore « a-t-elle », « peut-il », « est-ce »' {
+        @(Mots-Sujet "Combien d'habitants Rome a-t-elle ? Peut-il venir ? Est-ce loin ?") -join ',' | Should Not Match 'elle|peut|est-ce'
+    }
+    It 'la suite est réécrite avec le sujet de la conversation' {
+        Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = "Combien d'habitants Rome a-t-elle ?" } } }
+        $ancien = @($historique); $historique.Clear()
+        [void]$historique.Add(@{ role = 'user'; content = "Quelle est la capitale de l'Italie ?" }); [void]$historique.Add(@{ role = 'assistant'; content = "La capitale de l'Italie est Rome." })
+        try { $r = Question-Autonome "et combien d'habitants elle a ?" } finally { $historique.Clear(); foreach ($h in $ancien) { [void]$historique.Add($h) } }
+        $r | Should Match 'Rome'
+    }
+}
+
+# 19/11/2026 (banc des 384 demandes vérifiées) : ce que le 4B classe à tort en « simple », le programme le rattrape
+Describe 'Corriger-Type-Simple : énoncé de maths, explication détaillée, décision personnelle' {
+    function Simple { [pscustomobject]@{ type = 'simple'; sujet = 'aucun'; fiche = 'aucune' } }
+    It 'un problème avec un énoncé ou un mot de maths va à l''expert maths' {
+        $r = Corriger-Type-Simple (Simple) 'Un boulanger fait 20 croissants en 15 minutes, combien en 1 heure ?'
+        $r.type | Should Be 'expert'; $r.sujet | Should Be 'maths'
+        (Corriger-Type-Simple (Simple) 'Résous 3x + 5 = 14').sujet | Should Be 'maths'
+    }
+    It 'une explication détaillée ou une comparaison va à l''expert explication' {
+        $r = Corriger-Type-Simple (Simple) 'Compare le capitalisme et le socialisme.'
+        $r.type | Should Be 'expert'; $r.sujet | Should Be 'explication'
+    }
+    It 'une décision personnelle devient importante' {
+        (Corriger-Type-Simple (Simple) "j'ai peur de prendre la mauvaise décision").type | Should Be 'important'
+    }
+    It 'les petites questions restent simples (réponse rapide)' {
+        foreach ($q in "J'ai 3 pommes, j'en mange une et j'en achète 5. Combien j'en ai ?", 'Quelle est la différence entre la RAM et le disque dur ?', 'Qui a écrit Les Misérables ?', 'bonne nuit') {
+            (Corriger-Type-Simple (Simple) $q).type | Should Be 'simple'
+        }
+    }
+    It 'ne touche pas une demande qui n''est pas « simple »' {
+        $c = [pscustomobject]@{ type = 'action'; sujet = 'aucun'; fiche = 'aucune' }
+        (Corriger-Type-Simple $c 'Résous 3x + 5 = 14').type | Should Be 'action'
+    }
+}
+
+# 19/11/2026 (piste 4) : l'expert explication reçoit Wikipédia hors ligne ; l'expert maths est vérifié par le PC
+Describe 'Experts : faits de Wikipédia et vérification des maths' {
+    It 'Faits-Wikipedia : le 4B donne les titres, les articles trouvés sont joints' {
+        Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = '{"articles":["Mémoire vive","Article absent"]}' } } }
+        Mock Wikipedia-HorsLigne { if ($requete -eq 'Mémoire vive') { "## Mémoire vive`nLa mémoire vive est volatile." } else { '' } }
+        $f = Faits-Wikipedia 'différence RAM et disque dur' 6>$null
+        if (Test-Path (Join-Path $env:LOCALAPPDATA 'oOTA\wikipedia\*.zim')) { $f | Should Match 'volatile'; $f | Should Not Match 'Article absent' } else { $f | Should Be '' }
+    }
+    It 'Faits-Wikipedia : modèle en panne -> rien (l''expert répond comme avant)' {
+        Mock Envoyer { throw 'panne' }
+        Faits-Wikipedia 'question' 6>$null | Should Be ''
+    }
+    It 'Verifier-Maths : résultat confirmé par Python -> réponse gardée, aucune reprise' {
+        Mock Repondre { 'ne doit pas servir' }
+        $rep = "Résultat : 2 687,83 €`n``````python`nr = 2000 * 1.03 ** 10`nassert abs(r - 2687.83) < 0.01`n``````"
+        Verifier-Maths $rep @{ role = 'system'; content = 'x' } ([pscustomobject]@{ modele = 'm'; num_predict = 100; think = $false }) 6>$null | Should Be $rep
+        Assert-MockCalled Repondre -Times 0 -Exactly -Scope It
+    }
+    It 'Verifier-Maths : résultat faux -> l''expert refait son calcul, la réponse corrigée est gardée' {
+        $bon = "Résultat : 2 687,83 €`n``````python`nr = 2000 * 1.03 ** 10`nassert abs(r - 2687.83) < 0.01`n``````"
+        Mock Repondre { $bon }
+        $faux = "Résultat : 2 600 €`n``````python`nr = 2000 * 1.03 ** 10`nassert abs(r - 2600) < 0.01`n``````"
+        Verifier-Maths $faux @{ role = 'system'; content = 'x' } ([pscustomobject]@{ modele = 'm'; num_predict = 100; think = $false }) 6>$null | Should Be $bon
+        Assert-MockCalled Repondre -Times 1 -Exactly -Scope It
+    }
+    It 'Verifier-Maths : sans bloc Python -> réponse inchangée' {
+        Mock Repondre { 'ne doit pas servir' }
+        Verifier-Maths 'Résultat : 12' @{ role = 'system'; content = 'x' } ([pscustomobject]@{ modele = 'm' }) 6>$null | Should Be 'Résultat : 12'
+        Assert-MockCalled Repondre -Times 0 -Exactly -Scope It
+    }
+}
+
+Describe 'Auto-évolution branchée dans oOTA (19/11/2026)' {
+    It 'Commande-Evolution : !evolutions et « qu''as-tu changé en toi ? » listent, une demande normale ne passe pas' {
+        $ancien = $env:OOTA_EVOLUTION_BAC; $env:OOTA_EVOLUTION_BAC = Join-Path $TestDrive 'bac-evo'
+        try {
+            New-Item -ItemType Directory -Force (Join-Path $TestDrive 'bac-evo\connaissances') | Out-Null
+            Commande-Evolution '!evolutions' 6>$null | Should Be $true
+            Commande-Evolution "qu'as-tu changé en toi ?" 6>$null | Should Be $true
+            Commande-Evolution '!annuler-evolution' 6>$null | Should Be $true
+            Commande-Evolution 'annule ta dernière évolution' 6>$null | Should Be $true
+            Commande-Evolution 'liste les fichiers de mon bureau' 6>$null | Should Be $false
+            Commande-Evolution 'quelle est l''évolution du prix du pain ?' 6>$null | Should Be $false
+        } finally { $env:OOTA_EVOLUTION_BAC = $ancien }
+    }
+    It 'Noter-Incident : les erreurs en chemin sont gardées (12 au plus) et remises à zéro à chaque demande' {
+        $script:incidentsTache.Clear()
+        1..15 | ForEach-Object { Noter-Incident "erreur $_" }
+        $script:incidentsTache.Count | Should Be 12
+        $script:incidentsTache[0] | Should Be 'erreur 1'
+        (Get-Command Traiter).Definition | Should Match 'incidentsTache\.Clear\(\)'
+    }
+}
+
+# 19/11/2026 (idée n°35, points 25, 34 et 36 de la conversation du 15/11) : le VRAI Lancer-Goose, avec un faux Goose qui rejoue des
+# sessions écrites à l'avance (mêmes messages JSON que « goose run --output-format stream-json »). Rien n'est lancé sur le PC.
+Describe 'Fin du travail de Goose, en simulation (faux Goose)' {
+    function Ev-Commande([string]$cmd, [string]$sortie, [switch]$Erreur) {
+        (@{ type = 'message'; message = @{ role = 'assistant'; content = @(@{ type = 'toolRequest'; toolCall = @{ value = @{ name = 'shell'; arguments = @{ command = $cmd } } } }) } } | ConvertTo-Json -Depth 12 -Compress)
+        (@{ type = 'message'; message = @{ role = 'user'; content = @(@{ type = 'toolResponse'; toolResult = @{ status = $(if ($Erreur) { 'error' } else { 'success' }); value = @{ content = @(@{ type = 'text'; text = $sortie }) } } }) } } | ConvertTo-Json -Depth 12 -Compress)
+    }
+    function Ev-Texte([string]$t) { @{ type = 'message'; message = @{ role = 'assistant'; content = @(@{ type = 'text'; text = $t }) } } | ConvertTo-Json -Depth 12 -Compress }
+    function Faux-Goose { $script:argsGoose += , @($args); $s = $script:sessionsGoose[$script:nbGoose]; $script:nbGoose++; foreach ($l in $s) { $l } }
+    function Jouer([object[]]$sessions) { $script:sessionsGoose = $sessions; $script:nbGoose = 0; $script:argsGoose = @(); $script:tache = $null; $script:incidentsTache.Clear() }
+    function Consigne-Goose([int]$n) { $a = @($script:argsGoose[$n]); $a[[array]::IndexOf($a, '-t') + 1] }
+    Mock Verifier-Lanceur {}; Mock Extensions-Goose { @() }; Mock Demarrer-Gardien { $null }; Mock Etat-Goose {}; Mock Noter {}; Mock Noter-Recette {}
+    Mock Proposer-Fiche {}; Mock Trouver-Recette { $null }; Mock Titre-Fenetre {}; Mock Bilan-Partiel { 'bilan partiel simulé' }
+    Mock Juger-Action { [pscustomobject]@{ ok = $true; raison = 'ok' } }; Mock Afficher-Texte {}   # (Activer-Couleurs n'est pas chargé dans les tests)
+    $goose = 'Faux-Goose'
+    It 'idée n°35 : « ouvre l''explorateur » (travail renvoyé à l''utilisateur) -> Goose relancé une fois, la 2e réponse est gardée' {
+        Jouer @(
+            @((Ev-Commande 'Get-ChildItem "C:\Users\moi\Downloads" -Filter *.zip' 'photos.zip'), (Ev-Texte "Mon capitaine, j'ai trouvé photos.zip. Pour l'extraire, ouvre l'explorateur et fais clic droit, Extraire tout.")),
+            @((Ev-Commande 'Expand-Archive "C:\Users\moi\Downloads\photos.zip" -DestinationPath "C:\Users\moi\Downloads\photos"' ''), (Ev-Texte "Mon capitaine, c'est extrait : Test-Path a répondu True.")))
+        Lancer-Goose 'extrais le zip de mes téléchargements' 6>$null
+        $script:nbGoose | Should Be 2
+        Consigne-Goose 1 | Should Match 'Ta réponse précédente se terminait par « ouvre l.explorateur »'
+        ($historique | Select-Object -Last 1).content | Should Match "c'est extrait"
+    }
+    It 'idée n°35 : « lance-la toi-même » -> relancé ; une réponse normale (« j''ai ouvert l''explorateur ») -> pas de relance' {
+        Jouer @(@((Ev-Commande 'Get-Command winget' 'winget.exe'), (Ev-Texte 'Mon capitaine, voici la commande : lance-la toi-même dans PowerShell.')), @((Ev-Texte 'Mon capitaine, fait : Test-Path a répondu True.')))
+        Lancer-Goose 'mets à jour mes logiciels' 6>$null
+        $script:nbGoose | Should Be 2
+        Jouer @(, @((Ev-Commande 'explorer.exe "C:\Users\moi\Documents"' ''), (Ev-Texte "Mon capitaine, j'ai ouvert l'explorateur sur tes Documents.")))
+        Lancer-Goose 'ouvre mes documents' 6>$null
+        $script:nbGoose | Should Be 1
+    }
+    It 'point 25 : la même commande ratée 3 fois -> boucle détectée, relance avec le 8B dans une session neuve, erreur notée pour l''auto-évolution' {
+        $clone = Ev-Commande 'git clone https://github.com/x/oota-v2 "C:\Users\moi\Projets\oota-v2"' "fatal: destination path 'oota-v2' already exists and is not an empty directory." -Erreur
+        Jouer @(
+            @($clone + $clone + $clone + (Ev-Texte 'Je réessaie.')),
+            @((Ev-Commande 'git -C "C:\Users\moi\Projets\oota-v2" pull' 'Already up to date.'), (Ev-Texte 'Mon capitaine, le dépôt est déjà là et à jour (git pull : Already up to date).')))
+        Lancer-Goose 'récupère le projet oota-v2 depuis github' 6>$null
+        $script:nbGoose | Should Be 2
+        @($script:argsGoose[1]) -contains $modeleExpert | Should Be $true
+        ($script:incidentsTache -join ' ') | Should Match 'tournait en rond'
+        ($script:incidentsTache -join ' ') | Should Match 'git clone .* ratée'
+    }
+    It 'point 34 : « Ollama n''est pas installé, version 0.2.13 » sans AUCUNE commande -> relancé pour regarder vraiment' {
+        Jouer @(@(, (Ev-Texte "Mon capitaine, Ollama n'est pas installé sur ton PC (dernière version 0.2.13, janvier 2025).")),
+                @((Ev-Commande 'ollama --version' 'ollama version is 0.13.0'), (Ev-Texte 'Mon capitaine, Ollama est installé : version 0.13.0.')))
+        Lancer-Goose 'ok go' 6>$null
+        $script:nbGoose | Should Be 2
+        Consigne-Goose 1 | Should Match 'sans qu.aucune commande ait été lancée'
+        ($historique | Select-Object -Last 1).content | Should Match '0\.13\.0'
+    }
+    It 'point 34 : le même constat APRÈS une commande n''est pas relancé (il vient d''une mesure)' {
+        Jouer @(, @((Ev-Commande 'Get-Command ollama -ErrorAction SilentlyContinue' ''), (Ev-Texte "Mon capitaine, Ollama n'est pas installé : Get-Command ne le trouve pas.")))
+        Lancer-Goose 'ollama est installé ?' 6>$null
+        $script:nbGoose | Should Be 1
+    }
+    It 'point 36 : « ok » pendant une tâche -> Goose reçoit l''objectif et le dossier ; « où se trouve le fichier ? » -> oOTA cherche elle-même' {
+        Mock Localiser { "MEILLEUR RÉSULTAT : C:\Users\moi\Projets\oota-v2\certs\cacert.pem" }
+        Jouer @(@(, (Ev-Texte 'Mon capitaine, où se trouve le fichier de certificat ? (Bureau, Téléchargements ?)')),
+                @((Ev-Commande 'Test-Path "C:\Users\moi\Projets\oota-v2\certs\cacert.pem"' 'True'), (Ev-Texte 'Mon capitaine, le certificat est en place : Test-Path a répondu True.')))
+        $script:tache = [ordered]@{ objectif = "installe le projet oota-v2"; fiche = 'installer-un-projet'; debut = (Get-Date).AddMinutes(-30).ToString('o'); maj = (Get-Date).ToString('o')
+            feuVert = $true; derniere = 'Il manque le certificat SSL de Composer.'; dossier = 'C:\Users\moi\Projets\oota-v2'; etapes = 3; fini = $false; indexHisto = 0 }
+        Lancer-Goose (Message-Tache 'ok') -Fiche 'aucune' -PourHistorique 'ok' 6>$null
+        Consigne-Goose 0 | Should Match 'TÂCHE EN COURS.*installe le projet oota-v2'
+        Consigne-Goose 0 | Should Match 'Dossier du projet : C:\\Users\\moi\\Projets\\oota-v2'
+        $script:nbGoose | Should Be 2
+        Consigne-Goose 1 | Should Match 'oOTA a déjà cherché où c.est'
+        $script:tache = $null
+    }
+}
+
+Describe 'Aide après une commande ratée (idée n°31, mesurée le 19/11 sur 116 erreurs réelles : 40 -> 17 sans aide)' {
+    It 'script d''une fiche mal lancé -> « relis la fiche X »' {
+        Aide-Erreur 'shell' 'powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\moi\.agents\skills\lister-jeux-installes\jeux.ps1" -Tout' 'Command exited with code 1' | Should Match 'fiche « lister-jeux-installes »'
+    }
+    It 'commande enveloppée dans powershell -Command "…" -> écrire la commande directement' {
+        Aide-Erreur 'shell' 'powershell -Command "(Get-Volume).TotalFreeSpace / 1GB"' 'Command exited with code 1' | Should Match 'déjà PowerShell'
+        Aide-Erreur 'shell' 'powershell -NoProfile -ExecutionPolicy Bypass -File "C:\x\outil.ps1"' 'Command exited with code 1' | Should Not Match 'déjà PowerShell'
+    }
+    It 'ancien cmd (wmic, findstr, systeminfo) -> équivalents PowerShell' {
+        Aide-Erreur 'shell' 'wmic diskdrive get capacity,freeproperty' 'Command exited with code 1' | Should Match 'Get-CimInstance'
+        Aide-Erreur 'shell' 'systeminfo | findstr /C:"Total"' 'Command exited with code 1' | Should Match 'Get-CimInstance'
+    }
+    It 'Constat-Sans-Commande : constat négatif, version ou nombre sans commande -> vrai ; avec une commande ou sans constat -> faux' {
+        Constat-Sans-Commande "Ollama n'est pas installé sur ton PC." @() | Should Be $true
+        Constat-Sans-Commande 'Tu as 12 jeux installés.' @('load_skill|lister-jeux-installes|ok') | Should Be $true
+        Constat-Sans-Commande "Ollama n'est pas installé." @('shell|Get-Command ollama|') | Should Be $false
+        Constat-Sans-Commande 'Bonjour mon capitaine, que veux-tu faire ?' @() | Should Be $false
+    }
+}

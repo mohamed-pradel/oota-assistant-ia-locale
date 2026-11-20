@@ -1,486 +1,511 @@
 [
     {
-        "q":  "tu peut tebuter le telechargment et l\u0027instalation du projet oota-v2 qui ce trouve sur un de mes projet github",
-        "type":  "action",
-        "fiche":  "installer-un-projet"
+        "q": "tu peut tebuter le telechargment et l'instalation du projet oota-v2 qui ce trouve sur un de mes projet github",
+        "type": "action",
+        "fiche": "installer-un-projet"
     },
     {
-        "q":  "est-ce que mon disque SSD est en bonne santé ?",
-        "type":  "action",
-        "fiche":  "sante-disque"
+        "q": "est-ce que mon disque SSD est en bonne santé ?",
+        "type": "action",
+        "fiche": "sante-disque"
     },
     {
-        "q":  "quelle est la température de mon disque dur ?",
-        "type":  "action",
-        "fiche":  "sante-disque"
+        "q": "quelle est la température de mon disque dur ?",
+        "type": "action",
+        "fiche": "sante-disque"
     },
     {
-        "q":  "installe OOTA-V2 et fais marcher le site",
-        "type":  "action",
-        "fiche":  "installer-un-projet"
+        "q": "installe OOTA-V2 et fais marcher le site",
+        "type": "action",
+        "fiche": "installer-un-projet"
     },
     {
-        "q":  "tu serais capable de faire l\u0027installation complète de OOTA-V2 ?",
-        "type":  "action",
-        "fiche":  "installer-un-projet"
+        "q": "tu serais capable de faire l'installation complète de OOTA-V2 ?",
+        "type": "action",
+        "fiche": "installer-un-projet"
     },
     {
-        "q":  "lance mon projet symfony en local",
-        "type":  "action",
-        "fiche":  "installer-un-projet"
+        "q": "lance mon projet symfony en local",
+        "type": "action",
+        "fiche": "installer-un-projet"
     },
     {
-        "q":  "bien jouer tu a trouver",
-        "type":  "simple"
+        "q": "bien jouer tu a trouver",
+        "type": "simple"
     },
     {
-        "q":  "tu assure grave",
-        "type":  "simple"
+        "q": "tu assure grave",
+        "type": "simple"
     },
     {
-        "q":  "franchement t\u0027es trop forte",
-        "type":  "simple"
+        "q": "franchement t'es trop forte",
+        "type": "simple"
     },
     {
-        "q":  "merci, maintenant supprime le dossier Essai sur le Bureau",
-        "type":  "action"
+        "q": "merci, maintenant supprime le dossier Essai sur le Bureau",
+        "type": "action"
     },
     {
-        "q":  "Bonjour, ça va ?",
-        "type":  "simple"
+        "q": "Bonjour, ça va ?",
+        "type": "simple"
     },
     {
-        "q":  "crée-moi un jeu du serpent en HTML et JavaScript",
-        "type":  "expert",
-        "sujet":  "code"
+        "q": "crée-moi un jeu du serpent en HTML et JavaScript",
+        "type": "expert",
+        "sujet": "code"
     },
     {
-        "q":  "tu peux me faire un jeu de morpion",
-        "type":  "expert",
-        "sujet":  "code"
+        "q": "tu peux me faire un jeu de morpion",
+        "type": "expert",
+        "sujet": "code"
     },
     {
-        "q":  "Combien font 17 fois 23 ?",
-        "type":  "mesure",
-        "sujet":  "calcul"
+        "q": "Combien font 17 fois 23 ?",
+        "type": "mesure",
+        "sujet": "calcul"
     },
     {
-        "q":  "calcule 15 % de 80",
-        "type":  "mesure",
-        "sujet":  "calcul"
+        "q": "calcule 15 % de 80",
+        "type": "mesure",
+        "sujet": "calcul"
     },
     {
-        "q":  "quelle heure est-il ?",
-        "type":  "mesure",
-        "sujet":  "horloge"
+        "q": "quelle heure est-il ?",
+        "type": "mesure",
+        "sujet": "horloge"
     },
     {
-        "q":  "on est quel jour aujourd\u0027hui ?",
-        "type":  "mesure",
-        "sujet":  "horloge"
+        "q": "on est quel jour aujourd'hui ?",
+        "type": "mesure",
+        "sujet": "horloge"
     },
     {
-        "q":  "il me reste combien de place sur le disque C ?",
-        "type":  "mesure",
-        "sujet":  "disque"
+        "q": "il me reste combien de place sur le disque C ?",
+        "type": "mesure",
+        "sujet": "disque"
     },
     {
-        "q":  "combien de batterie il me reste ?",
-        "type":  "mesure",
-        "sujet":  "batterie"
+        "q": "combien de batterie il me reste ?",
+        "type": "mesure",
+        "sujet": "batterie"
     },
     {
-        "q":  "combien de RAM est utilisée en ce moment ?",
-        "type":  "mesure",
-        "sujet":  "ram"
+        "q": "combien de RAM est utilisée en ce moment ?",
+        "type": "mesure",
+        "sujet": "ram"
     },
     {
-        "q":  "mon PC est lent en ce moment, pourquoi ?",
-        "type":  "mesure",
-        "sujet":  "lenteur"
+        "q": "mon PC est lent en ce moment, pourquoi ?",
+        "type": "mesure",
+        "sujet": "lenteur"
     },
     {
-        "q":  "pourquoi mon ventilateur tourne fort ?",
-        "type":  "mesure",
-        "sujet":  "lenteur"
+        "q": "pourquoi mon ventilateur tourne fort ?",
+        "type": "mesure",
+        "sujet": "lenteur"
     },
     {
-        "q":  "Traduis « bonne nuit » en anglais",
-        "type":  "simple"
+        "q": "Traduis « bonne nuit » en anglais",
+        "type": "simple"
     },
     {
-        "q":  "Quel temps fera-t-il demain à Lyon ?",
-        "type":  "recent"
+        "q": "Quel temps fera-t-il demain à Lyon ?",
+        "type": "recent"
     },
     {
-        "q":  "Quel est le prix du bitcoin aujourd\u0027hui ?",
-        "type":  "recent"
+        "q": "Quel est le prix du bitcoin aujourd'hui ?",
+        "type": "recent"
     },
     {
-        "q":  "Quelle est la dernière version de Python ?",
-        "type":  "recent"
+        "q": "Quelle est la dernière version de Python ?",
+        "type": "recent"
     },
     {
-        "q":  "Je dois choisir entre un PC portable et un PC fixe pour mes études, que me conseilles-tu ?",
-        "type":  "important"
+        "q": "Je dois choisir entre un PC portable et un PC fixe pour mes études, que me conseilles-tu ?",
+        "type": "important"
     },
     {
-        "q":  "Fais-moi un plan pour apprendre la programmation en 6 mois",
-        "type":  "expert",
-        "sujet":  "explication"
+        "q": "Fais-moi un plan pour apprendre la programmation en 6 mois",
+        "type": "expert",
+        "sujet": "explication"
     },
     {
-        "q":  "tu pence quoi de mon projet oOta ?",
-        "type":  "simple"
+        "q": "tu pence quoi de mon projet oOta ?",
+        "type": "simple"
     },
     {
-        "q":  "Combien de jeux j\u0027ai sur mon PC ?",
-        "type":  "action",
-        "fiche":  "lister-jeux-installes"
+        "q": "Combien de jeux j'ai sur mon PC ?",
+        "type": "action",
+        "fiche": "lister-jeux-installes"
     },
     {
-        "q":  "Mon téléphone est branché en USB, il lui reste combien de batterie ?",
-        "type":  "action",
-        "fiche":  "android-adb-diagnostic"
+        "q": "Mon téléphone est branché en USB, il lui reste combien de batterie ?",
+        "type": "action",
+        "fiche": "android-adb-diagnostic"
     },
     {
-        "q":  "Range mon dossier Téléchargements et trouve les doublons",
-        "type":  "action",
-        "fiche":  "trier-dossier-doublons"
+        "q": "Range mon dossier Téléchargements et trouve les doublons",
+        "type": "action",
+        "fiche": "trier-dossier-doublons"
     },
     {
-        "q":  "Installe VLC sur mon PC",
-        "type":  "action",
-        "fiche":  "installer-logiciel-verifie"
+        "q": "Installe VLC sur mon PC",
+        "type": "action",
+        "fiche": "installer-logiciel-verifie"
     },
     {
-        "q":  "Empêche mon PC de se mettre en veille cette nuit",
-        "type":  "action",
-        "fiche":  "mise-en-veille"
+        "q": "Empêche mon PC de se mettre en veille cette nuit",
+        "type": "action",
+        "fiche": "mise-en-veille"
     },
     {
-        "q":  "Mets le thème sombre sur Windows",
-        "type":  "action",
-        "fiche":  "parametres-windows"
+        "q": "Mets le thème sombre sur Windows",
+        "type": "action",
+        "fiche": "parametres-windows"
     },
     {
-        "q":  "Crée un fichier notes.txt sur le Bureau",
-        "type":  "action"
+        "q": "Crée un fichier notes.txt sur le Bureau",
+        "type": "action"
     },
     {
-        "q":  "supprime le dossier Musique de démarrage",
-        "type":  "action"
+        "q": "supprime le dossier Musique de démarrage",
+        "type": "action"
     },
     {
-        "q":  "monte le son",
-        "type":  "action",
-        "fiche":  "parametres-windows"
+        "q": "monte le son",
+        "type": "action",
+        "fiche": "parametres-windows"
     },
     {
-        "q":  "Retrouve dans mes documents celui qui parle de mon assurance",
-        "type":  "action",
-        "fiche":  "chercher-documents"
+        "q": "Retrouve dans mes documents celui qui parle de mon assurance",
+        "type": "action",
+        "fiche": "chercher-documents"
     },
     {
-        "q":  "Analyse ce bug et trouve son origine : mon script Python plante avec KeyError quand le fichier JSON est vide",
-        "type":  "expert",
-        "sujet":  "code"
+        "q": "Analyse ce bug et trouve son origine : mon script Python plante avec KeyError quand le fichier JSON est vide",
+        "type": "expert",
+        "sujet": "code"
     },
     {
-        "q":  "Écris une fonction Python qui vérifie si un numéro de carte bancaire est valide (algorithme de Luhn)",
-        "type":  "expert",
-        "sujet":  "code"
+        "q": "Écris une fonction Python qui vérifie si un numéro de carte bancaire est valide (algorithme de Luhn)",
+        "type": "expert",
+        "sujet": "code"
     },
     {
-        "q":  "Que penses-tu du télétravail ?",
-        "type":  "expert",
-        "sujet":  "explication"
+        "q": "Que penses-tu du télétravail ?",
+        "type": "expert",
+        "sujet": "explication"
     },
     {
-        "q":  "Donne-moi la définition du mot algorithme",
-        "type":  "simple"
+        "q": "Donne-moi la définition du mot algorithme",
+        "type": "simple"
     },
     {
-        "q":  "tu es qui ?",
-        "type":  "simple"
+        "q": "tu es qui ?",
+        "type": "simple"
     },
     {
-        "q":  "à quoi tu sers exactement ?",
-        "type":  "simple"
+        "q": "à quoi tu sers exactement ?",
+        "type": "simple"
     },
     {
-        "q":  "comment je m\u0027apèlle",
-        "type":  "action",
-        "fiche":  "enqueter-sur-le-pc"
+        "q": "comment je m'apèlle",
+        "type": "action",
+        "fiche": "enqueter-sur-le-pc"
     },
     {
-        "q":  "Tu sais comment je m\u0027appelle ?",
-        "type":  "action",
-        "fiche":  "enqueter-sur-le-pc"
+        "q": "Tu sais comment je m'appelle ?",
+        "type": "action",
+        "fiche": "enqueter-sur-le-pc"
     },
     {
-        "q":  "Est-ce que c\u0027est mon prénom ?",
-        "type":  "action",
-        "fiche":  "enqueter-sur-le-pc"
+        "q": "Est-ce que c'est mon prénom ?",
+        "type": "action",
+        "fiche": "enqueter-sur-le-pc"
     },
     {
-        "q":  "Combien de RAM j\u0027ai sur mon PC ?",
-        "type":  "mesure",
-        "sujet":  "materiel"
+        "q": "Combien de RAM j'ai sur mon PC ?",
+        "type": "mesure",
+        "sujet": "materiel"
     },
     {
-        "q":  "c\u0027est quoi mon adresse mail ?",
-        "type":  "action",
-        "fiche":  "enqueter-sur-le-pc"
+        "q": "c'est quoi mon adresse mail ?",
+        "type": "action",
+        "fiche": "enqueter-sur-le-pc"
     },
     {
-        "q":  "Tu peux lancer les commandes, pas besoin de me demander",
-        "type":  "action"
+        "q": "Tu peux lancer les commandes, pas besoin de me demander",
+        "type": "action"
     },
     {
-        "q":  "Écris un script PowerShell qui renomme mes photos selon leur date",
-        "type":  "expert",
-        "sujet":  "code"
+        "q": "Écris un script PowerShell qui renomme mes photos selon leur date",
+        "type": "expert",
+        "sujet": "code"
     },
     {
-        "q":  "Mon programme Python affiche une erreur IndexError, pourquoi ?",
-        "type":  "expert",
-        "sujet":  "code"
+        "q": "Mon programme Python affiche une erreur IndexError, pourquoi ?",
+        "type": "expert",
+        "sujet": "code"
     },
     {
-        "q":  "Écris une requête SQL qui compte les clients par ville",
-        "type":  "expert",
-        "sujet":  "code"
+        "q": "Écris une requête SQL qui compte les clients par ville",
+        "type": "expert",
+        "sujet": "code"
     },
     {
-        "q":  "Corrige ce code : for i in range(10) print(i)",
-        "type":  "expert",
-        "sujet":  "code"
+        "q": "Corrige ce code : for i in range(10) print(i)",
+        "type": "expert",
+        "sujet": "code"
     },
     {
-        "q":  "Résous l\u0027équation 3x + 7 = 22",
-        "type":  "expert",
-        "sujet":  "maths"
+        "q": "Résous l'équation 3x + 7 = 22",
+        "type": "expert",
+        "sujet": "maths"
     },
     {
-        "q":  "Un escargot monte de 3 m le jour et redescend de 2 m la nuit dans un puits de 10 m. Combien de jours lui faut-il pour sortir ?",
-        "type":  "expert",
-        "sujet":  "maths"
+        "q": "Un escargot monte de 3 m le jour et redescend de 2 m la nuit dans un puits de 10 m. Combien de jours lui faut-il pour sortir ?",
+        "type": "expert",
+        "sujet": "maths"
     },
     {
-        "q":  "Rédige une lettre de motivation pour un poste de boulanger",
-        "type":  "expert",
-        "sujet":  "redaction"
+        "q": "Rédige une lettre de motivation pour un poste de boulanger",
+        "type": "expert",
+        "sujet": "redaction"
     },
     {
-        "q":  "Résume-moi l\u0027histoire de la Révolution française",
-        "type":  "expert",
-        "sujet":  "redaction"
+        "q": "Résume-moi l'histoire de la Révolution française",
+        "type": "expert",
+        "sujet": "redaction"
     },
     {
-        "q":  "Quel est ton avis argumenté sur les voitures électriques ?",
-        "type":  "expert",
-        "sujet":  "explication"
+        "q": "Quel est ton avis argumenté sur les voitures électriques ?",
+        "type": "expert",
+        "sujet": "explication"
     },
     {
-        "q":  "J\u0027hésite entre accepter un travail à Marseille ou rester à Lyon, que ferais-tu à ma place ?",
-        "type":  "important"
+        "q": "J'hésite entre accepter un travail à Marseille ou rester à Lyon, que ferais-tu à ma place ?",
+        "type": "important"
     },
     {
-        "q":  "Dois-je quitter mon travail pour reprendre mes études ?",
-        "type":  "important"
+        "q": "Dois-je quitter mon travail pour reprendre mes études ?",
+        "type": "important"
     },
     {
-        "q":  "ouvre la calculatrice",
-        "type":  "action",
-        "fiche":  "ouvrir-programme-ou-parametre"
+        "q": "ouvre la calculatrice",
+        "type": "action",
+        "fiche": "ouvrir-programme-ou-parametre"
     },
     {
-        "q":  "lance VLC",
-        "type":  "action",
-        "fiche":  "ouvrir-programme-ou-parametre"
+        "q": "lance VLC",
+        "type": "action",
+        "fiche": "ouvrir-programme-ou-parametre"
     },
     {
-        "q":  "ouvre le gestionnaire des tâches",
-        "type":  "action",
-        "fiche":  "ouvrir-programme-ou-parametre"
+        "q": "ouvre le gestionnaire des tâches",
+        "type": "action",
+        "fiche": "ouvrir-programme-ou-parametre"
     },
     {
-        "q":  "ouvre mes téléchargements",
-        "type":  "action",
-        "fiche":  "ouvrir-programme-ou-parametre"
+        "q": "ouvre mes téléchargements",
+        "type": "action",
+        "fiche": "ouvrir-programme-ou-parametre"
     },
     {
-        "q":  "ouvre les paramètres Bluetooth",
-        "type":  "action",
-        "fiche":  "parametres-windows"
+        "q": "ouvre les paramètres Bluetooth",
+        "type": "action",
+        "fiche": "parametres-windows"
     },
     {
-        "q":  "quels logiciels j\u0027ai pour retoucher des photos ?",
-        "type":  "action",
-        "fiche":  "connaitre-ma-machine"
+        "q": "quels logiciels j'ai pour retoucher des photos ?",
+        "type": "action",
+        "fiche": "connaitre-ma-machine"
     },
     {
-        "q":  "est-ce que j\u0027ai un logiciel pour faire du montage vidéo ?",
-        "type":  "action",
-        "fiche":  "connaitre-ma-machine"
+        "q": "est-ce que j'ai un logiciel pour faire du montage vidéo ?",
+        "type": "action",
+        "fiche": "connaitre-ma-machine"
     },
     {
-        "q":  "qu\u0027est-ce qui se lance au démarrage de mon PC ?",
-        "type":  "action",
-        "fiche":  "connaitre-ma-machine"
+        "q": "qu'est-ce qui se lance au démarrage de mon PC ?",
+        "type": "action",
+        "fiche": "connaitre-ma-machine"
     },
     {
-        "q":  "quelle est ma carte graphique ?",
-        "type":  "mesure",
-        "sujet":  "materiel"
+        "q": "quelle est ma carte graphique ?",
+        "type": "mesure",
+        "sujet": "materiel"
     },
     {
-        "q":  "Quel processeur j\u0027ai ?",
-        "type":  "mesure",
-        "sujet":  "materiel"
+        "q": "Quel processeur j'ai ?",
+        "type": "mesure",
+        "sujet": "materiel"
     },
     {
-        "q":  "est-ce que ma carte graphique suffit pour jouer à GTA ?",
-        "type":  "action",
-        "fiche":  "enqueter-sur-le-pc"
+        "q": "est-ce que ma carte graphique suffit pour jouer à GTA ?",
+        "type": "action",
+        "fiche": "enqueter-sur-le-pc"
     },
     {
-        "q":  "Si je pars à 14 h et que le trajet dure 2 h 45, j\u0027arrive à quelle heure ?",
-        "type":  "mesure",
-        "sujet":  "heure"
+        "q": "Si je pars à 14 h et que le trajet dure 2 h 45, j'arrive à quelle heure ?",
+        "type": "mesure",
+        "sujet": "heure"
     },
     {
-        "q":  "Je dois arriver à 18 h, le trajet dure 1 h 20, à quelle heure je dois partir ?",
-        "type":  "mesure",
-        "sujet":  "heure"
+        "q": "Je dois arriver à 18 h, le trajet dure 1 h 20, à quelle heure je dois partir ?",
+        "type": "mesure",
+        "sujet": "heure"
     },
     {
-        "q":  "mon script python plante au démarrage",
-        "type":  "expert",
-        "sujet":  "code"
+        "q": "mon script python plante au démarrage",
+        "type": "expert",
+        "sujet": "code"
     },
     {
-        "q":  "Vérifie ton serpent (oota_jeu_serpent_20261113_0644.html sur le Bureau) et corrige-le s\u0027il a des défauts",
-        "type":  "expert",
-        "sujet":  "code"
+        "q": "Vérifie ton serpent (oota_jeu_serpent_20261113_0644.html sur le Bureau) et corrige-le s'il a des défauts",
+        "type": "expert",
+        "sujet": "code"
     },
     {
-        "q":  "salut tu peut me lancer le jeux",
-        "type":  "mesure",
-        "sujet":  "ouvrir-realisation"
+        "q": "salut tu peut me lancer le jeux",
+        "type": "mesure",
+        "sujet": "ouvrir-realisation"
     },
     {
-        "q":  "Pourquoi es-tu bloqué et quelle est cette erreur ?",
-        "type":  "mesure",
-        "sujet":  "etat-technique"
+        "q": "Pourquoi es-tu bloqué et quelle est cette erreur ?",
+        "type": "mesure",
+        "sujet": "etat-technique"
     },
     {
-        "q":  "Comment enlever une tache de vin sur un tapis ?",
-        "type":  "simple"
+        "q": "Comment enlever une tache de vin sur un tapis ?",
+        "type": "simple"
     },
     {
-        "q":  "lance steam",
-        "type":  "action",
-        "fiche":  "ouvrir-programme-ou-parametre"
+        "q": "lance steam",
+        "type": "action",
+        "fiche": "ouvrir-programme-ou-parametre"
     },
     {
-        "q":  "lance les commandes",
-        "type":  "action"
+        "q": "lance les commandes",
+        "type": "action"
     },
     {
-        "q":  "dis-moi, est-ce que tu es capable d\u0027activer le point d\u0027accès sans fil mobile pour que mon téléphone puisse se connecter ?",
-        "type":  "action",
-        "fiche":  "parametres-windows"
+        "q": "dis-moi, est-ce que tu es capable d'activer le point d'accès sans fil mobile pour que mon téléphone puisse se connecter ?",
+        "type": "action",
+        "fiche": "parametres-windows"
     },
     {
-        "q":  "active le partage de connexion",
-        "type":  "action",
-        "fiche":  "parametres-windows"
+        "q": "active le partage de connexion",
+        "type": "action",
+        "fiche": "parametres-windows"
     },
     {
-        "q":  "mon téléphone est branché en usb, il reste combien de batterie ?",
-        "type":  "action",
-        "fiche":  "android-adb-diagnostic"
+        "q": "mon téléphone est branché en usb, il reste combien de batterie ?",
+        "type": "action",
+        "fiche": "android-adb-diagnostic"
     },
     {
-        "q":  "Bonjour oOTA, tu peux désactiver le point d\u0027accès sans fil ?",
-        "type":  "action",
-        "fiche":  "parametres-windows"
+        "q": "Bonjour oOTA, tu peux désactiver le point d'accès sans fil ?",
+        "type": "action",
+        "fiche": "parametres-windows"
     },
     {
-        "q":  "Bonjour oOTA, baisse le son",
-        "type":  "action",
-        "fiche":  "parametres-windows"
+        "q": "Bonjour oOTA, baisse le son",
+        "type": "action",
+        "fiche": "parametres-windows"
     },
     {
-        "q":  "ferme le navigateur ferfox",
-        "type":  "action",
-        "fiche":  "fermer-programme"
+        "q": "ferme le navigateur ferfox",
+        "type": "action",
+        "fiche": "fermer-programme"
     },
     {
-        "q":  "tu peux fermer Word stp",
-        "type":  "action",
-        "fiche":  "fermer-programme"
+        "q": "tu peux fermer Word stp",
+        "type": "action",
+        "fiche": "fermer-programme"
     },
     {
-        "q":  "quitte steam",
-        "type":  "action",
-        "fiche":  "fermer-programme"
+        "q": "quitte steam",
+        "type": "action",
+        "fiche": "fermer-programme"
     },
     {
-        "q":  "tu peux me réorganiser toutes ces photos par date et par endroit",
-        "type":  "action",
-        "fiche":  "ranger-photos"
+        "q": "tu peux me réorganiser toutes ces photos par date et par endroit",
+        "type": "action",
+        "fiche": "ranger-photos"
     },
     {
-        "q":  "trie mes images du dossier C:\\<ancien-PC>\\photos",
-        "type":  "action",
-        "fiche":  "ranger-photos"
+        "q": "trie mes images du dossier C:\\<ancien-PC>\\photos",
+        "type": "action",
+        "fiche": "ranger-photos"
     },
     {
-        "q":  "range mes photos de vacances",
-        "type":  "action",
-        "fiche":  "ranger-photos"
+        "q": "range mes photos de vacances",
+        "type": "action",
+        "fiche": "ranger-photos"
     },
     {
-        "q":  "tu peux me réorganiser toutes les photos du dossier C:\\Users\\<utilisateur>\\AppData\\Local\\Temp\\essai-photos-oota par date et par endroit",
-        "type":  "action",
-        "fiche":  "ranger-photos"
+        "q": "tu peux me réorganiser toutes les photos du dossier C:\\Users\\<utilisateur>\\AppData\\Local\\Temp\\essai-photos-oota par date et par endroit",
+        "type": "action",
+        "fiche": "ranger-photos"
     },
     {
-        "q":  "tu peux me réorganiser toutes les photos du dossier C:\\Photos par date (l\u0027utilisateur a répondu « oui vas-y » à ta question « Veux-tu que je procède à la copie maintenant ? » : fais-le maintenant, sans redemander)",
-        "type":  "action",
-        "fiche":  "ranger-photos"
+        "q": "tu peux me réorganiser toutes les photos du dossier C:\\Photos par date (l'utilisateur a répondu « oui vas-y » à ta question « Veux-tu que je procède à la copie maintenant ? » : fais-le maintenant, sans redemander)",
+        "type": "action",
+        "fiche": "ranger-photos"
     },
     {
-        "q":  "lance mon site oota-v2, je veux le voir",
-        "type":  "action",
-        "fiche":  "site-local"
+        "q": "lance mon site oota-v2, je veux le voir",
+        "type": "action",
+        "fiche": "site-local"
     },
     {
-        "q":  "est ce que mon site oota-v2 marche en ce moment ?",
-        "type":  "action",
-        "fiche":  "site-local"
+        "q": "est ce que mon site oota-v2 marche en ce moment ?",
+        "type": "action",
+        "fiche": "site-local"
     },
     {
-        "q":  "le site oota-v2 ne répond plus, relance-le",
-        "type":  "action",
-        "fiche":  "site-local"
+        "q": "le site oota-v2 ne répond plus, relance-le",
+        "type": "action",
+        "fiche": "site-local"
     },
     {
-        "q":  "arrête mon site oota-v2",
-        "type":  "action",
-        "fiche":  "site-local"
+        "q": "arrête mon site oota-v2",
+        "type": "action",
+        "fiche": "site-local"
     },
     {
-        "q":  "relance le site que tu as installé",
-        "type":  "action",
-        "fiche":  "site-local"
+        "q": "relance le site que tu as installé",
+        "type": "action",
+        "fiche": "site-local"
     },
     {
-        "q":  "installe le projet oota-v2 qui est sur mon github",
-        "type":  "action",
-        "fiche":  "installer-un-projet"
+        "q": "installe le projet oota-v2 qui est sur mon github",
+        "type": "action",
+        "fiche": "installer-un-projet"
+    },
+    {
+        "q": "rappelle-moi d'appeler le garage demain à 9h",
+        "type": "action",
+        "fiche": "rappels"
+    },
+    {
+        "q": "dans 20 minutes rappelle-moi de sortir le gâteau du four",
+        "type": "action",
+        "fiche": "rappels"
+    },
+    {
+        "q": "tous les matins à 8h dis-moi la météo à Lyon",
+        "type": "action",
+        "fiche": "rappels"
+    },
+    {
+        "q": "quels sont mes rappels ?",
+        "type": "action",
+        "fiche": "rappels"
+    },
+    {
+        "q": "supprime le rappel 2",
+        "type": "action",
+        "fiche": "rappels"
     }
 ]

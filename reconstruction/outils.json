@@ -112,6 +112,21 @@
       "lecture_si": "^etat\\b"
     },
     {
+      "nom": "rappels",
+      "fiche": "rappels",
+      "description": "Crée, liste ou supprime un RAPPEL (une fenêtre s'affiche à l'heure dite, même si oOTA est fermée) ou une TÂCHE RÉGULIÈRE (oOTA répond à une demande à l'heure dite et affiche sa réponse). Recopie l'expression de temps telle quelle, sans la calculer. Exemples (action texte quand type) : « rappelle-moi d'appeler le garage demain à 9h » -> ajouter « appeler le garage » « demain à 9h » rappel | « dans 20 minutes, rappelle-moi de sortir le gâteau » -> ajouter « sortir le gâteau » « dans 20 minutes » rappel | « tous les matins à 8h, dis-moi la météo à Lyon » -> ajouter « quel temps fait-il à Lyon aujourd'hui ? » « tous les jours à 8h » demande | « quels sont mes rappels ? » -> liste | « supprime le rappel 2 » -> supprimer « 2 ». N'utilise PAS cet outil pour une alarme du téléphone ni pour un rendez-vous dans un agenda en ligne.",
+      "parametres": {
+        "action": { "type": "string", "enum": ["ajouter", "liste", "supprimer"], "description": "ajouter = créer un rappel ou une tâche régulière ; liste = voir ceux qui existent ; supprimer = en enlever un" },
+        "texte": { "type": "string", "description": "ajouter : ce dont il faut se souvenir, sans l'heure (ex. appeler le garage), ou pour une tâche régulière la demande à faire à oOTA ; supprimer : le numéro du rappel ; liste : vide" },
+        "quand": { "type": "string", "description": "ajouter : l'expression de temps recopiée de la demande, sans la calculer (ex. demain à 9h, dans 20 minutes, tous les lundis à 8h, toutes les 2 heures) ; sinon vide" },
+        "type": { "type": "string", "enum": ["rappel", "demande"], "description": "rappel = afficher le texte ; demande = oOTA fait la demande et affiche sa réponse (météo, état du PC…). Par défaut rappel" }
+      },
+      "requis": ["action"],
+      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\rappels.ps1", "{action}", "{texte}", "{quand}", "{type}"],
+      "modifie_pc": true,
+      "lecture_si": "^liste\\b"
+    },
+    {
       "nom": "ranger_photos",
       "fiche": "ranger-photos",
       "description": "Trie des photos et vidéos dans une COPIE rangée par année, mois, contexte (nom du dossier d'origine) et lieu (GPS des photos), sépare les images d'Internet et copie les doublons une seule fois. L'original n'est jamais modifié. Toujours simuler d'abord, puis copier si l'utilisateur est d'accord. Exemples (action dossier) : « trie mes photos du dossier C:\\Photos » -> simuler C:\\Photos | « vas-y range-les » (après une simulation) -> copier C:\\Photos | « organise mes images » -> simuler mes images. N'utilise PAS cet outil pour ranger d'autres fichiers (documents, téléchargements) ni pour chercher des doublons sans trier (fiche trier-dossier-doublons).",
@@ -166,9 +181,9 @@
     {
       "nom": "mesurer_fichiers",
       "fiche": "mesurer-fichiers",
-      "description": "Répond EXACTEMENT à une question chiffrée sur des fichiers d'un dossier : combien, le plus gros, le plus récent, le plus ancien, la taille totale, la liste. Lecture seule. Exemples (demande -> paramètres) : « combien de fichiers .md directement dans le projet oOTA ? » -> dossier « projet oOTA », filtre « *.md », operation compter, sous_dossiers non | « le plus gros fichier de mes téléchargements » -> dossier « Téléchargements », filtre tout, operation plus-gros, sous_dossiers non | « combien de photos dans mes images ? » -> dossier « Images », filtre photos, operation compter, sous_dossiers oui | « taille du dossier Vidéos » -> dossier « Vidéos », filtre tout, operation taille, sous_dossiers oui. Pas pour la place libre d'un disque, ni pour OUVRIR un dossier (outil localiser).",
+      "description": "Répond EXACTEMENT à une question chiffrée sur des fichiers d'un dossier : combien, le plus gros, le plus récent, le plus ancien, la taille totale, la liste. Lecture seule. Exemples (demande -> paramètres) : « combien de fichiers .md directement dans le projet oOTA ? » -> dossier « projet oOTA », filtre « *.md », operation compter, sous_dossiers non | « le plus gros fichier de mes téléchargements » -> dossier « Téléchargements », filtre tout, operation plus-gros, sous_dossiers non | « combien de photos dans mes images ? » -> dossier « Images », filtre photos, operation compter, sous_dossiers oui | « taille du dossier Vidéos » -> dossier « Vidéos », filtre tout, operation taille, sous_dossiers oui | « les fichiers les plus volumineux de mon ordinateur » -> dossier « ordinateur », filtre tout, operation plus-gros, sous_dossiers oui (le programme parcourt tout le PC : un seul appel, jamais dossier par dossier). Pas pour la place libre d'un disque, ni pour OUVRIR un dossier (outil localiser).",
       "parametres": {
-        "dossier": { "type": "string", "description": "Nom courant (Téléchargements, Images, Bureau, Documents, Vidéos, Musique, projet oOTA) ou chemin complet, recopié depuis la demande" },
+        "dossier": { "type": "string", "description": "Nom courant (Téléchargements, Images, Bureau, Documents, Vidéos, Musique, projet oOTA), « ordinateur » pour tout le PC, ou chemin complet, recopié depuis la demande" },
         "filtre": { "type": "string", "description": "Motif comme *.md ou *.pdf, ou une catégorie : photos, videos, musiques, documents, tout" },
         "operation": { "type": "string", "enum": [ "compter", "plus-gros", "plus-recent", "plus-ancien", "taille", "lister" ], "description": "Ce qu'il faut calculer" },
         "sous_dossiers": { "type": "string", "enum": [ "oui", "non" ], "description": "non si la demande dit « directement dans », sinon oui" }

@@ -10,13 +10,42 @@ de l'utilisateur, **sans droits d'administrateur**.
 | Système | Windows 10 ou 11 (64 bits) | Windows 11 |
 | Mémoire vive | 16 Go | 32 Go |
 | Carte graphique | aucune (tout tourne sur le processeur, lentement) | NVIDIA 6 Go ou plus, pilote **570 ou plus récent** |
-| Disque libre | 20 Go | 65 Go avec les experts 14B |
-| Connexion | ~15 Go à télécharger (~40 Go de plus pour les experts 14B) | |
+| Disque libre | 25 Go | 70 Go avec les experts 14B |
+| Connexion | ~20 Go à télécharger (~40 Go de plus pour les experts 14B) | |
 
 Logiciels installés par le script s'ils manquent : **Python 3.14** (via winget), **Goose 1.58.0**, **Ollama 0.40.16**,
 **adb / fastboot** (téléphone Android). Facultatif : **Node.js** (pour tester les pages web créées par oOTA).
 
-## Installation automatique
+## Installation en un clic (conseillée)
+
+1. Télécharger le seul fichier **`Installer-oOTA.cmd`** (page *Releases* du dépôt, ou le fichier à la racine → « Download raw file »).
+2. Double-cliquer dessus. Si Windows affiche « Windows a protégé votre ordinateur » : *Informations complémentaires* → *Exécuter quand même*.
+3. Attendre la fin (20 min à 1 h). Le fichier :
+   - trouve la dernière version sur GitHub et la télécharge (le dépôt est désigné par son numéro, sans compte si le dépôt est public) ;
+   - **dépôt privé** : installe l'outil officiel `gh` (empreinte SHA256 vérifiée, sans administrateur) et ouvre la connexion GitHub
+     dans le navigateur (il faut un compte invité sur le dépôt) ;
+   - copie oOTA dans `Bureau\All projects\Assistant oOTA` ;
+   - lance `installer.ps1` (tout ce qui est décrit plus bas), puis note la version installée (`%LOCALAPPDATA%\oOTA\version-github.json`).
+4. Double-cliquer sur **oOTA** sur le Bureau.
+
+Si oOTA est déjà installée, relancer `Installer-oOTA.cmd` fait une **mise à jour**.
+
+## Mettre à jour
+
+Dire à oOTA **« mets-toi à jour »** (ou `!maj` ; **« es-tu à jour ? »** vérifie seulement). Elle lance `outils\mettre-a-jour.ps1` :
+
+1. compare sa version à la dernière sur GitHub, et dit ce qui a changé ;
+2. télécharge la nouvelle version dans un dossier temporaire neuf ;
+3. sauvegarde chaque fichier qui va être remplacé dans `sauvegardes\avant-mise-a-jour-<date>`, ainsi que les fiches et la configuration de Goose ;
+4. copie les nouveaux fichiers — rien n'est supprimé, les données personnelles (mémoire, conversations, rapports) ne sont pas touchées ;
+5. relance `installer.ps1 -MiseAJour` : chemins adaptés au PC, configuration Goose, fiches, nouveaux modèles ou logiciels
+   (Ollama n'est relancé que si un réglage a changé) ;
+6. lance `tests\lancer-tests.ps1` : si un test qui passait avant la mise à jour rate après, **tout revient comme avant** ;
+7. redémarre oOTA avec la nouvelle version.
+
+Les fiches qu'oOTA a améliorées elle-même sur ce PC sont remplacées par celles du dépôt ; leur ancienne version reste dans la sauvegarde.
+
+## Installation manuelle
 
 1. Récupérer le projet, de préférence dans `Bureau\All projects\Assistant oOTA` (n'importe quel dossier marche) :
    ```powershell
@@ -59,7 +88,10 @@ Le script peut être relancé sans risque : ce qui est déjà installé est gard
 7. **Configuration de Goose** (`%APPDATA%\Block\goose\config`) et **fiches de procédure** (`%USERPROFILE%\.agents\skills`),
    copiées depuis `reconstruction\`. Les chemins `C:\Users\<utilisateur>` et le dossier du projet sont remplacés par
    ceux du PC. **Une configuration Goose existante est d'abord sauvegardée** dans `%USERPROFILE%\GooseBackups\`.
-8. **Modèles** : `qwen3.5:4b` (principal), `qwen3:8b`, `qwen3:4b-instruct-2507-q4_K_M`, `gemma4:e2b-it-qat`, `nomic-embed-text`.
+8. **Modèles** : `qwen3.5:4b`, `qwen3:8b`, `qwen3:4b-instruct-2507-q4_K_M`, `gemma4:e2b-it-qat`, `nomic-embed-text`,
+   `paraphrase-multilingual` (carnet des commandes), le 8B compressé `hf.co/unsloth/Qwen3-8B-GGUF:Q3_K_M` ; puis fabrique
+   **`qwen3.5:4b-32k`** (le modèle principal d'oOTA, `reconstruction\Modelfile-qwen3.5-4b-32k`) et `qwen3:8b-q3` (copie du 8B compressé, expert code).
+   Les chemins `C:\Users\<utilisateur>` des scripts du projet sont aussi adaptés au PC.
 9. **Raccourci** « oOTA » sur le Bureau, avec le logo.
 
 ## Vérifier que tout marche
@@ -93,5 +125,7 @@ Après une première question, `ollama ps` doit montrer `qwen3.5:4b` à **100 % 
 | Réponses très lentes | `ollama ps` : si le modèle n'est pas « 100% GPU », mettre à jour le pilote NVIDIA (570+) |
 | Un script refuse de se lancer | Lancer avec `powershell -NoProfile -ExecutionPolicy Bypass -File …` |
 | Tout se bloque pendant une réponse d'expert | Ollama traite une demande à la fois : ne pas lancer deux questions d'expert ou Goose en même temps |
+| « PRIVÉ : le dépôt d'oOTA est privé » pendant une mise à jour | Être invité sur le dépôt, puis une fois `gh auth login` (ou relancer `Installer-oOTA.cmd`) |
+| « ANNULÉ : la nouvelle version casse … test(s) » | Rien n'a changé (retour automatique). Réessayer plus tard, quand une version corrigée sera publiée |
 
 Historique complet et détails techniques : `JOURNAL_DU_PROJET.md` (section 5 : refaire le projet de zéro).

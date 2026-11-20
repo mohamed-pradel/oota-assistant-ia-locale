@@ -10,8 +10,10 @@
 #                                          rempli par echecs-vers-banc.py, idée n°16 du 16/11/2026)
 # Les tâches Goose sont en lecture seule (rien n'est modifié sur le PC).
 # Code de sortie : 2 si un test qui passait au dernier essai rate maintenant (régression), sinon 0.
-param([switch]$Aiguillage, [switch]$Outils, [switch]$Goose, [string]$Modele = 'qwen3.5:4b', [string[]]$Seulement, [switch]$Ouvrir, [int]$DelaiMax = 300, [switch]$Auto)
+#   -ProfilComplet : Goose avec TOUTES ses extensions (comme avant le 17/11), au lieu de celles qu'oOTA choisit selon la demande
+param([switch]$Aiguillage, [switch]$Outils, [switch]$Goose, [string]$Modele = 'qwen3.5:4b', [string[]]$Seulement, [switch]$Ouvrir, [int]$DelaiMax = 300, [switch]$Auto, [switch]$ProfilComplet)
 . "$PSScriptRoot\commun.ps1"
+. (Join-Path (Split-Path $PSScriptRoot) 'outils\extensions-goose.ps1')   # idée n°2 : mêmes extensions que dans oOTA
 if (-not $Aiguillage -and -not $Goose -and -not $Outils) { $Aiguillage = $true; $Outils = $true; $Goose = $true }
 $scoreO = ''
 if ($Seulement) { $Seulement = @($Seulement -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }   # « a,b » arrive en un seul texte avec -File
@@ -110,7 +112,12 @@ if ($Goose) {
         Write-Host "  … $($t.id)" -NoNewline
         $log = Join-Path $env:TEMP "banc_$($t.id).log"
         $chrono = [Diagnostics.Stopwatch]::StartNew()
-        $argsG = @('run', '--name', $nom, '--model', $Modele, '-t', ('"' + ($consigne -replace '"', '\"') + '"'))
+        $argsG = @('run', '--name', $nom, '--model', $Modele)
+        if (-not $ProfilComplet) {   # Start-Process colle les arguments tels quels : ceux qui ont des espaces sont mis entre guillemets ici
+            $ext = Extensions-Goose $t.q -Fiche $(if ($t.fiche) { $t.fiche } else { 'aucune' })   # un tableau (pas dans un tuyau : il arriverait en un seul texte)
+            foreach ($e in $ext) { $argsG += $(if ($e -match '\s') { "`"$e`"" } else { $e }) }
+        }
+        $argsG += @('-t', ('"' + ($consigne -replace '"', '\"') + '"'))
         $p = Start-Process $GooseExe -ArgumentList $argsG -NoNewWindow -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
         $fini = $p.WaitForExit($DelaiMax * 1000)
         if (-not $fini) { try { $p.Kill() } catch {} }

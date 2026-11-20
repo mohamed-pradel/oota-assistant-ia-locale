@@ -19,6 +19,19 @@ Describe 'Style des réponses' {
     It 'Ajouter-Capitaine : un nom propre garde sa majuscule' { Ajouter-Capitaine 'Python est installé.' | Should BeExactly 'Mon capitaine, Python est installé.' }
     It 'Ajouter-Capitaine : déjà là -> seulement la minuscule après la virgule' { Ajouter-Capitaine 'Mon capitaine, Voici la liste.' | Should BeExactly 'Mon capitaine, voici la liste.' }
     It 'Ajouter-Capitaine : une liste commence à la ligne' { Ajouter-Capitaine '- un' | Should BeExactly "Mon capitaine :`n- un" }
+    # bilan du 19/11 : « Mon capitaine, léonard de Vinci a peint la Joconde »
+    It 'Ajouter-Capitaine : un nom propre hors de toute liste garde sa majuscule (Léonard, Rome, Emmanuel)' {
+        Ajouter-Capitaine 'Léonard de Vinci a peint la Joconde.' | Should BeExactly 'Mon capitaine, Léonard de Vinci a peint la Joconde.'
+        Ajouter-Capitaine 'Rome compte 2,7 millions d''habitants.' | Should BeExactly "Mon capitaine, Rome compte 2,7 millions d'habitants."
+        Ajouter-Capitaine 'Emmanuel Macron est président.' | Should BeExactly 'Mon capitaine, Emmanuel Macron est président.'
+    }
+    It 'Ajouter-Capitaine : les petits mots de début de phrase passent en minuscule (La, Une, Voici, À, Il y)' {
+        Ajouter-Capitaine 'La RAM est pleine.' | Should BeExactly 'Mon capitaine, la RAM est pleine.'
+        Ajouter-Capitaine 'Une araignée a huit pattes.' | Should BeExactly 'Mon capitaine, une araignée a huit pattes.'
+        Ajouter-Capitaine 'À Paris, il pleut.' | Should BeExactly 'Mon capitaine, à Paris, il pleut.'
+        Ajouter-Capitaine 'Il y a 3 jeux.' | Should BeExactly 'Mon capitaine, il y a 3 jeux.'
+    }
+    It 'Ajouter-Capitaine : un sigle en capitales reste intact (LED, SA)' { Ajouter-Capitaine 'LED rouge allumée.' | Should BeExactly 'Mon capitaine, LED rouge allumée.' }
     It 'Dates-Lisibles : 2026-11-16 10:28 -> 16/11/2026 à 10 h 28' { Dates-Lisibles 'le 2026-11-16 10:28' | Should BeExactly 'le 16/11/2026 à 10 h 28' }
 }
 
@@ -408,5 +421,114 @@ Describe 'Mémoire de la conversation (fichier)' {
         $historique = New-Object System.Collections.ArrayList
         Charger-Conversation 6>$null
         $historique.Count | Should Be 0
+    }
+}
+
+Describe 'Extensions données à Goose selon la demande (idées n°2 et 39)' {
+    $joint = { param($q, $fiche = 'aucune') (Extensions-Goose $q -Fiche $fiche) -join ' ' }
+    It 'jamais tout le profil ni la mémoire de Goose (vieille méthode Firefox périmée)' {
+        $a = & $joint 'quel temps fait-il à Lyon ?'
+        $a | Should Match '--no-profile'; $a | Should Not Match 'memory'
+    }
+    It 'toujours le shell, le rappel (tom), les outils du PC et Internet' {
+        $a = & $joint 'quel temps fait-il à Lyon ?'
+        $a | Should Match 'developer,tom,todo'; $a | Should Match 'pc:powershell'; $a | Should Match 'internet:powershell'
+    }
+    It 'trouver un FICHIER -> pas la recherche dans les documents (n°39 : passages du journal pris pour des emplacements)' {
+        & $joint 'Trouve le fichier LISEZ-MOI.md qui est dans mes projets sur le Bureau' | Should Not Match 'documents:'
+        & $joint 'où est ma facture EDF ?' | Should Not Match 'documents:'
+    }
+    It 'le CONTENU des documents -> la recherche dans les documents' {
+        & $joint "Retrouve dans mes documents ce qui parle d'un cryptominer" | Should Match 'documents:'
+        & $joint "où j'ai noté le code du portail ?" | Should Match 'documents:'
+        & $joint 'cherche la facture FA010238' 'chercher-documents' | Should Match 'documents:'
+    }
+    It 'résumer une page web -> pas la recherche dans les documents' { & $joint 'Lis la page https://fr.wikipedia.org/wiki/Ollama et résume-la' | Should Not Match 'documents:' }
+    It 'code ou projet -> analyse de code ; question simple -> non' {
+        & $joint 'corrige le bug de mon script python' | Should Match 'analyze'
+        & $joint "combien d'espace libre sur C: ?" | Should Not Match 'analyze'
+    }
+    It 'Word / PDF / Excel -> computercontroller' { (Extensions-Goose 'lis ce pdf' -Docs) -join ' ' | Should Match 'computercontroller' }
+    It 'chemins avec espaces protégés par \"' { & $joint 'bonjour' | Should Match ([regex]::Escape('-File \"')) }
+}
+
+Describe 'Vérification des actions par le code, sans juge IA (idée n°18)' {
+    It 'désinstaller demandé, outil a installé -> refus sûr' { (Verifier-Action 'désinstalle VLC' 'installer_logiciel' @(@{ operation = 'Installer'; nom = 'VideoLAN.VLC' })).ok | Should Be $false }
+    It 'désinstallation non demandée -> refus sûr' { (Verifier-Action 'installe VLC' 'installer_logiciel' @(@{ operation = 'Desinstaller'; nom = 'VideoLAN.VLC' })).ok | Should Be $false }
+    It 'désactiver demandé, réglage mis à on -> refus sûr' { (Verifier-Action 'désactive le bluetooth' 'parametres_windows' @(@{ action = 'bluetooth'; valeur = 'on' })).ok | Should Be $false }
+    It 'baisser demandé, volume monté -> refus sûr' { (Verifier-Action 'baisse le son' 'parametres_windows' @(@{ action = 'volume'; valeur = '+10' })).ok | Should Be $false }
+    It '« enregistre ces actions » et un outil a agi -> refus sûr (vraie erreur du 17/11)' { (Verifier-Action 'enregistre ces actions dans tes paramètres' 'parametres_windows' @(@{ action = 'liste' })).ok | Should Be $false }
+    It 'arrêter le site demandé, outil l''a lancé -> refus sûr' { (Verifier-Action 'arrête mon site oota-v2' 'site_local' @(@{ action = 'lancer'; nom = 'oota-v2' })).ok | Should Be $false }
+    It 'bon réglage, bon sens -> accepté sans IA' {
+        (Verifier-Action 'Bonjour oOTA, tu peux désactiver le point d''accès sans fil ?' 'parametres_windows' @(@{ action = 'point-acces'; valeur = 'off' })).ok | Should Be $true
+        (Verifier-Action 'monte le son de 10' 'parametres_windows' @(@{ action = 'volume'; valeur = '+10' })).ok | Should Be $true
+        (Verifier-Action 'mets la luminosité à 40' 'parametres_windows' @(@{ action = 'luminosite'; valeur = '40' })).ok | Should Be $true
+    }
+    It '« coupe le son » = muet on -> accepté (sens inversé)' { (Verifier-Action 'coupe le son' 'parametres_windows' @(@{ action = 'muet'; valeur = 'on' })).ok | Should Be $true }
+    It 'programme nommé dans la demande et fermé -> accepté' { (Verifier-Action 'ferme firefox stp' 'fermer_programme' @(@{ action = 'fermer'; nom = 'firefox' })).ok | Should Be $true }
+    It 'cas incertains -> $null (le juge IA décide)' {
+        Verifier-Action 'combien de fichiers dans mes téléchargements ?' 'mesurer_fichiers' @(@{ dossier = 'Telechargements' }) | Should BeNullOrEmpty
+        Verifier-Action 'ferme le navigateur' 'fermer_programme' @(@{ action = 'fermer'; nom = 'chrome' }) | Should BeNullOrEmpty
+        Verifier-Action 'règle le son' 'parametres_windows' @(@{ action = 'volume'; valeur = '50' }) | Should BeNullOrEmpty
+        Verifier-Action 'mon site marche ?' 'site_local' @() | Should BeNullOrEmpty
+    }
+}
+
+Describe 'Rappels : ce qui n''en est pas un (idée n°24)' {
+    It '« rappelle-moi ce qu''on a dit hier » = mémoire, pas un rappel' { (Trier-Rapide "rappelle-moi ce qu'on a dit hier").fiche | Should Not Be 'rappels' }
+    It '« rappelle-moi ton nom » = pas un rappel' { (Trier-Rapide 'rappelle-moi ton nom').fiche | Should Not Be 'rappels' }
+    It 'avec une heure, « rappelle-moi » est un rappel' { (Trier-Rapide 'rappelle-moi à 18h la réunion').fiche | Should Be 'rappels' }
+}
+# Bilan du 18/11/2026 : après « les fichiers les plus volumineux sur mon ordinateur » (outil sur le PC), la suite « y a pas que ça,
+# dans les images on peut trouver beaucoup plus » est partie chez l'expert SANS outil, qui a inventé le contenu du dossier Images.
+# Une suite qui reprend les mots du dernier échange où oOTA a agi sur le PC se vérifie sur le PC, quel que soit le choix du 4B.
+Describe 'Une suite de ce qu''oOTA vient de faire sur le PC reste sur le PC (aiguilleur IA simulé)' {
+    $histoPC = @(@{ role = 'user'; content = 'fait moi un rapord des fichier le plus volumineu sur mon ordinateur' },
+                 @{ role = 'assistant'; content = "Voici le rapport des dossiers principaux sur ton PC, mon capitaine :`n* Téléchargements : 23,16 Go`n* Documents : 16,55 Go`n* Images : 240,2 Mo"; source = 'pc' })
+    $histoWeb = @(@{ role = 'user'; content = 'quelle est la capitale du Canada ?' }, @{ role = 'assistant'; content = "Mon capitaine, c'est Ottawa." })
+    function Decider([string]$q, [object[]]$histo, [string]$typeIA, [string]$sujetIA = 'aucun') {
+        $h = New-Object System.Collections.ArrayList; foreach ($m in $histo) { [void]$h.Add($m) }; $script:historique = $h
+        $script:tache = $null; $script:derniere = [pscustomobject]@{ Question = [string]$histo[0].content; Type = 'action' }
+        $script:typeIA = $typeIA; $script:sujetIA = $sujetIA
+        $Test = $true
+        ((Traiter-Demande $q 6>&1 | ForEach-Object { "$_" }) -join "`n")
+    }
+    Mock Classer { [pscustomobject]@{ type = $script:typeIA; sujet = $script:sujetIA; complexe = $false; documents = $false; fiche = 'aucune' } }
+    Mock Corriger { $q }
+    Mock Question-Autonome { $q }
+    Mock Besoin-Info { [pscustomobject]@{ besoin = 'aucun'; raison = '' } }
+    Mock Etape-Parcours { }
+    It 'la phrase réelle, classée « expert » par le 4B -> action sur le PC' {
+        Decider 'ya pas que ça je penceque dans les image on peut trouver baucoup plus' $histoPC 'expert' 'explication' | Should Match 'Goose agit sur le PC'
+    }
+    It 'la même suite classée « simple » -> action sur le PC' {
+        Decider 'et dans les images il y a sûrement plus gros' $histoPC 'simple' | Should Match 'Goose agit sur le PC'
+    }
+    It 'une vraie question générale après l''échange (« c''est quoi … ») reste une réponse directe' {
+        Decider "c'est quoi un fichier volumineux dans les images ?" $histoPC 'simple' | Should Not Match 'Goose agit sur le PC'
+    }
+    It 'du code demandé après l''échange reste chez l''expert code' {
+        Decider 'écris un script python qui liste les images les plus volumineuses' $histoPC 'expert' 'code' | Should Match 'Expert unique'
+    }
+    It 'sans action récente sur le PC, une explication reste chez l''expert' {
+        Decider 'explique pourquoi les images prennent beaucoup plus de place que les textes' $histoWeb 'expert' 'explication' | Should Match 'Expert unique'
+    }
+}
+# Bilan du 19/11 : « merci beaucoup » / « merci, t'es top » après « Qui a peint la Joconde ? » -> « … ton projet de serpent ».
+# Un merci sans objet ne reçoit plus la liste des réalisations (le 4B y accrochait le seul travail de la liste).
+Describe 'Compliments : un merci sans objet remercie la dernière réponse, pas une réalisation' {
+    It 'merci sans objet -> pas de création nommée' {
+        foreach ($q in @('merci beaucoup', "merci, t'es top", 'bravo !', 'super boulot', 'merci pour ton aide', 'top')) { Compliment-Sur-Realisation $q | Should Be $false }
+    }
+    It 'compliment qui nomme une création -> réalisation' {
+        foreach ($q in @('Félicitations pour le jeu du serpent !', "bravo d'avoir créé le jeu", 'merci pour la page', 'ton tableau de bord est super')) { Compliment-Sur-Realisation $q | Should Be $true }
+    }
+    It 'la consigne d''un merci sans objet ne contient pas la liste des réalisations' {
+        $c = Consigne-Compliment 'merci beaucoup'
+        $c | Should Not Match 'AS DÉJÀ FAIT'; $c | Should Match 'dernière réponse'
+    }
+    It 'la consigne d''un compliment sur le jeu garde la liste des réalisations' {
+        Mock Realisations { "CE QUE TOI (oOTA) AS DÉJÀ FAIT POUR L'UTILISATEUR :`n- jeu du serpent" }
+        Consigne-Compliment 'Félicitations pour le jeu du serpent !' | Should Match 'AS DÉJÀ FAIT'
     }
 }

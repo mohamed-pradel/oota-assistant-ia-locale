@@ -74,3 +74,28 @@ Describe 'Sans tâche : le tri envoie au bon endroit' {
         Nom-oOTA 'installe OOTA-V2' | Should Match 'OOTA-V2'
     }
 }
+
+Describe 'Point 13 : une relance part de ce qui est déjà fait, au lieu de tout refaire' {
+    $longue = "Mon capitaine, j'ai cloné le dépôt dans C:\Projets\oOTA-v2, installé PHP 8.3 et composer, lancé composer install sans erreur. " + ('Détail. ' * 40) + "Il reste à créer la base MariaDB."
+    $histo = @(@{ role = 'user'; content = 'installe le projet oota-v2' }, @{ role = 'assistant'; content = $longue; source = 'pc' })
+    It 'la relance donne à Goose la réponse d''avant (même longue, sa fin comprise) et demande de partir de là' {
+        Preparer $histo -SansTache
+        $c = Contexte-Goose "installe le projet oota-v2 (relance : l'utilisateur attend toujours la réponse ; vérifie d'abord ce qui est déjà fait, puis termine)"
+        $c | Should Match 'déjà été fait'
+        $c | Should Match 'Il reste à créer la base MariaDB'
+        $c | Should Match 'ne refais pas ce qui est déjà fait'
+        $c | Should Not Match "n'en parle pas"
+    }
+    It 'un message d''erreur technique n''est pas pris pour ce qui a été fait' {
+        Preparer ($histo + @(@{ role = 'assistant'; content = '(Erreur technique : ta demande n''a pas abouti)' })) -SansTache
+        Contexte-Goose "installe le projet oota-v2 (relance : l'utilisateur attend toujours la réponse ; vérifie d'abord ce qui est déjà fait, puis termine)" | Should Match 'Il reste à créer la base MariaDB'
+    }
+    It 'une demande normale garde le fil « déjà traité » habituel' {
+        Preparer $histo -SansTache
+        Contexte-Goose 'quelle heure est-il ?' | Should Match 'DÉJÀ traités'
+    }
+    It 'Question-Autonome transforme bien « alors ? » en relance reconnue par Contexte-Goose' {
+        Preparer $histo -SansTache
+        Contexte-Goose (Question-Autonome 'alors ?') | Should Match 'déjà été fait'
+    }
+}

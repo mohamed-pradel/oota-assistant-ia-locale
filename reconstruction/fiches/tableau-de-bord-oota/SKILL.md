@@ -5,7 +5,7 @@ description: "Ouvrir le tableau de bord d'oOTA : ce qu'elle consomme (RAM, carte
 
 # Ouvrir le tableau de bord d'oOTA
 
-Il s'ouvre déjà tout seul quand on lance oOTA en conversation. Pour le rouvrir :
+Il ne s'ouvre pas tout seul au lancement d'oOTA (choix de l'utilisateur). Pour l'ouvrir :
 
 1. Lance cette commande (une seule ligne) :
    ```
@@ -33,4 +33,4 @@ Il s'ouvre déjà tout seul quand on lance oOTA en conversation. Pour le rouvrir
 - Le tableau de bord ne modifie rien : il lit seulement.
 - Il s'arrête tout seul 60 s après la fermeture de sa fenêtre. C'est normal.
 - Raccourci sur le Bureau : « Tableau de bord oOTA ».
-- Pour qu'il ne s'ouvre plus au démarrage d'oOTA : variable d'environnement `OOTA_SANS_TABLEAU=1`.
+- Pour qu'il s'ouvre à chaque démarrage d'oOTA : variable d'environnement `OOTA_TABLEAU=1`.

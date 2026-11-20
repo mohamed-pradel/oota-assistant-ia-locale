@@ -53,6 +53,9 @@ if (-not $claude) { Ecrire 'Claude Code introuvable : bilan pas fait.'; return }
 Ecrire "Bilan par Claude Code ($claude)"
 Push-Location $projet
 try {
+    # claude.exe écrit en UTF-8 : sans ça, PowerShell 5.1 lit sa sortie dans la page OEM et abîme les accents du log
+    [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+    $OutputEncoding = [System.Text.Encoding]::UTF8
     $sortie = $consigne | & $claude -p --permission-mode bypassPermissions 2>&1
     Add-Content $log ($sortie | Out-String) -Encoding UTF8
     Ecrire "Fin du bilan (code $LASTEXITCODE)"

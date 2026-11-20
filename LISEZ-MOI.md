@@ -157,10 +157,11 @@ Les conversations analysées sont gardées dans `amelioration\donnees\` (une par
 **Tâches automatiques :** l'utilisateur doit les créer lui-même dans le Planificateur de tâches, car Claude Code n'a pas le droit de le faire. Il faut un entretien chaque jour à 21 h et le banc d'essai chaque dimanche. En attendant, utilise le raccourci **Entretien maintenant**.
 
 ## Mettre à jour
-```powershell
-goose update
-```
-Ollama se met à jour tout seul (icône dans la barre des tâches).
+- **oOTA elle-même** (sur un PC où elle a été installée depuis GitHub) : dis-lui **« mets-toi à jour »** (ou `!maj`).
+  Elle cherche sa dernière version sur GitHub, sauvegarde l'ancienne, installe la nouvelle, lance les tests et revient
+  toute seule en arrière si quelque chose casse, puis redémarre. **« es-tu à jour ? »** vérifie seulement.
+  (Sur le PC où oOTA est développée, elle refuse : c'est de là que partent les mises à jour.)
+- Goose : `goose update`. Ollama se met à jour tout seul (icône dans la barre des tâches).
 
 ## Désinstaller
 - Ollama : Paramètres > Applications > Ollama
