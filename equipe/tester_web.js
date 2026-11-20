@@ -30,7 +30,15 @@ if (estHtml && /<[a-zA-Z][^<>]*=\s*\\["']/.test(texte)) graves.push('guillemets 
     const axe = /Up|Down/.test(m[1]) ? "y" : "x";
     if (new RegExp("\\.\\s*" + axe + "\\s*!==?\\s*0").test(m[2])) inverses.push(m[1]);
   }
-  if (inverses.length >= 2) graves.push("touches inversées (" + inverses.join(", ") + ") : le code teste « direction." + "y !== 0 » au lieu de « === 0 », donc le serpent ne peut jamais tourner. Écrire : case 'ArrowUp': if (direction.y === 0) …");
+  // 20/11/2026 (oota_jeu_serpent_v2) : la même erreur écrite avec des if (« e.key === 'ArrowUp' && direction.y !== 0 »), sur UNE
+  // seule flèche : le serpent qui va à droite ne pouvait plus monter. Tester la direction sur son propre axe avec « !== 0 » est
+  // toujours faux (on ne tourne que perpendiculairement), même pour une seule touche.
+  const reIf = /['"](ArrowUp|ArrowDown|ArrowLeft|ArrowRight)['"]\s*\)?\s*&&\s*\(?\s*[\w.$]*\.([xy])\s*!==?\s*0\b/g;
+  while ((m = reIf.exec(texte))) {
+    const axe = /Up|Down/.test(m[1]) ? "y" : "x";
+    if (m[2] === axe && !inverses.includes(m[1])) inverses.push(m[1]);
+  }
+  if (inverses.length >= 1) graves.push("touches inversées (" + inverses.join(", ") + ") : le code teste « direction." + "y !== 0 » au lieu de « === 0 », donc le serpent ne peut jamais tourner. Écrire : case 'ArrowUp': if (direction.y === 0) …");
 }
 
 // 1 ter. Plateau en cases (div créées en boucle) sans mise en grille : les cases s'empilent en une seule colonne
@@ -154,7 +162,10 @@ function element(id) {
   Object.defineProperty(o, "id", { get: () => monId, set: v => { monId = String(v); elements[monId] = o; idsCrees.add(monId); }, enumerable: true });
   // chaque changement visible (classe, texte, style) est compté : sert à voir si le jeu BOUGE encore (12/11, 11 h 40)
   o.style = new Proxy({}, { set: (c, p, v) => { changements++; c[p] = v; return true; } });
-  return new Proxy(o, { set: (c, p, v) => { if (p !== "id") changements++; if (/text|html/i.test(String(p))) noterTexte(v); c[p] = v; return true; } });
+  // 20/11/2026 (banc v9) : « Vies : <span id="lives-display">5</span> » : le code n'écrit que « 4 » dans l'élément. Le testeur ne
+  // voyait jamais les vies (il cherchait « Vies : 4 » dans le texte) : tous ses contrôles des vies passaient à tort. Un nombre écrit
+  // dans un élément dont l'id parle de vies compte aussi.
+  return new Proxy(o, { set: (c, p, v) => { if (p !== "id") changements++; if (/text|html/i.test(String(p))) { noterTexte(v); if (/vie|live/i.test(String(monId)) && /^\s*-?\d+\s*$/.test(String(v))) viesVues.push(+v); } c[p] = v; return true; } });
 }
 const idsCrees = new Set();
 let changements = 0;
@@ -234,7 +245,9 @@ if (syntaxeOk) {
     for (const f of ecouteurs.click || []) executer(() => f({ preventDefault() {}, target: element("bouton") }), "clic sur la page");
     faireTourner(6);
     if (alertes.length + rechargements === avantClic && textesAffiches.length > textesAvant) alertes.push("texte affiché : « " + textesAffiches[textesAffiches.length - 1] + " »");
-    if (alertes.length + rechargements > avantClic) graves.push("juste après « Commencer », sans toucher aux flèches, la partie se termine en quelques tours (" + (alertes[alertes.length - 1] || "rechargement").slice(0, 60) + ") : le serpent doit partir loin des murs, ou attendre la première flèche");
+    // 20/11/2026 (serpent v3, 4 corrections sans progrès) : le message ne parlait que des murs ; la vraie cause était un serpent immobile
+    // (direction 0,0) dont la tête « suivante » est à la même place que la tête : « se mord » au 1er tour. On donne les DEUX causes.
+    if (alertes.length + rechargements > avantClic) graves.push("juste après « Commencer », sans toucher aux flèches, la partie se termine en quelques tours (" + (alertes[alertes.length - 1] || "rechargement").slice(0, 60) + "). Deux causes possibles : 1) le serpent est immobile (direction 0,0) : sa nouvelle tête est à la MÊME place que l'ancienne, et le test « se mord-il ? » la trouve dans le corps → la boucle ne doit rien faire (ni bouger, ni tester les collisions) tant que la direction vaut 0,0 ; 2) il part déjà vers un mur trop proche");
   }
   // 7. Parties rejouées à neuf (nuit du 13/11, essai 3 d'oOTA : la page passait le test, mais les vies ne baissaient jamais,
   // la flèche après « Game Over » relançait le serpent contre le même mur, et Espace deux fois avant de jouer = Game Over)
@@ -259,6 +272,9 @@ if (syntaxeOk) {
         const vies = viesVues.slice(v0);
         if (viesDepart !== null && viesDepart > 1 && !vies.some(n => n < viesDepart) && fins() > f0)
           res.push("le serpent meurt contre le mur, mais les vies ne baissent pas (« Vies : " + viesDepart + " » ne change jamais) : chaque mort doit enlever une vie, et la partie ne se termine qu'à 0 vie");
+        // 20/11/2026 (banc v9, Goose) : handleDeath() faisait « lives-- » deux fois : 5, 3, 1, Game Over. Une mort = UNE vie.
+        if (viesDepart !== null && vies.length && Math.min(...vies) < viesDepart - 1 && Math.min(...vies) > 0)
+          res.push("une seule mort enlève " + (viesDepart - Math.min(...vies)) + " vies (« Vies : " + viesDepart + " » devient « " + Math.min(...vies) + " ») : chaque mort doit enlever UNE seule vie ; cherche les endroits qui font lives-- (il en faut un seul par mort)");
         if (rechargements === r0) {
           const f1 = fins(), v1 = viesVues.length;
           faireTourner(2); touche("ArrowUp");
@@ -330,9 +346,21 @@ if (syntaxeOk) {
     for (const k of ["ArrowRight", "ArrowDown", "ArrowLeft"]) { touche(k); faireTourner(4); }
     // (nuit du 13/11, essai 2) « if (!gameInterval) return; » au début de la fonction des flèches, et rien d'autre ne lançait
     // la minuterie : le jeu ne démarrait JAMAIS. Si la page a une boucle de jeu, elle doit tourner après les flèches.
-    if (/\b(setInterval|setTimeout|requestAnimationFrame)\s*\(/.test(code) && toursJoues === toursAvantFleches && alertes.length + rechargements + textesAffiches.length === finAvant)
+    // 20/11/2026 (oota_jeu_serpent_v2, 14 h 48) : en « corrigeant » la pause, Goose a supprimé le seul code qui lançait setInterval ;
+    // la page n'avait plus aucune minuterie, donc ce contrôle était sauté et le jeu mort passait « ok ». Un jeu aux flèches dont
+    // l'écran ne change JAMAIS après les flèches est mort, qu'il contienne setInterval ou non.
+    if ((/\b(setInterval|setTimeout|requestAnimationFrame)\s*\(/.test(code) || (/Arrow(Up|Down|Left|Right)/.test(code) && changements === avantFleches)) && toursJoues === toursAvantFleches && alertes.length + rechargements + textesAffiches.length === finAvant)
       graves.push("après les flèches, la boucle du jeu ne tourne JAMAIS : la partie ne démarre pas. Vérifie ce qui lance setInterval / requestAnimationFrame quand le joueur appuie sur une flèche (ex. : la fonction des flèches sort tout de suite avec « if (!gameInterval) return; » alors que rien d'autre ne lance la minuterie)");
     if (aDemarrer && minuteries.length && changements === avantFleches) graves.push("après « Commencer » puis les flèches, plus rien ne change à l'écran : la partie s'est sans doute arrêtée toute seule, sans message (ex. : tête immobile qui « se mord » au 1er tour → ne pas bouger tant que direction vaut 0,0)");
+    // 20/11/2026 (oota_jeu_serpent_v2) : deux écouteurs inversaient chacun « paused » (Espace = rien), et la boucle ne lisait
+    // jamais « paused ». Une page qui parle de pause doit vraiment figer l'écran pendant la pause.
+    if (/paus/i.test(texte) && minuteries.length && changements > avantFleches) {
+      const fin0 = alertes.length + rechargements + textesAffiches.length;
+      touche(" "); const c0 = changements; faireTourner(4);
+      if (changements > c0 && alertes.length + rechargements + textesAffiches.length === fin0)
+        graves.push("la page parle de pause, mais après Espace le jeu continue (l'écran change encore) : la pause doit arrêter le serpent jusqu'au prochain Espace (une seule fonction gère Espace, et la boucle regarde si le jeu est en pause)");
+      touche(" "); faireTourner(1);
+    }
     for (const k of [" ", "Enter"]) { touche(k); faireTourner(3); }
   }
   if (erreurs.length > avantTouches) phase = phase || "avec les touches";

@@ -17,7 +17,7 @@ Installé le 09/11/2026. Tout est gratuit et local, sans abonnement.
 | **Rapports d'amélioration** | les rapports (banc, journal, tests) |
 | **Fiches apprises** | les fiches de procédure (skills) |
 
-Les anciens raccourcis (5 « Lancer Goose … », 3 « Conseil IA … », Configuration Goose, Journaux Goose, Modeles IA, Ollama, Android platform-tools, Sauvegardes automatiques) sont rangés dans **`Anciens raccourcis\`**. Ils marchent toujours, mais les préfixes d'oOTA les remplacent :
+Les anciens raccourcis (5 « Lancer Goose … », 3 « Conseil IA … », Configuration Goose, Journaux Goose, Modeles IA, Ollama, Android platform-tools, Sauvegardes automatiques) ont été archivés le 20/11/2026 dans `sauvegardes\rangement-20261120\Anciens raccourcis\` (décision de l'utilisateur). Les préfixes d'oOTA les remplacent :
 `!goose` (Goose rapide), `!8b` (Goose plus intelligent), `!docs` (Word/PDF/Excel), `!web` (Internet), `!conseil` (débat d'IA), `!expert` (une seule IA experte).
 
 Commandes utiles dans une session Goose :
@@ -105,7 +105,7 @@ Forcer un choix en début de message : `!simple`, `!expert`, `!web`, `!conseil`,
 Tape `nouveau` pour repartir de zéro, `quitter` pour fermer. L'assistant garde le fil de la conversation, et Goose reprend la même session d'une action à l'autre.
 
 ## Conseil d'IA : plusieurs agents qui travaillent ensemble
-Dans oOTA : `!conseil …` (ou automatiquement pour un vrai choix personnel). Anciens raccourcis dans `Anciens raccourcis\`.
+Dans oOTA : `!conseil …` (ou automatiquement pour un vrai choix personnel). Anciens raccourcis archivés dans `sauvegardes\rangement-20261120\Anciens raccourcis\`.
 
 Comment ça marche (`conseil.ps1`) :
 1. **Tour 1, en parallèle** : l'agent Qwen (qwen3.5:4b, sur la carte graphique) et l'agent Gemma (gemma4:e2b, de Google, sur le processeur) répondent chacun de leur côté, en même temps.
@@ -142,7 +142,7 @@ Le but : savoir ce qui rate, prouver qu'une correction marche, ne jamais perdre 
 | Journal des échecs (`journal-echecs.ps1`) | **Journal des échecs** | Lit les sessions Goose et les réponses d'oOTA des 7 derniers jours, repère les refus, les outils inventés, les commandes en erreur et les corrections de l'utilisateur. Rapport : `rapports\journal-<date>.md` |
 | Banc d'essai (`banc-essai.ps1` + `banc-essai.json`) | **Banc d'essai** | 102 questions d'aiguillage (avec le temps du tri), 26 demandes aux outils d'oOTA (modifications simulées) et 14 tâches Goose en lecture seule (~12 min). Options `-Aiguillage`, `-Outils`, `-Goose`, `-Modele qwen3:8b` |
 | Base de connaissances (`connaissances.py`) | (outil de Goose) | Index « par le sens » des txt, md, csv, docx et pdf du Bureau, de Documents et de Téléchargements (modèle `nomic-embed-text`). Goose s'en sert avec l'outil `chercher_documents`. Index : `%LOCALAPPDATA%\GooseConnaissances` |
-| Sauvegarde (`sauvegarde.ps1`) | (dans `Anciens raccourcis\`) | Fichier .zip de la config, des fiches et des scripts, créé seulement si quelque chose a changé. Garde les 30 dernières. Rafraîchit aussi `reconstruction\`. Restaurer : `sauvegarde.ps1 -Restaurer <fichier.zip>` |
+| Sauvegarde (`sauvegarde.ps1`) | `amelioration\sauvegarde.ps1` | Fichier .zip de la config, des fiches et des scripts, créé seulement si quelque chose a changé. Garde les 30 dernières. Rafraîchit aussi `reconstruction\`. Restaurer : `sauvegarde.ps1 -Restaurer <fichier.zip>` |
 | Entretien (`entretien.ps1`) | **Entretien maintenant** | Journal, puis index, puis échecs → tests, usage des fiches, puis sauvegarde. Compte rendu : `rapports\entretien.log` |
 | Tests de non-régression (`tests\lancer-tests.ps1`) | — | ~760 tests SANS IA (~8 min, mesuré le 20/11/2026) : tri par règles (82 questions), suites de tâche, fonctions d'oOTA, code autour du modèle avec une IA simulée, outils et serveur MCP, garde-fous de Goose, fiches, journal des échecs, équipe, voix, syntaxe. `-Complet` ajoute les bancs avec IA (seulement après un changement de consigne ou de modèle) et l'anonymisation. Lancés par l'entretien et avant chaque envoi sur GitHub (16/11/2026) |
 | Usage des fiches (`usage-fiches.py`) | (dans l'entretien) | Pour chaque fiche : sessions qui l'ont lue, ratées, appelée par erreur comme un outil ; fiches jamais servies. Rapport : `rapports\usage-fiches-<date>.md` (16/11/2026) |

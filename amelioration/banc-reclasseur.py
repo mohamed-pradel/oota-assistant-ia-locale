@@ -86,6 +86,40 @@ BANC_CONTROLE = [
     ('modifier les notif de windows', 'ms-settings:notifications'),
     ('installer une apk sur mon tel', 'adb-install|adb:install.*'),
 ]
+# Idée n°55 (20/11/2026) : banc NEUF « vocabulaire », écrit AVANT d'ajouter les mots techniques au carnet et jamais utilisé
+# pour le régler. Phrases en français correct avec des mots du métier (formater, arborescence, partition, chiffrer…).
+BANC_VOCABULAIRE = [
+    ('formater le disque d en ntfs', 'format-volume|format|diskpart'),
+    ("afficher l'arborescence du dossier documents", 'tree'),
+    ('mettre l\'ordinateur en hibernation', 'shutdown|powercfg|ms-settings:powersleep|depannage:.*hibernation.*'),
+    ('défragmenter le disque dur', 'defrag|optimize-volume'),
+    ('créer une nouvelle partition', 'new-partition|diskpart'),
+    ('agrandir une partition', 'resize-partition|diskpart'),
+    ('chiffrer le disque avec bitlocker', 'enable-bitlocker|manage-bde.*'),
+    ('changer le fuseau horaire', 'tzutil|set-timezone|ms-settings:dateandtime'),
+    ('afficher la table de routage', 'route|get-netroute'),
+    ('comparer le contenu de deux fichiers', 'fc|compare-object'),
+    ("trier les lignes d'un fichier texte", 'sort|sort-object'),
+    ("compter les lignes d'un fichier", 'measure-object|find'),
+    ('créer un lien symbolique vers un dossier', 'mklink|new-item'),
+    ('voir les périphériques branchés', 'get-pnpdevice|pnputil'),
+    ('fermer ma session windows', 'logoff|shutdown'),
+    ('créer un point de restauration', 'checkpoint-computer'),
+    ('exporter une clé du registre', 'reg-export|reg'),
+    ("extraire le contenu d'une archive", 'expand-archive|tar'),
+    ('réparer les fichiers système endommagés', 'sfc|dism.*'),
+    ('voir les tâches programmées', 'schtasks.*|get-scheduledtask'),
+    ('écrire une ligne à la fin d\'un fichier', 'add-content|out-file'),
+    ('renommer un fichier en powershell', 'rename-item|ren'),
+    ("lister le contenu d'un répertoire", 'get-childitem|dir|tree'),
+    ('voir mon adresse mac', 'getmac|ipconfig|get-netadapter'),
+    ('rapport sur la santé de la batterie', 'powercfg'),
+    ('monter un lecteur réseau', 'new-psdrive|net.*'),
+    ('désactiver un périphérique', 'disable-pnpdevice|pnputil'),
+    ('vérifier les secteurs défectueux du disque', 'chkdsk|repair-volume'),
+    ('afficher les volumes et les lettres de lecteur', 'get-volume|get-partition|diskpart|mountvol'),
+    ('purger le cache dns', 'ipconfig|clear-dnsclientcache'),
+]
 
 
 def verifier_banc(questions=BANC_DUR):
@@ -133,9 +167,10 @@ def reclasseur_cross_encoder(nom):
 
 if __name__ == '__main__':
     sys.stdout.reconfigure(encoding='utf-8')
-    verifier_banc(); verifier_banc(BANC_CONTROLE)
+    verifier_banc(); verifier_banc(BANC_CONTROLE); verifier_banc(BANC_VOCABULAIRE)
     mesurer()
     mesurer(questions=BANC_CONTROLE, titre='banc de contrôle')
+    mesurer(questions=BANC_VOCABULAIRE, titre='banc vocabulaire')
     if '--reclasseur' in sys.argv:
         nom = sys.argv[sys.argv.index('--reclasseur') + 1]
         t0 = time.time(); r = reclasseur_cross_encoder(nom); print(f'chargement du reclasseur : {time.time() - t0:.1f} s')

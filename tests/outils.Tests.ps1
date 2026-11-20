@@ -155,6 +155,12 @@ Describe 'carnet-commandes : la bonne commande au lieu d''une commande inventée
     foreach ($c in $cas3) {
         It "(sms, fautes) « $($c[0]) » -> $($c[1])" { Lancer-Outil 'carnet-commandes.ps1' @{ Quoi = $c[0] } | Should Match $c[1] }
     }
+    # 20/11 (idée n°55) : vocabulaire du métier ; banc vocabulaire (neuf) top 1 11/30 -> 22/30, top 3 17/30 -> 28/30
+    $cas4 = @(@('formater une cle usb', 'format-volume|## format |diskpart'), @("voir l'arborescence dun dossier", '## tree '),
+              @('défragmenter le disque dur', 'defrag|optimize-volume'), @('changer le fuseau horaire', 'tzutil|set-timezone'))
+    foreach ($c in $cas4) {
+        It "(vocabulaire) « $($c[0]) » -> $($c[1])" { Lancer-Outil 'carnet-commandes.ps1' @{ Quoi = $c[0] } | Should Match $c[1] }
+    }
     It 'les sources en plus existent (Paramètres, aide PowerShell, adb, dépannage)' {
         foreach ($s in 'parametres', 'aide-powershell', 'adb', 'depannage') {
             (Join-Path (Split-Path $o) "connaissances\carnet-sources\$s.json") | Should Exist

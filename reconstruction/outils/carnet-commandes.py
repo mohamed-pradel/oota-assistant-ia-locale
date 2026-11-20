@@ -146,6 +146,58 @@ SYNONYMES.update({
     'audio': 'sound audio volume', 'presse': 'clipboard', 'papier': 'clipboard', 'lentement': 'slow speed',
     'bleu': 'blue stop bsod', 'telecharge': 'downloaded download',
 })
+# --- Idée n°55 (20/11/2026) : le vocabulaire du métier en français ------------------------------------------------------
+# Après n°53, les ratés restants étaient des mots absents du dictionnaire (formater, arborescence, veille prolongée,
+# corrompu…) : la recherche ne pouvait pas les relier aux pages anglaises. Liste générale des mots techniques courants
+# (disques, fichiers, système, réseau, sécurité), écrite par thème, pas à partir des phrases d'un banc.
+SYNONYMES.update({
+    # disques et volumes
+    'formater': 'format volume filesystem', 'formatage': 'format volume filesystem', 'ntfs': 'ntfs filesystem format',
+    'fat32': 'fat32 filesystem format', 'exfat': 'exfat filesystem format', 'partitionner': 'partition diskpart',
+    'agrandir': 'resize extend expand', 'etendre': 'extend resize expand', 'reduire': 'shrink resize reduce',
+    'defragmenter': 'defrag optimize fragmentation', 'defragmentation': 'defrag optimize fragmentation',
+    'fragmentation': 'defrag fragmentation optimize', 'lecteur': 'drive volume', 'lecteurs': 'drive volume',
+    'volume': 'volume', 'volumes': 'volume', 'lettre': 'letter drive', 'lettres': 'letter drive',
+    'secteur': 'sector', 'secteurs': 'sector', 'defectueux': 'bad faulty error', 'defectueuse': 'bad faulty error',
+    'monter': 'raise increase volume up mount', 'demonter': 'dismount unmount', 'ejecter': 'eject dismount remove',
+    'sante': 'health status report', 'etat': 'status state health',
+    # fichiers et dossiers
+    'arborescence': 'tree directory structure', 'repertoire': 'directory folder', 'repertoires': 'directory folder',
+    'ligne': 'line', 'lignes': 'line lines', 'compter': 'count measure', 'nombre': 'count number',
+    'trier': 'sort order', 'comparer': 'compare diff difference', 'difference': 'diff compare', 'differences': 'diff compare',
+    'doublons': 'duplicate', 'fusionner': 'merge join combine', 'decouper': 'split', 'diviser': 'split',
+    'remplacer': 'replace', 'ecrire': 'write set content output', 'ajouter': 'add append', 'fin': 'end append',
+    'extraire': 'extract expand unzip', 'exporter': 'export', 'importer': 'import', 'emplacement': 'location path',
+    'lien': 'link', 'liens': 'link', 'symbolique': 'symbolic link mklink', 'raccourci': 'shortcut link',
+    'attributs': 'attribute attrib', 'propriete': 'property', 'proprietes': 'property', 'corbeille': 'recycle bin recyclebin',
+    'integrite': 'integrity verify hash', 'empreinte': 'hash checksum', 'hachage': 'hash checksum', 'hash': 'hash checksum filehash',
+    'endommage': 'corrupt damaged repair', 'endommages': 'corrupt damaged repair', 'corrompus': 'corrupt corrupted integrity',
+    # système, alimentation, session
+    'hibernation': 'hibernate hibernation powercfg', 'hiberner': 'hibernate hibernation',
+    'session': 'session logoff logon user', 'deconnecter': 'disconnect logoff', 'verrouiller': 'lock', 'deverrouiller': 'unlock',
+    'allumer': 'power start boot', 'allume': 'uptime boot', 'restauration': 'restore restorepoint checkpoint',
+    'fuseau': 'timezone time zone', 'horaire': 'time timezone', 'peripherique': 'device pnp', 'peripheriques': 'device devices pnp',
+    'appareil': 'device', 'appareils': 'device devices', 'rapport': 'report', 'temperature': 'temperature thermal',
+    'ventilateur': 'fan', 'graphique': 'graphics display gpu', 'groupe': 'group localgroup', 'groupes': 'group localgroup',
+    'administrateur': 'administrator admin elevated', 'licence': 'license activation', 'activation': 'activation license',
+    'police': 'font', 'polices': 'font', 'navigateur': 'browser', 'programmee': 'scheduled schedule', 'programmees': 'scheduled schedule',
+    'planifiee': 'scheduled schedule', 'planifiees': 'scheduled schedule', 'planifie': 'scheduled schedule',
+    # réseau et sécurité
+    'routage': 'route routing', 'passerelle': 'gateway route', 'mac': 'mac physical address getmac', 'purger': 'flush clear purge',
+    'chiffrer': 'encrypt bitlocker cipher', 'crypter': 'encrypt bitlocker cipher', 'chiffrement': 'encryption bitlocker cipher',
+    'dechiffrer': 'decrypt bitlocker cipher', 'certificat': 'certificate cert', 'regle': 'rule', 'regles': 'rule',
+    'autoriser': 'allow enable', 'bloquer': 'block deny', 'proxy': 'proxy',
+})
+# Expressions du métier : sens différent de la somme des mots (« branchés » n'est pas une branche git, « clé du registre »
+# n'est pas une clé USB, « monter un lecteur » n'est pas monter le son, « tâches programmées » ne sont pas des programmes).
+EXPRESSIONS += [(r"\bveilles? prolong(e|es|ee|ees)\b", 'hibernation'),   # accord oublié accepté (« veille prolongé ») (r"\bfuseaux? horaires?\b", 'fuseau timezone'),
+                (r"\b(peripheriques?|appareils?|cles?|disques?|ecrans?) branch(e|es|ee|ees)\b", r'\1 connecte'),
+                (r"\bcles? (de |du |d )?registre\b", 'registre key'), (r"\bcles? (de |du )?produit\b", 'licence key'),
+                (r"\bmonter (un |le |une )?(lecteur|disque|partage|image)\b", r'mount \2'),
+                (r"\btaches? (planifi|programm)(e|es|ee|ees)\b", 'tache scheduled'), (r"\btaches? automatiques?\b", 'tache scheduled'),
+                (r"\b(a|en) la fin (du|d un|de|d) fichier\b", 'ajouter contenu fichier'), (r"\blecture seule\b", 'readonly'),
+                (r"\bpoints? de restauration\b", 'restauration restorepoint'), (r"\btables? de routage\b", 'routage route'),
+                (r"\bliens? symboliques?\b", 'symbolique link'), (r"\badresses? (mac|physiques?)\b", 'mac getmac')]
 # Formes conjuguées les plus courantes, calculées depuis les verbes du dictionnaire (« baisse », « eteins », « redemarre », « installé »)
 FINS_ER = ('e', 'es', 'ez', 'ent', 'ons', 'ais', 'ait')   # pas les participes : « les applis installées » est un adjectif
 

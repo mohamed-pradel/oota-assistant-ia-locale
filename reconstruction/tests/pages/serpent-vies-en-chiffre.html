@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8"
+<title>Jeu du serpent</title>
+<style>
+  body { background: #111; color: #0f0; font-family: monospace; text-align: center; }
+  canvas { border: 2px solid #0f0; background: #000; margin: 10px; }
+</style>
+</head>
+<body>
+<h1>Jeu du serpent</h1>
+<p>Utilisez les flèches pour déplacer le serpent.</p>
+<canvas id="game" width="400" height="400"></canvas>
+<button id="restart-btn" style="display:none;padding:10px 20px;font-size:16px;background:#f00;color:#fff;border:none;cursor:pointer;margin:10px;">Recommencer</button>
+<p>Vies : <span id="lives-display">5</span>/5</p>
+
+<script>
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const gridSize = 20;
+const gridCountX = Math.floor(canvas.width / gridSize);
+const gridCountY = Math.floor(canvas.height / gridSize);
+
+let snake = [{x: Math.floor(gridCountX/2), y: Math.floor(gridCountY/2)}];
+
+let direction = {x:0,y:0};
+let nextDirection = {x:0,y:0};
+let paused = false;
+let gameInterval = null;
+let lives = 5;
+
+function randomFood() {
+  while (true) {
+    let x = Math.floor(Math.random()*gridCountX);
+    let y = Math.floor(Math.random()*gridCountY);
+    if (!snake.some(s => s.x === x && s.y === y)) { food = {x,y}; break; }
+  }
+}
+
+let food = { x: 0, y: 0 };
+randomFood();
+
+let gameOver = false;
+
+function handleDeath() {
+  clearInterval(gameInterval);
+  lives--;
+  document.getElementById('lives-display').textContent = lives;
+  
+  if (lives <= 0) {
+    gameOver = true;
+    alert("Game Over !");
+  } else {
+    // NE PAS bouger de suite - attendre que le joueur relance
+    clearInterval(gameInterval);
+    lives--;
+    document.getElementById('lives-display').textContent = lives;
+    snake = [{x: Math.floor(gridCountX/2), y: Math.floor(gridCountY/2)}];
+    direction = {x:0,y:0};
+    nextDirection = {x:0,y:0}; // Pas de direction au départ
+    document.getElementById('restart-btn').style.display = 'block';
+  }
+}
+
+function gameLoop() {
+  if (paused) return;
+  
+  let head = { x: snake[0].x + nextDirection.x, y: snake[0].y + nextDirection.y };
+  
+  // Vérifier collision avec les murs AVANT de bouger
+  if (head.x < 0 || head.x >= gridCountX || head.y < 0 || head.y >= gridCountY) {
+    handleDeath();
+    return;
+  }
+  
+  snake.unshift(head);
+  
+  if (head.x === food.x && head.y === food.y) {
+    randomFood();
+  } else {
+    snake.pop();
+  }
+  
+  // Vérifier collision avec soi-même
+  let snakeBody = snake.slice(1);
+  for (let s of snakeBody) {
+    if (s.x === head.x && s.y === head.y) {
+      handleDeath();
+      return;
+    }
+  }
+  
+  ctx.fillStyle = 'black';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  
+  ctx.fillStyle = 'lime';
+  for (let s of snake) { ctx.fillRect(s.x*gridSize,s.y*gridSize,gridSize-1,gridSize-1); }
+  
+  ctx.fillStyle = 'red';
+  ctx.fillRect(food.x*gridSize,food.y*gridSize,gridSize-1,gridSize-1);
+}
+
+// Lancer le jeu au premier clic sur la page
+document.addEventListener('click', () => {
+  if (!gameInterval && snake.length === 1) {
+    gameInterval = setInterval(gameLoop, 100);
+    // Premier tour avec direction initiale vers la droite
+    nextDirection = {x:1,y:0};
+    gameLoop();
+  }
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === ' ') { paused = !paused; return; }
+  if (e.key.match(/Arrow/)) {
+    clearInterval(gameInterval);
+    gameInterval = setInterval(gameLoop, 100);
+    
+    // Changer la direction
+    if (e.key === 'ArrowUp' && nextDirection.y === 0) nextDirection = {x:0,y:-1};
+    else if (e.key === 'ArrowDown' && nextDirection.y === 0) nextDirection = {x:0,y:1};
+    else if (e.key === 'ArrowLeft' && nextDirection.x === 0) nextDirection = {x:-1,y:0};
+    else if (e.key === 'ArrowRight' && nextDirection.x === 0) nextDirection = {x:1,y:0};
+    
+    // Lancer une boucle si la direction est maintenant définie
+    if (nextDirection.x !== 0 || nextDirection.y !== 0) {
+      gameLoop();
+    }
+  }
+});
+
+</script>
+</body>
+</html>
