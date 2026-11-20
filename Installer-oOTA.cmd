@@ -23,7 +23,7 @@ function Titre($t) { Write-Host "`n=== $t ===" -ForegroundColor Cyan }
 function Arreter($t) { Write-Host "`nARRÊT : $t" -ForegroundColor Red; exit 1 }
 
 Write-Host "Installation d'oOTA, l'assistante IA 100 % locale" -ForegroundColor Green
-Write-Host "Durée : de 20 min à 1 h selon la connexion (~15 Go de modèles d'IA). Laisse cette fenêtre ouverte."
+Write-Host "Durée : de 20 min à 1 h selon la connexion (~20 Go de modèles d'IA). Laisse cette fenêtre ouverte."
 
 $bureau = [Environment]::GetFolderPath('Desktop')
 $dest = Join-Path $bureau 'All projects\Assistant oOTA'
