@@ -287,6 +287,104 @@ Describe 'Preuves avant de dire « c''est fait »' {
     It 'fichier annoncé « créé » mais absent' { Verifier-Annonces "J'ai créé C:\dossier-qui-n-existe-pas\x.txt" | Should Be 'C:\dossier-qui-n-existe-pas\x.txt' }
     It 'fichier annoncé « créé » et présent' { $f = Join-Path $TestDrive 'ok.txt'; Set-Content $f 'x'; @(Verifier-Annonces "J'ai créé $f").Count | Should Be 0 }
     It '« je n''ai pas pu créer » n''est pas une annonce' { @(Verifier-Annonces "Je n'ai pas pu créer C:\nope\x.txt").Count | Should Be 0 }
+    # 20/11 (jeu du serpent v2) : l'ancien jeu modifié et testé à la place de la v2, puis « validée par le test »
+    It 'Jetons-Version : « serpent-v2 », « version 3 », « serpent 2 »' {
+        Jetons-Version 'lance moi le jeux serpent-v2' | Should Be 'v2'
+        Jetons-Version 'ouvre la version 3 du jeu' | Should Be 'v3'
+        Jetons-Version 'la nouvelle création du jeu du serpent 2' | Should Be 'v2'
+        @(Jetons-Version 'ajoute 2 vies au serpent').Count | Should Be 0
+    }
+    It 'Page-Non-Prouvee : la demande dit v2, Goose a travaillé sur un autre fichier' {
+        $b = Join-Path $env:TEMP 'oota_test_bureau'; New-Item -ItemType Directory -Force $b | Out-Null
+        'x' | Set-Content (Join-Path $b 'oota_jeu_serpent_v2.html'); 'x' | Set-Content (Join-Path $b 'Jeu du serpent (oOTA).html')
+        $vieux = Join-Path $b 'Jeu du serpent (oOTA).html'
+        $a = @("edit|{`"path`":`"$($vieux -replace '\\','\\')`",`"before`":`"a`"}|ok", "shell|node tester_web.js `"$vieux`"|{`"statut`":`"ok`"}")
+        Page-Non-Prouvee $a 'lance moi le jeu serpent-v2' $b | Should Match 'oota_jeu_serpent_v2\.html'
+        Remove-Item $b -Recurse -Force
+    }
+    It 'Page-Non-Prouvee : page modifiée puis pas retestée -> refus' {
+        Page-Non-Prouvee @('edit|{"path":"C:\\Users\\x\\Desktop\\jeu.html","before":"a"}|ok') 'corrige le jeu' $env:TEMP | Should Match 'pas retesté'
+    }
+    It 'Page-Non-Prouvee : test APRÈS la modification mais « echec » -> refus avec le résumé' {
+        $a = @('edit|{"path":"C:\\Users\\x\\Desktop\\jeu.html","before":"a"}|ok', 'shell|node tester_web.js "C:\Users\x\Desktop\jeu.html"|{"statut":"echec","resume":"les flèches ne font rien"}')
+        Page-Non-Prouvee $a 'corrige le jeu' $env:TEMP | Should Match 'les flèches ne font rien'
+    }
+    It 'Page-Non-Prouvee : test avant la modification ne compte pas ; test ok après -> prouvé' {
+        $t = 'shell|node tester_web.js "C:\Users\x\Desktop\jeu.html"|{"statut":"ok"}'; $e = 'edit|{"path":"C:\\Users\\x\\Desktop\\jeu.html","before":"a"}|ok'
+        Page-Non-Prouvee @($t, $e) 'corrige le jeu' $env:TEMP | Should Match 'pas retesté'
+        Page-Non-Prouvee @($e, $t) 'corrige le jeu' $env:TEMP | Should BeNullOrEmpty
+    }
+    It 'Trier-Rapide : « yu la cree quant ce jeu du serpen-v2 » = la date du fichier, pas du code' {
+        (Trier-Rapide 'yu la cree quant ce jeu du serpen-v2 ').sujet | Should Be 'date-realisation'
+    }
+    It 'Trier-Rapide : « lance la nouvelle création du jeu du serpent 2 » n''ouvre pas l''ancien fichier' {
+        (Trier-Rapide 'ok lance la nouvelle creation du jeux du serpent 2').sujet | Should Not Be 'ouvrir-realisation'
+    }
+    It 'Page-Testee-Maintenant : oOTA teste elle-même la page ; un défaut refuse le « prêt »' {
+        $f = Join-Path $env:TEMP 'oota_test_page_cassee.html'
+        [IO.File]::WriteAllText($f, '<!DOCTYPE html><html><body><canvas id="c"></canvas><script>function ( {</script></body></html>')
+        Page-Testee-Maintenant '' @($f) | Should Match 'pas une erreur du test'
+        Page-Testee-Maintenant '' @('C:\nexiste\pas.html') | Should BeNullOrEmpty
+        Remove-Item $f
+    }
+    It 'tester_web : une seule flèche inversée écrite avec if (« ArrowUp && direction.y !== 0 ») est vue' {
+        $f = Join-Path $env:TEMP 'oota_test_fleche.html'
+        [IO.File]::WriteAllText($f, "<!DOCTYPE html><html><body><script>let direction={x:0,y:0};document.addEventListener('keydown',e=>{ if (e.key === 'ArrowUp' && direction.y !== 0) direction={x:0,y:-1}; else if (e.key === 'ArrowDown' && direction.y !== -1) direction={x:0,y:1}; });</script></body></html>")
+        $r = (& node (Join-Path $projet 'equipe\tester_web.js') $f | Out-String) | ConvertFrom-Json
+        $r.statut | Should Be 'echec'; $r.resume | Should Match 'inversées \(ArrowUp\)'
+        Remove-Item $f
+    }
+    It 'Copier-Pages : copie les pages avant le travail de Goose, seulement pour la fiche des pages' {
+        $b = Join-Path $env:TEMP 'oota_test_bureau2'; $r = Join-Path $env:TEMP 'oota_test_copies'
+        New-Item -ItemType Directory -Force $b | Out-Null; 'x' | Set-Content (Join-Path $b 'jeu.html')
+        Copier-Pages 'aucune' $b $r | Should BeNullOrEmpty
+        $d = Copier-Pages 'creer-page-web' $b $r
+        Test-Path (Join-Path $d 'jeu.html') | Should Be $true
+        Remove-Item $b, $r -Recurse -Force
+    }
+    It 'tester_web : un jeu aux flèches sans aucune minuterie (rien ne bouge jamais) est en échec' {
+        $f = Join-Path $env:TEMP 'oota_test_mort.html'
+        [IO.File]::WriteAllText($f, "<!DOCTYPE html><html><body><canvas id='c' width='100' height='100'></canvas><script>const ctx=document.getElementById('c').getContext('2d');let d={x:0,y:0};function boucle(){ctx.fillRect(1,1,2,2);}document.addEventListener('keydown',e=>{ if (e.key === 'ArrowUp' && d.y === 0) d={x:0,y:-1}; });</script></body></html>")
+        $res = (& node (Join-Path $projet 'equipe\tester_web.js') $f | Out-String) | ConvertFrom-Json
+        $res.statut | Should Be 'echec'
+        Remove-Item $f
+    }
+    It 'Fichiers-Cites : « mon jeu du serpent v2 … corrige-le » lit la page dont le nom porte « v2 »' {
+        Mock Pages-Oota { @(Get-Item (Join-Path $env:TEMP 'oota_jeu_serpent_v2_test.html')) }
+        'x' | Set-Content (Join-Path $env:TEMP 'oota_jeu_serpent_v2_test.html')
+        $r = Fichiers-Cites 'dans mon jeu du serpent v2, les vies ne baissent pas. corrige-le'
+        @($r.fichiers)[0] | Should Match 'oota_jeu_serpent_v2_test\.html$'
+        Remove-Item (Join-Path $env:TEMP 'oota_jeu_serpent_v2_test.html')
+    }
+    It 'tester_web : vies affichées en chiffre seul (<span id="lives-display">) ; une mort qui enlève 2 vies est vue' {
+        $res = (& node (Join-Path $projet 'equipe\tester_web.js') (Join-Path $ici 'pages\serpent-vies-en-chiffre.html') | Out-String) | ConvertFrom-Json
+        $res.statut | Should Be 'echec'
+        (@($res.details) -join ' ') | Should Match 'enlève 2 vies'
+    }
+    It 'Raison-Non-Prouvee : pas de « CODE HTTP 200 » exigé pour une page du Bureau (fiche creer-page-web)' {
+        $script:tache = @{ objectif = 'corrige mon jeu, la page du serpent'; fiche = 'creer-page-web' }
+        Raison-Non-Prouvee 'Le jeu est prêt.' @('shell|Get-Content x|ok') | Should Not Match 'CODE HTTP'
+    }
+    It 'Fichiers-Cites : « laisse tomber le serpent v2, crée un nouveau jeu v3 » ne lit pas la v2' {
+        Mock Pages-Oota { @(Get-Item (Join-Path $env:TEMP 'oota_jeu_serpent_v2_test.html')) }
+        'x' | Set-Content (Join-Path $env:TEMP 'oota_jeu_serpent_v2_test.html')
+        Fichiers-Cites 'laisse tomber le serpent v2, crée directement un nouveau jeu du serpent v3' | Should BeNullOrEmpty
+        Remove-Item (Join-Path $env:TEMP 'oota_jeu_serpent_v2_test.html')
+    }
+    It 'Nb-Defauts : ok = 0, syntaxe = 100, « 3 problème(s) » = 3, tests Python ratés' {
+        Nb-Defauts ([pscustomobject]@{ statut = 'ok'; resume = '' }) | Should Be 0
+        Nb-Defauts ([pscustomobject]@{ statut = 'echec'; resume = '1 problème(s) dans la page : erreur de syntaxe JavaScript' }) | Should Be 100
+        Nb-Defauts ([pscustomobject]@{ statut = 'echec'; resume = '3 problème(s) dans la page : x' }) | Should Be 3
+        Nb-Defauts ([pscustomobject]@{ statut = 'echec'; resume = '2 test(s) sur 5 réussi(s)' }) | Should Be 3
+    }
+    It 'Garder-Meilleure : une correction qui fait pire est signalée, la meilleure version reste' {
+        $t2 = [pscustomobject]@{ statut = 'echec'; resume = '2 problème(s) dans la page' }
+        $tSyn = [pscustomobject]@{ statut = 'echec'; resume = '1 problème(s) dans la page : erreur de syntaxe JavaScript' }
+        $t1 = [pscustomobject]@{ statut = 'echec'; resume = '1 problème(s) dans la page' }
+        $g = Garder-Meilleure $null $t2 'rep A' 'code A'; $g.pire | Should Be $false
+        $g = Garder-Meilleure $g.meilleur $tSyn 'rep B' 'code B'; $g.pire | Should Be $true; $g.meilleur.code | Should Be 'code A'
+        $g = Garder-Meilleure $g.meilleur $t1 'rep C' 'code C'; $g.pire | Should Be $false; $g.meilleur.code | Should Be 'code C'
+    }
     It 'Raison-Non-Prouvee : pas de compte rendu' { $script:tache = @{ objectif = 'x' }; Raison-Non-Prouvee '' @() | Should Match 'pas de compte rendu' }
     It 'Raison-Non-Prouvee : un plan n''est pas une fin' { $script:tache = @{ objectif = 'x' }; Raison-Non-Prouvee 'Ensuite je vais lancer le serveur.' @('shell|a|b') | Should Match 'encore quelque chose' }
     It 'Raison-Non-Prouvee : « erreur » dans le compte rendu' { $script:tache = @{ objectif = 'range mes photos' }; Raison-Non-Prouvee '✅ fini, mais une erreur sur 2 photos.' @('shell|a|b') | Should Match 'problème' }
@@ -331,6 +429,8 @@ Describe 'Aide après une erreur de commande (Aide-Erreur)' {
 Describe 'Questions sur la conversation' {
     It 'question de capacité' { Est-Question-Capacite "tu serais capable d'installer VLC ?" | Should Be $true }
     It 'un ordre n''est pas une question de capacité' { Est-Question-Capacite 'installe VLC' | Should Be $false }
+    It '20/11 : « …tu pence que tu peut le refaire… ? » (milieu de phrase, fautes) est une question' { Est-Question-Capacite "ceci est une question comme tu a deja cree une foi le jeux du seprent tu pence que tu peut le refaire une deuxième foit de a A z ?" | Should Be $true }
+    It '20/11 : « tu penses que tu peux… » sans point d''interrogation n''est pas une question' { Est-Question-Capacite 'tu penses que tu peux le faire, alors fais-le' | Should Be $false }
     It '17/11 : « dis-moi, est-ce que tu es capable… ? » est une question' { Est-Question-Capacite "dis-moi, est-ce que tu es capable d'activer le point d'accès ?" | Should Be $true }
     It '17/11 : « Bonjour oOTA, est-ce que tu serais capable… ? » reste une question' { Est-Question-Capacite "Bonjour oOTA, est-ce que tu serais capable de couper le wifi ?" | Should Be $true }
     It '17/11 : le salut et le nom en tête sont enlevés, pas un salut seul' {

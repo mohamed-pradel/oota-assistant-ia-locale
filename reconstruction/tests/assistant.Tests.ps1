@@ -106,6 +106,17 @@ Describe 'Accord à une question d''oOTA (Reponse-Acceptee)' {
         $r | Should Match 'installer VLC'
         $r | Should Match 'fais-le maintenant'
     }
+    It '20/11 : « vasy explique moi » choisit dans la proposition d''oOTA (pas une explication du mot « vas-y »)' {
+        $historique = Nouvel-Historique @(@('user', 'tu penses pouvoir refaire le jeu du serpent ?'), @('assistant', 'Bien sûr ! Tu veux que je commence par le code ou tu préfères que je t''explique comment ça fonctionne d''abord ?'))
+        $r = Reponse-Acceptee 'vasy explique moi'
+        $r | Should Match '^explique moi \('
+        $r | Should Match 'refaire le jeu du serpent'
+        Sans-Annexes $r | Should Be 'explique moi'
+    }
+    It '20/11 : « ok super » n''est pas un choix' {
+        $historique = Nouvel-Historique @(@('user', 'x'), @('assistant', 'Tu veux la recette ?'))
+        Reponse-Acceptee 'ok super' | Should BeNullOrEmpty
+    }
     It '« oui » sans question d''oOTA juste avant : rien' {
         $historique = Nouvel-Historique @(@('user', 'salut'), @('assistant', 'Salut mon capitaine.'))
         Reponse-Acceptee 'oui' | Should BeNullOrEmpty

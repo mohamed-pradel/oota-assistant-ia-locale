@@ -1,5 +1,10 @@
 [
     {
+        "q": "dans mon jeu du serpent v2, les vies ne baissent pas quand le serpent meurt. corrige-le",
+        "type": "expert",
+        "sujet": "code"
+    },
+    {
         "q": "tu peut tebuter le telechargment et l'instalation du projet oota-v2 qui ce trouve sur un de mes projet github",
         "type": "action",
         "fiche": "installer-un-projet"

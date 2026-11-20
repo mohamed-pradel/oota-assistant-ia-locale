@@ -176,6 +176,17 @@ class CarnetPlusieursSources(unittest.TestCase):
         self.assertEqual(n('lister les fichier dun dossier'), "lister les fichier d'un dossier")   # apostrophe oubliée
         self.assertEqual(n('instaler vlc'), 'installer vlc')
 
+    def test_vocabulaire_du_metier(self):
+        # 20/11 (idée n°55) : mots techniques absents (formater, arborescence, veille prolongée…) ; banc vocabulaire top 1 11 -> 22/30
+        e = lambda q: cc.mots(cc.expressions(cc.normaliser(q)))
+        for mot in ('formater', 'arborescence', 'defragmenter', 'chiffrer', 'fuseau', 'routage', 'hibernation', 'corrompu'):
+            self.assertIn(mot, cc.SYNONYMES)
+        self.assertIn('hibernation', e('mettre le pc en veille prolongé'))        # accord oublié accepté
+        self.assertNotIn('branche', e('voir les périphériques branchés'))          # pas une branche git
+        self.assertIn('key', e('exporter une clé du registre'))                    # pas une clé USB
+        self.assertIn('mount', e('monter un lecteur réseau'))                      # pas monter le son
+        self.assertIn('scheduled', e('voir les tache planifié'))                   # pas un programme
+
     def test_normalisation_ne_casse_pas_une_question_propre(self):
         n = cc.normaliser
         self.assertEqual(n('voir les cartes réseau'), 'voir les cartes réseau')         # accents gardés (recherche par le sens)

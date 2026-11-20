@@ -1,4 +1,4 @@
-# Rangement proposé (revue complète du projet, 20/11/2026)
+﻿# Rangement proposé (revue complète du projet, 20/11/2026)
 
 Décisions de l'utilisateur le 20/11/2026 appliquées le jour même : chaque ligne dit « fait le 20/11 » ou « non décidé ». Archives : `sauvegardes\rangement-20261120\` (même arborescence que dans le projet) et `sauvegardes\equipe-retiree-20261116\`. Ce qui reste « non décidé » n'a pas été touché (règle du 17/11).
 Pour chaque ligne : ce que c'est, pourquoi ça semble inutile, la preuve, la taille, l'action proposée.
@@ -23,8 +23,8 @@ Preuve « aucun appel » = recherche du nom dans tous les .ps1 / .py / .json / .
 | `PLAN_AMELIORATIONS.md`, `PLAN_DEBROUILLARDE.md` | plans du 11 et du 12/11 | remplacés par `IDEES_AMELIORATIONS.md` (tenu à jour) | aucun appel | 10 + 5 Ko | archiver  → **fait le 20/11** (archivé) |
 | `RAPPORT_NUIT.md`, `RAPPORT_IDEES_OPEN_SOURCE.md` | rapports du 13 et du 14/11 | leur contenu utile est dans le journal et `SAVOIR_OPEN_SOURCE.md` | aucun appel | 11 + 7 Ko | archiver  → **fait le 20/11** (archivé) |
 | `dossier-perso\` | petit projet personnel (affiche), 12/11 | n'a rien à voir avec oOTA | aucun appel depuis oOTA | 14 Ko | déplacer dans `Desktop\All projects\` (à côté d'oOTA)  → **fait le 20/11** (déplacé dans `Desktop\All projects\dossier-perso\`) |
-| `Anciens raccourcis\` | 14 raccourcis (Lancer Goose…, Conseil IA…) | remplacés par les préfixes d'oOTA (`!goose`, `!conseil`…), d'après `LISEZ-MOI.md` | tous fonctionnent encore (cibles présentes) | 18 Ko | garder ou supprimer, au choix  → **non décidé** (« Lancer Goose - rapide », cassé par le retrait de son modèle, supprimé le 20/11 à la demande de l'utilisateur) |
-| `conseil_logs\` | 5 débats du conseil d'IA (10/11) | plus rien depuis le 10/11 | `conseil.ps1` y écrit toujours s'il est utilisé | 31 Ko | garder (petit) ou archiver les anciens  → **non décidé** |
+| `Anciens raccourcis\` | 14 raccourcis (Lancer Goose…, Conseil IA…) | remplacés par les préfixes d'oOTA (`!goose`, `!conseil`…), d'après `LISEZ-MOI.md` | tous fonctionnent encore (cibles présentes) | 18 Ko | garder ou supprimer, au choix  → **archivé le 20/11** (décision de l'utilisateur : `sauvegardes\rangement-20261120\Anciens raccourcis\`) (« Lancer Goose - rapide », cassé par le retrait de son modèle, supprimé le 20/11 à la demande de l'utilisateur) |
+| `conseil_logs\` | 5 débats du conseil d'IA (10/11) | plus rien depuis le 10/11 | `conseil.ps1` y écrit toujours s'il est utilisé | 31 Ko | garder (petit) ou archiver les anciens  → **5 débats archivés le 20/11** (décision de l'utilisateur : `sauvegardes\rangement-20261120\conseil_logs\` ; le dossier reste pour les futurs débats) |
 
 ## C. Copies de secours (.bak) éparpillées dans le projet
 
@@ -64,7 +64,7 @@ Toutes antérieures au 16/11 ; les sauvegardes zip quotidiennes (`GooseBackups\a
 | `reconstruction\entretien.ps1`, `reconstruction\sauvegarde.ps1` (à la racine de la copie) | vieilles copies (15/11 et 11/11) ; les bonnes sont dans `reconstruction\amelioration\` | supprimer  → **fait le 20/11** (supprimés) |
 | `reconstruction\ecrire-consignes-aiguilleur.ps1`, `entrainer-aiguilleur.py` (racine de la copie) | doublons de `reconstruction\amelioration\` | supprimer  → **fait le 20/11** (supprimés) |
 | `reconstruction\equipe\` : `arreter.ps1`, `demarrer.ps1`, `interface.py`, `interface.html`, `ressources.py`, `roles.json`, `LISEZ-MOI.md` | copies de l'équipe retirée (plus dans le projet) | archiver avec A2  → **fait le 20/11** (archivés avec A2 : `equipe-retiree-20261116\reconstruction\equipe\`) |
-| `reconstruction\oota_realisations.md`, `profil_utilisateur.md` | copies du 11-12/11, jamais rafraîchies (le profil contient des infos personnelles) | supprimer ou ajouter à la sauvegarde  → **non décidé** |
+| `reconstruction\oota_realisations.md`, `profil_utilisateur.md` | copies du 11-12/11, jamais rafraîchies (le profil contient des infos personnelles) | supprimer ou ajouter à la sauvegarde  → **archivé le 20/11** (décision de l'utilisateur : `sauvegardes\rangement-20261120\reconstruction\` ; les vraies versions restent à la racine et dans chaque zip) |
 | `installer.ps1`, `outils\*.py` dans la copie | n'étaient jamais rafraîchis (copie d'`installer.ps1` du 15/11) | **corrigé le 20/11** : `amelioration\sauvegarde.ps1` les recopie maintenant |
 
 ## F. Hors du projet
