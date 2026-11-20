@@ -591,6 +591,7 @@ function Commande-MiseAJour([string]$q) {
     $quoi = Est-Demande-MiseAJour $q
     if (-not $quoi) { return $false }
     $outil = Join-Path $dossier 'outils\mettre-a-jour.ps1'
+    $ErrorActionPreference = 'Continue'   # 20/11 : avec « Stop », la moindre ligne sur la sortie d'erreur de l'outil arrêtait tout (PowerShell 5.1)
     if ($Test -or $Simuler) { Write-Host "  (simulation : mise à jour d'oOTA, $quoi, rien n'est lancé)" -ForegroundColor DarkGray; return $true }
     Write-Host "  (je cherche ma dernière version sur GitHub…)" -ForegroundColor DarkCyan
     $lignes = @(& powershell -NoProfile -ExecutionPolicy Bypass -File $outil -Action Verifier 2>&1 | ForEach-Object { "$_" })
@@ -703,7 +704,8 @@ $reCode = '(?i)\bcode\b|\bscript|fonction|programme|algorithm|\bbug|erreur|\bpla
 $reOuEst = "(?i)\bo[uù] (est|sont|se trouve|se trouvent|l.as|les as|as[- ]tu|tu l.as|tu les as|il est|elle est|c.est)\b|\b(il|elle|ils|elles|c|[çc]a) (est|sont) o[uù]\b|\bl.as (mis|rang[eé]|enregistr[eé]|sauvegard[eé]) o[uù]|je (ne )?(le |la |les )?trouve (pas|plus)|\bretrouve[- ](le|la|les|moi)\b"
 $reCreerWeb = '(?i)\b(cr[eé]e[rz]?|fais|faire|fabrique|programme|code|coder|d[eé]veloppe|[eé]cris)[- ]?(moi|nous)?\b.{0,30}\b(jeu|page web|page html|site( web)?|appli(cation)? web|mini-jeu)\b'
 function Sujet-Expert([string]$q) {
-    if ($q -match '(?i)^\s*(peux-tu |tu peux )?(r[eé]dige|[eé]cris|reformule|r[eé]sume)\b.{0,40}(lettre|mail|e-mail|courrier|texte|article|discours|histoire|po[eè]me|r[eé]sum|lettre de motivation|cv\b)|^\s*r[eé]sume\b') { return 'redaction' }
+    # 20/11/2026 (banc des 384) : retravailler un paragraphe (« mets en forme ce paragraphe », « réécris ce paragraphe ») = rédaction aussi
+    if ($q -match '(?i)^\s*(peux-tu |tu peux )?(r[eé]dige|[eé]cris|reformule|r[eé]forme|r[eé]+cris|mets? en forme|r[eé]sume)\b.{0,40}(lettre|mail|e-mail|courrier|texte|article|discours|histoire|po[eè]me|r[eé]sum|lettre de motivation|cv\b|paragraphe)|^\s*r[eé]sume\b') { return 'redaction' }
     if ($q -match $reCreerWeb -and $q -notmatch '(?i)install|t[eé]l[eé]charg|steam|epic|xbox') { return 'code' }
     # Une question qui parle d'une page .html (ou de </html>) = code (12/11/2026 : « renvoie la page complète » partait en « explication », sans test ni enregistrement)
     if ($q -match '(?i)\.html?\b|</html>') { return 'code' }
@@ -729,6 +731,35 @@ function Corriger-Type-Simple($c, [string]$q) {
     } elseif ($q -match $reDecisionPerso) {
         $c.type = 'important'
     }
+    $c
+}
+# 20/11/2026 (idée n°54, banc des 384 demandes vérifiées) : les erreurs de FICHE de l'aiguilleur IA, vérifiées par le programme.
+# 1) Le 4B donne parfois une fiche avec le type « simple » ou « expert » (« Combien de place prend le modèle ? » -> simple +
+#    taille-projet-ia) : 12 fois sur 13 au banc, la fiche avait raison, la demande était une action. Avec « important » (un choix
+#    de vie), la fiche était toujours fausse (rappels pour « j'hésite entre deux offres d'emploi »).
+# 2) ranger-photos range des PHOTOS par date et par lieu ; trier un autre dossier, ou trier par type de fichier = trier-dossier-doublons.
+# 3) « les fichiers les plus récents / gros », « combien de photos » est une mesure (mesurer-fichiers), pas une recherche.
+#    Pas pour une phrase sur oOTA elle-même (« je parle de toi oota » reste une discussion), ni pour une analyse ou une explication
+#    demandée en toutes lettres (« … analyse les causes possibles » reste l'expert) : banc d'aiguillage, 20/11.
+$reMesureFichiers = '(?i)\bplus (r[eé]cents?|gros(ses?)?|lourds?|anciens?|vieux|volumineux|grand(e?s)?)\b|\bcombien de (fichiers?|photos?|documents?|vid[eé]os?|musiques?|chansons?)\b'
+$reDemandeExpert = '(?i)\banaly[sz]\w*|\bexpliqu\w*|\bcompar\w*|\bavantages\b|inconv[eé]nients|\bcauses? possibles?\b'
+function Accorder-Fiche($c, [string]$q) {
+    if (-not $c.fiche -or $c.fiche -eq 'aucune') { return $c }
+    if ($c.type -in 'simple', 'expert' -and ($q -match $reSurOota -or $q -match $reDemandeExpert)) { $c.fiche = 'aucune'; return $c }
+    if ($c.type -in 'simple', 'expert') { $c.type = 'action'; $c | Add-Member -NotePropertyName sujet -NotePropertyValue 'aucun' -Force }
+    elseif ($c.type -ne 'action') { $c.fiche = 'aucune'; return $c }
+    if ($c.fiche -eq 'ranger-photos' -and ($q -match '(?i)\bpar (types?|extensions?|formats?)\b' -or $q -notmatch '(?i)photo|image|vid[eé]o|clich[eé]|selfie|pellicule|cam[eé]ra')) { $c.fiche = 'trier-dossier-doublons' }
+    if ($c.fiche -in 'chercher-documents', 'localiser' -and $q -match $reMesureFichiers) { $c.fiche = 'mesurer-fichiers' }
+    $c
+}
+# Le sujet d'une demande « expert » (code, maths, rédaction, explication) : celui de l'aiguilleur, complété par les mots-clés.
+# Fonction à part (20/11/2026) pour que amelioration\mesurer-aiguilleur.ps1 mesure exactement ce que fait oOTA.
+function Completer-Sujet($c, [string]$q, [string]$qR) {
+    if ($c.type -ne 'expert') { return $c }
+    $motsCles = Sujet-Expert $q
+    if (-not $c.sujet -or $c.sujet -eq 'aucun' -or ($motsCles -ne 'explication' -and $c.sujet -eq 'explication')) { $c | Add-Member -NotePropertyName sujet -NotePropertyValue $motsCles -Force }
+    # « rédaction » seulement s'il y a vraiment un texte à écrire ou à résumer (un plan, une explication = explication)
+    if ($c.sujet -eq 'redaction' -and $qR -notmatch '(?i)lettre|texte|mail|courrier|r[eé]sum|r[eé]dig|[eé]cri|article|discours|histoire|po[eè]me|\bcv\b|paragraphe') { $c.sujet = 'explication' }
     $c
 }
 # --- Réflexes « vérifier au lieu de deviner » (demande de l'utilisateur, 11/11/2026) ------------------
@@ -1089,6 +1120,9 @@ function Trier-Rapide([string]$q) {
     # le téléphone est l'OBJET de la demande (branché, sa batterie, ses applis) ; pas quand il se connecte seulement à un réglage du PC
     # (« pour que mon téléphone se connecte au point d'accès / au Bluetooth du PC ») : 17/11/2026
     if ($s -match '(?i)t[eé]l[eé]phone|android|smartphone|\badb\b' -and $s -match '(?i)branch|usb|batterie|connect|stockage|appli' -and -not ($s -match $reReglage -and $s -notmatch '(?i)branch|usb|\badb\b|c[aâ]ble')) { return (Decision 'action' 'android-adb-diagnostic') }
+    # 20/11/2026 (idée n°54) : trier PAR TYPE de fichier = trier-dossier-doublons, même pour un dossier « photos » (banc des 384 :
+    # « Trie les fichiers du dossier 'photos' par type » partait vers ranger-photos, qui range par date et par lieu)
+    if ($s -match '(?i)\b(tri\w*|range\w*|rangement|organis\w*|class\w*)\b' -and $s -match '(?i)\bpar (types?|extensions?|formats?|sortes?)( de fichiers?)?\b') { return (Decision 'action' 'trier-dossier-doublons') }
     # 17/11/2026 : « trie / range / organise mes photos » -> outil ranger_photos (copie triée par date, contexte, lieu ; original intact)
     if ($s -match '(?i)\b(tri\w*|range\w*|rangement|organis\w*|class\w*|r[eé]organis\w*)\b' -and $s -match '(?i)\b(photos?|images?|clich[eé]s?|selfies?)\b' -and $s -notmatch '(?i)\b(une|cette|la) (photo|image)\b|redimension|retouch|compress|convert') { return (Decision 'action' 'ranger-photos') }
     # 17/11/2026 (idée n°24) : rappels et tâches régulières -> outil rappels (tâche planifiée Windows, date comprise par le script).
@@ -3190,14 +3224,9 @@ function Traiter-Demande([string]$q) {
     # l'expert 14B (plusieurs minutes). Le 8B y répond bien en ~35 s ; « approfondis » reste possible pour l'expert.
     # (pas pour un avis, une comparaison, un plan ou une demande « en détail » : ça reste l'expert)
     if (-not $force -and $c.type -eq 'expert' -and $q.Length -lt 100 -and $qR -notmatch $reCode -and $qR -match $rePratique -and $qR -notmatch '(?i)avis|pens|compar|avantage|inconv[eé]nient|d[eé]tail|approfondi|argument|\bplan\b|[eé]tude') { $c.type = 'simple' }
-    if (-not $force) { $c = Corriger-Type-Simple $c $qR }
+    if (-not $force) { $c = Accorder-Fiche (Corriger-Type-Simple $c $qR) $qR }
     # Un « expert » sans sujet (ou au sujet incohérent) : les mots-clés décident
-    if (-not $force -and $c.type -eq 'expert') {
-        $motsCles = Sujet-Expert $q
-        if (-not $c.sujet -or $c.sujet -eq 'aucun' -or ($motsCles -ne 'explication' -and $c.sujet -eq 'explication')) { $c | Add-Member -NotePropertyName sujet -NotePropertyValue $motsCles -Force }
-        # « rédaction » seulement s'il y a vraiment un texte à écrire ou à résumer (un plan, une explication = explication)
-        if ($c.sujet -eq 'redaction' -and $qR -notmatch '(?i)lettre|texte|mail|courrier|r[eé]sum|r[eé]dig|[eé]cri|article|discours|histoire|po[eè]me|\bcv\b') { $c.sujet = 'explication' }
-    }
+    if (-not $force) { $c = Completer-Sujet $c $q $qR }
     # Avec une fiche à suivre, la tâche devient simple : le modèle rapide suffit
     if (-not $force -and $c.fiche -and $c.fiche -ne 'aucune') { $c.complexe = $false }
     if (-not $force -or $force -eq 'rapide') { $c.documents = [bool]($qR -match '(?i)\.(docx?|pdf|xlsx?)\b|\b(word|pdf|excel|tableur)\b') }
@@ -4014,7 +4043,6 @@ function Demarrer-Oreille {
         $script:tacheOreille = $script:oreille.StandardOutput.ReadLineAsync()
     } catch { $script:oreille = $null; $script:raisonSansMicro = "l'écoute n'a pas pu démarrer ($($_.Exception.Message))" }
 }
-function Oreille-Active { return [bool]($script:oreille -and -not $script:oreille.HasExited -and -not $script:microCoupe) }
 function Envoyer-Oreille([string]$c) { if ($script:oreille -and -not $script:oreille.HasExited) { try { $script:oreille.StandardInput.WriteLine($c) } catch {} } }
 function Commande-Dire([string]$texte) { return 'DIRE ' + [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($texte)) }   # base64 : une seule ligne, accents intacts
 function Ligne-Oreille {   # la ligne envoyée par l'oreille si elle est arrivée, sinon $null (n'attend pas)

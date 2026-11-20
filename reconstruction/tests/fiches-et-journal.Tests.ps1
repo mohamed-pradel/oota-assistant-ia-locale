@@ -67,3 +67,65 @@ Describe 'Journal des échecs : repérage des incidents dans une session de Goos
         Test-PasFrancais 'Le fichier est dans ton dossier et le programme est prêt pour une utilisation avec cette commande.' | Should Be $false
     }
 }
+
+Describe 'Outillage du projet : série de tests et copie reconstruction\ (revue du 20/11/2026)' {
+    It 'chaque série de tests écrit ses résultats Pester dans un fichier à elle (deux sessions en même temps)' {
+        $t = [IO.File]::ReadAllText((Join-Path $ici 'lancer-tests.ps1'), [Text.Encoding]::UTF8)
+        $t | Should Match 'oota_pester_\$\(\$f\.BaseName\)_\$PID\.json'
+        $t | Should Match 'Remove-Item \$res -ErrorAction SilentlyContinue\s*\r?\n\s*\$code ='
+    }
+    It 'la sauvegarde rafraîchit dans reconstruction\ l''installeur et tous les scripts des outils (pas seulement les .ps1)' {
+        $t = [IO.File]::ReadAllText((Join-Path $projet 'amelioration\sauvegarde.ps1'), [Text.Encoding]::UTF8)
+        foreach ($n in 'installer.ps1', 'Installer-oOTA.cmd', 'shell-utf8.cs', 'assistant.ps1') { $t | Should Match ([regex]::Escape("'$n'")) }
+        $ligne = ($t -split "`n" | Where-Object { $_ -match "outils\\\*'\) -File -Include" }) -join ''
+        foreach ($ext in @(Get-ChildItem (Join-Path $projet 'outils') -File | ForEach-Object { $_.Extension.ToLower() } | Select-Object -Unique)) {
+            $ligne | Should Match ([regex]::Escape("'*$ext'"))
+        }
+    }
+}
+
+Describe 'Fiches de Claude cachées à Goose (problème n°123, 20/11/2026)' {
+    # Goose lit aussi ~\.claude\skills (fiches en anglais de Claude, ~2 000 tokens). oOTA le lance depuis C:\Users\<utilisateur> :
+    # ce dossier devient alors celui « du projet », lu AVANT la config de Goose. Les écrans doivent donc aussi être dans ~\.goose\skills.
+    It 'masquer-fiches-claude.ps1 écrit les écrans dans ~\.goose\skills ET dans la config de Goose, et retire ceux qui ne servent plus' {
+        $bac = Join-Path $env:TEMP "oota_test_ecrans_$PID"; Remove-Item $bac -Recurse -Force -ErrorAction SilentlyContinue
+        $profil = Join-Path $bac 'profil'; $appdata = Join-Path $bac 'appdata'
+        foreach ($n in 'fiche-a', 'fiche-b') {
+            New-Item -ItemType Directory -Force "$profil\.claude\skills\synced\xyz\$n" | Out-Null
+            [IO.File]::WriteAllText("$profil\.claude\skills\synced\xyz\$n\SKILL.md", "---`nname: $n`ndescription: Use this skill whenever...`n---`ntexte`n")
+        }
+        New-Item -ItemType Directory -Force "$profil\.agents\skills\fiche-b" | Out-Null   # une fiche d'oOTA du même nom : jamais masquée
+        [IO.File]::WriteAllText("$profil\.agents\skills\fiche-b\SKILL.md", "---`nname: fiche-b`ndescription: fiche d'oOTA`n---`n")
+        $script = Join-Path $projet 'outils\masquer-fiches-claude.ps1'
+        $lancer = { & powershell -NoProfile -ExecutionPolicy Bypass -Command "`$env:USERPROFILE='$profil'; `$env:APPDATA='$appdata'; & '$script'" | Out-Null }
+        try {
+            & $lancer
+            foreach ($d in "$profil\.goose\skills", "$appdata\Block\goose\config\skills") {
+                "$d\fiche-a\SKILL.md" | Should Exist
+                [IO.File]::ReadAllText("$d\fiche-a\SKILL.md") | Should Match 'description: \(Claude seulement\)'
+                "$d\fiche-b" | Should Not Exist
+            }
+            Remove-Item "$profil\.claude\skills\synced\xyz\fiche-a" -Recurse -Force
+            & $lancer
+            "$profil\.goose\skills\fiche-a" | Should Not Exist
+            "$appdata\Block\goose\config\skills\fiche-a" | Should Not Exist
+        } finally { Remove-Item $bac -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    It 'installer.ps1 lance le masquage (une installation neuve cache aussi les fiches de Claude)' {
+        [IO.File]::ReadAllText((Join-Path $projet 'installer.ps1'), [Text.Encoding]::UTF8) | Should Match "outils\\masquer-fiches-claude\.ps1"
+    }
+    $goose = Join-Path $env:USERPROFILE '.local\bin\goose.exe'
+    $aCacher = @(Get-ChildItem (Join-Path $env:USERPROFILE '.claude\skills') -Recurse -Filter SKILL.md -File -ErrorAction SilentlyContinue)
+    It 'sur ce PC, Goose lancé depuis le dossier de l''utilisateur (comme oOTA) ne voit aucune fiche de Claude' -Skip:(-not (Test-Path $goose) -or -not $aCacher.Count) {
+        $avant = Get-Location
+        try {
+            foreach ($depart in $env:USERPROFILE, $env:TEMP) {
+                Set-Location $depart
+                $liste = (& $goose skills list 2>&1 | Out-String)
+                $vues = @($liste -split "`n" | Where-Object { $_ -match '\\\.claude\\skills\\' } | ForEach-Object { ($_ -split '\|')[0].Trim() })
+                ("fiches de Claude vues par Goose depuis $depart : " + ($vues -join ', ')) | Should Be "fiches de Claude vues par Goose depuis $depart : "
+                ($liste -match 'Claude seulement') | Should Be $true
+            }
+        } finally { Set-Location $avant }
+    }
+}

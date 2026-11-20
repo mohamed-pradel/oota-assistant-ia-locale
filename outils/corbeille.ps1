@@ -24,7 +24,7 @@ try {
 } catch {}
 if ($cmdSeule) {
     $refus = ''
-    if ($cmdSeule -match '(?i)Assistant oOTA\\(installer|assistant|lancer|conseil|publier-github|espace-libre)\.ps1') { $refus = "ce script fait partie d'oOTA elle-même (son installation, son lancement) : le lancer depuis Goose arrête Ollama et casse oOTA. Pour un projet à installer, travaille dans le dossier de CE projet (donné par pc__inspecter_projet, ligne PROJET)." }
+    if ($cmdSeule -match '(?i)Assistant oOTA\\(installer|assistant|lancer|conseil|publier-github)\.ps1') { $refus = "ce script fait partie d'oOTA elle-même (son installation, son lancement) : le lancer depuis Goose arrête Ollama et casse oOTA. Pour un projet à installer, travaille dans le dossier de CE projet (donné par pc__inspecter_projet, ligne PROJET)." }
     elseif ($cmdSeule -match '(?i)(Stop-Process|\bkill\b|\bspps\b|taskkill)[^;|]*\bollama|\bollama[^;]*\|\s*(Stop-Process|spps|kill)\b') { $refus = "arrêter Ollama coupe oOTA elle-même (c'est son moteur d'IA). S'il faut le redémarrer, c'est oOTA qui le fait." }
     elseif ($cmdSeule -match '(?i)Assistant oOTA' -and $cmdSeule -match '(?i)\b(composer|npm|npx|yarn|pip|php\s+bin[\\/]console|symfony)\b') { $refus = "le dossier d'oOTA n'est pas un projet à installer. Travaille dans le dossier du projet (ligne PROJET de pc__inspecter_projet, par exemple C:\Users\<utilisateur>\Projets\NOM)." }
     # 15/11 (soir, installation d'oOTA-v2) : erreur de certificat de git -> « git config --global http.sslverify false » : la vérification

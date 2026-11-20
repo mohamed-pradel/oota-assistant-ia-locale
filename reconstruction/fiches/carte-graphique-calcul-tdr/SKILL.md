@@ -33,4 +33,4 @@ Après le redémarrage, relancer le calcul. Refaire l'étape 1 : aucune nouvelle
 
 ## Pièges
 - Le réglage se lit tout de suite dans le registre, mais il n'est appliqué qu'après le redémarrage.
-- Un long calcul doit sauvegarder souvent et savoir reprendre : un plantage ne doit pas tout faire perdre (exemple : `amelioration\seance-surveillee.ps1` relance l'entraînement d'oOTA après un plantage).
+- Un long calcul doit sauvegarder souvent et savoir reprendre : un plantage ne doit pas tout faire perdre (par exemple un petit script qui surveille le calcul et le relance là où il s'était arrêté).

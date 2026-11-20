@@ -8,7 +8,7 @@ chcp 65001 >nul
 set "OOTA_CMD=%~f0"
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$t = [IO.File]::ReadAllText($env:OOTA_CMD, [Text.Encoding]::UTF8); $i = $t.IndexOf('#' + '#DEBUT-POWERSHELL'); Invoke-Expression $t.Substring($i)"
 echo.
-pause
+if not defined OOTA_SANS_PAUSE pause
 exit /b
 
 ##DEBUT-POWERSHELL
@@ -20,10 +20,26 @@ $depotId = '1455250706'   # numéro du dépôt GitHub d'oOTA
 $api = "https://api.github.com/repositories/$depotId"
 $entetes = @{ 'User-Agent' = 'oOTA-installation'; Accept = 'application/vnd.github+json' }
 function Titre($t) { Write-Host "`n=== $t ===" -ForegroundColor Cyan }
-function Arreter($t) { Write-Host "`nARRÊT : $t" -ForegroundColor Red; exit 1 }
+function Arreter($t) { Write-Host "`nARRÊT : $t" -ForegroundColor Red; Write-Host "Journal de l'installation : $env:LOCALAPPDATA\oOTA\installation-telechargement.log"; try { Stop-Transcript | Out-Null } catch {}; exit 1 }
+
+# Journal de l'installation : à envoyer si quelque chose rate (%LOCALAPPDATA%\oOTA\installation-telechargement.log)
+$journal = Join-Path $env:LOCALAPPDATA 'oOTA\installation-telechargement.log'
+New-Item -ItemType Directory -Force (Split-Path $journal) | Out-Null
+try { Start-Transcript -Path $journal -Force | Out-Null } catch {}
 
 Write-Host "Installation d'oOTA, l'assistante IA 100 % locale" -ForegroundColor Green
 Write-Host "Durée : de 20 min à 1 h selon la connexion (~20 Go de modèles d'IA). Laisse cette fenêtre ouverte."
+
+# --- 0. Ce PC peut-il faire tourner oOTA ? (avant de télécharger quoi que ce soit) ----------------------
+# Le détail (carte graphique, place, etc.) est vérifié ensuite par installer.ps1 ; ici, seulement ce qui rend oOTA impossible.
+$os = Get-CimInstance Win32_OperatingSystem; $build = [int]$os.BuildNumber
+$ram = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+if (-not [Environment]::Is64BitOperatingSystem) { Arreter "Windows 32 bits : oOTA a besoin de Windows 10 ou 11 en 64 bits." }
+if ($build -lt 17763) { Arreter "Windows trop ancien ($($os.Caption), version $build) : il faut Windows 10 version 1809 ou plus récente." }
+if ("$env:PROCESSOR_ARCHITECTURE $env:PROCESSOR_ARCHITEW6432" -match 'ARM' -and $build -lt 22000) { Arreter "processeur ARM sous Windows 10 : oOTA ne peut pas y tourner (il faut Windows 11)." }
+if ($ram -lt 8) { Arreter "seulement $ram Go de mémoire vive : il en faut au moins 8 (16 conseillés)." }
+if ((Get-ExecutionPolicy -Scope MachinePolicy) -in 'AllSigned', 'Restricted') { Arreter "les scripts PowerShell sont interdits par l'administrateur de ce PC (PC d'entreprise ou d'école ?)." }
+Write-Host "  OK  $($os.Caption), $ram Go de mémoire" -ForegroundColor Green
 
 $bureau = [Environment]::GetFolderPath('Desktop')
 $dest = Join-Path $bureau 'All projects\Assistant oOTA'

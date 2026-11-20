@@ -226,6 +226,48 @@ Describe 'Corriger-Type-Simple : énoncé de maths, explication détaillée, dé
     }
 }
 
+# 20/11/2026 (idée n°54, banc des 384) : les erreurs de FICHE de l'aiguilleur, vérifiées par le programme après lui
+Describe 'Accorder-Fiche et Completer-Sujet : fiche et sujet vérifiés après l''aiguilleur IA' {
+    function Classe-Par-Le-4B([string]$json, [string]$q) {
+        Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = $json } } }
+        Accorder-Fiche (Corriger-Type-Simple (Classer $q) $q) $q
+    }
+    It 'une fiche donnée avec « simple » ou « expert » : la demande est une action (« Combien de place prend le modèle ? »)' {
+        $r = Classe-Par-Le-4B '{"type":"simple","sujet":"aucun","complexe":false,"documents":false,"fiche":"taille-projet-ia"}' 'Combien de place prend le modèle ?'
+        $r.type | Should Be 'action'; $r.fiche | Should Be 'taille-projet-ia'
+        $r = Classe-Par-Le-4B '{"type":"expert","sujet":"explication","complexe":false,"documents":false,"fiche":"pieges-powershell"}' "Je ne comprends pas l'erreur 'n'est pas reconnu'"
+        $r.type | Should Be 'action'; $r.sujet | Should Be 'aucun'
+    }
+    It 'mais une phrase sur oOTA reste une discussion, et une analyse demandée reste l''expert (banc d''aiguillage, 20/11)' {
+        $r = Classe-Par-Le-4B '{"type":"simple","sujet":"aucun","complexe":false,"documents":false,"fiche":"tableau-de-bord-oota"}' "je parle du projet d'assistant IA que je mets en place, je parle de toi oota"
+        $r.type | Should Be 'simple'; $r.fiche | Should Be 'aucune'
+        $r = Classe-Par-Le-4B '{"type":"expert","sujet":"code","complexe":false,"documents":false,"fiche":"pieges-powershell"}' 'Pourquoi mon programme PowerShell est-il si lent quand il lit un gros fichier ? Analyse les causes possibles'
+        $r.type | Should Be 'expert'; $r.fiche | Should Be 'aucune'
+    }
+    It 'un choix de vie n''a pas de fiche (« j''hésite entre deux offres d''emploi » n''est pas un rappel)' {
+        $r = Classe-Par-Le-4B '{"type":"important","sujet":"aucun","complexe":false,"documents":false,"fiche":"rappels"}' "j'hésite entre deux offres d'emploi"
+        $r.type | Should Be 'important'; $r.fiche | Should Be 'aucune'
+    }
+    It 'trier par type de fichier, ou un dossier qui n''est pas de photos = trier-dossier-doublons' {
+        (Classe-Par-Le-4B '{"type":"action","sujet":"aucun","complexe":false,"documents":false,"fiche":"ranger-photos"}' "Trie les fichiers du dossier 'photos' par type.").fiche | Should Be 'trier-dossier-doublons'
+        (Classe-Par-Le-4B '{"type":"action","sujet":"aucun","complexe":false,"documents":false,"fiche":"ranger-photos"}' "Trie le dossier 'musique' et sauvegarde avant de déplacer.").fiche | Should Be 'trier-dossier-doublons'
+        (Classe-Par-Le-4B '{"type":"action","sujet":"aucun","complexe":false,"documents":false,"fiche":"ranger-photos"}' 'Range mes photos de vacances par date').fiche | Should Be 'ranger-photos'
+    }
+    It '« les fichiers les plus récents » est une mesure, pas une recherche de document' {
+        (Classe-Par-Le-4B '{"type":"action","sujet":"aucun","complexe":false,"documents":false,"fiche":"chercher-documents"}' 'Où sont les fichiers les plus récents?').fiche | Should Be 'mesurer-fichiers'
+        (Classe-Par-Le-4B '{"type":"action","sujet":"aucun","complexe":false,"documents":false,"fiche":"chercher-documents"}' "Où j'ai noté le code du wifi ?").fiche | Should Be 'chercher-documents'
+    }
+    It 'Completer-Sujet : sujet manquant d''un expert complété par les mots-clés ; un paragraphe à retravailler = rédaction' {
+        (Completer-Sujet ([pscustomobject]@{ type = 'expert'; sujet = 'aucun'; fiche = 'aucune' }) 'Mets en forme ce paragraphe pour un document officiel.' 'Mets en forme ce paragraphe pour un document officiel.').sujet | Should Be 'redaction'
+        (Completer-Sujet ([pscustomobject]@{ type = 'expert'; sujet = 'aucun'; fiche = 'aucune' }) 'Explique-moi les lois de Newton.' 'Explique-moi les lois de Newton.').sujet | Should Be 'explication'
+        (Completer-Sujet ([pscustomobject]@{ type = 'action'; sujet = 'aucun'; fiche = 'aucune' }) 'Explique-moi les lois de Newton.' 'x').sujet | Should Be 'aucun'
+    }
+    It 'tri rapide : « trie … par type » va à trier-dossier-doublons même pour un dossier photos' {
+        (Trier-Rapide "Trie les fichiers du dossier 'photos' par type.").fiche | Should Be 'trier-dossier-doublons'
+        (Trier-Rapide 'trie mes photos').fiche | Should Be 'ranger-photos'
+    }
+}
+
 # 19/11/2026 (piste 4) : l'expert explication reçoit Wikipédia hors ligne ; l'expert maths est vérifié par le PC
 Describe 'Experts : faits de Wikipédia et vérification des maths' {
     It 'Faits-Wikipedia : le 4B donne les titres, les articles trouvés sont joints' {

@@ -31,7 +31,7 @@ Commandes utiles dans une session Goose :
 |---|---|---|
 | Goose (CLI) | 1.58.0 | `C:\Users\<utilisateur>\.local\bin\goose.exe` |
 | Ollama | 0.40.16 | `C:\Users\<utilisateur>\AppData\Local\Programs\Ollama` |
-| Modèles IA | qwen3.5:4b (par défaut), qwen3:4b-instruct-2507, qwen3:8b | `C:\Users\<utilisateur>\.ollama\models` |
+| Modèles IA | qwen3.5:4b (par défaut), qwen3:8b (qwen3:4b-instruct-2507 retiré le 20/11/2026) | `C:\Users\<utilisateur>\.ollama\models` |
 | adb / fastboot | 37.0.1 | `C:\Users\<utilisateur>\AppData\Local\Android\platform-tools` |
 
 ## Fichiers de configuration
@@ -46,7 +46,6 @@ Variables d'environnement utilisateur (pour que le modèle tienne dans les 6 Go 
 | Modèle | Placement | Vitesse | 1er chargement |
 |---|---|---|---|
 | qwen3.5:4b | 100 % carte graphique (3,4 Go) | ~22 tokens/s | ~17 s |
-| qwen3:4b-instruct | 100 % carte graphique (3,9 Go) | ~27 tokens/s | ~45 s |
 | qwen3:8b | 64 % carte graphique / 36 % processeur (6,7 Go) | ~6 tokens/s | ~70 s |
 
 Dans Goose, il faut compter 20 à 30 s avant le début de la réponse (il lit d'abord ses instructions et ses outils), et davantage avec le 8b.
@@ -62,12 +61,12 @@ Après chaque tâche réussie, Claude écrit une fiche de procédure dans `C:\Us
 - En forcer une dans une session : `/skills diagnostic-securite-windows`
 - Pour chercher sur Internet : l'extension « internet » (voir Limites)
 
-## Les 3 modèles installés
+## Les modèles de Goose
 
 | Raccourci | Modèle | Taille | Usage conseillé |
 |---|---|---|---|
 | **Lancer Goose** (par défaut) | qwen3.5:4b | 3,3 Go | Le meilleur équilibre : récent, lit aussi les images, démarre en ~20 s |
-| **Lancer Goose - rapide** | qwen3:4b-instruct-2507 | 2,5 Go | Tâches simples, mémoire graphique libre pour autre chose |
+| ~~Lancer Goose - rapide~~ | qwen3:4b-instruct-2507 | 2,5 Go | modèle et raccourci supprimés le 20/11/2026 |
 | **Lancer Goose - plus intelligent** | qwen3:8b | 5,2 Go | Missions plus complexes, plus lent (déborde un peu sur le processeur) |
 
 En ligne de commande : `goose session --model qwen3:8b`
@@ -141,11 +140,11 @@ Le but : savoir ce qui rate, prouver qu'une correction marche, ne jamais perdre 
 | Outil | Raccourci | Ce qu'il fait |
 |---|---|---|
 | Journal des échecs (`journal-echecs.ps1`) | **Journal des échecs** | Lit les sessions Goose et les réponses d'oOTA des 7 derniers jours, repère les refus, les outils inventés, les commandes en erreur et les corrections de l'utilisateur. Rapport : `rapports\journal-<date>.md` |
-| Banc d'essai (`banc-essai.ps1` + `banc-essai.json`) | **Banc d'essai** | 47 questions d'aiguillage (~1 min, avec le temps du tri), 17 demandes aux outils d'oOTA (modifications simulées, ~2 min) et 14 tâches Goose en lecture seule (~12 min). Options `-Aiguillage`, `-Outils`, `-Goose`, `-Modele qwen3:8b` |
+| Banc d'essai (`banc-essai.ps1` + `banc-essai.json`) | **Banc d'essai** | 102 questions d'aiguillage (avec le temps du tri), 26 demandes aux outils d'oOTA (modifications simulées) et 14 tâches Goose en lecture seule (~12 min). Options `-Aiguillage`, `-Outils`, `-Goose`, `-Modele qwen3:8b` |
 | Base de connaissances (`connaissances.py`) | (outil de Goose) | Index « par le sens » des txt, md, csv, docx et pdf du Bureau, de Documents et de Téléchargements (modèle `nomic-embed-text`). Goose s'en sert avec l'outil `chercher_documents`. Index : `%LOCALAPPDATA%\GooseConnaissances` |
 | Sauvegarde (`sauvegarde.ps1`) | (dans `Anciens raccourcis\`) | Fichier .zip de la config, des fiches et des scripts, créé seulement si quelque chose a changé. Garde les 30 dernières. Rafraîchit aussi `reconstruction\`. Restaurer : `sauvegarde.ps1 -Restaurer <fichier.zip>` |
 | Entretien (`entretien.ps1`) | **Entretien maintenant** | Journal, puis index, puis échecs → tests, usage des fiches, puis sauvegarde. Compte rendu : `rapports\entretien.log` |
-| Tests de non-régression (`tests\lancer-tests.ps1`) | — | ~410 tests SANS IA (~2 min) : tri par règles (82 questions), suites de tâche, fonctions d'oOTA, code autour du modèle avec une IA simulée, outils et serveur MCP, garde-fous de Goose, fiches, journal des échecs, équipe, voix, syntaxe. `-Complet` ajoute les bancs avec IA (seulement après un changement de consigne ou de modèle) et l'anonymisation. Lancés par l'entretien et avant chaque envoi sur GitHub (16/11/2026) |
+| Tests de non-régression (`tests\lancer-tests.ps1`) | — | ~760 tests SANS IA (~8 min, mesuré le 20/11/2026) : tri par règles (82 questions), suites de tâche, fonctions d'oOTA, code autour du modèle avec une IA simulée, outils et serveur MCP, garde-fous de Goose, fiches, journal des échecs, équipe, voix, syntaxe. `-Complet` ajoute les bancs avec IA (seulement après un changement de consigne ou de modèle) et l'anonymisation. Lancés par l'entretien et avant chaque envoi sur GitHub (16/11/2026) |
 | Usage des fiches (`usage-fiches.py`) | (dans l'entretien) | Pour chaque fiche : sessions qui l'ont lue, ratées, appelée par erreur comme un outil ; fiches jamais servies. Rapport : `rapports\usage-fiches-<date>.md` (16/11/2026) |
 | Échecs → banc (`echecs-vers-banc.py`) | (dans l'entretien) | Chaque vraie demande ratée, en lecture seule, devient un test de `banc-auto.json` ; `banc-essai.ps1 -Goose -Auto` les rejoue. Le banc sort avec le code 2 en cas de régression (16/11/2026) |
 | Commandes de Goose (`outils\restaurer-fichier.ps1`) | — | Ce que Goose a lancé (`%LOCALAPPDATA%\oOTA\commandes-goose.jsonl`) ; un fichier changé par une commande de Goose est copié avant (14 jours) : `restaurer-fichier.ps1 -Copies` pour la liste, `-Fichier "C:\…"` pour le remettre (16/11/2026) |

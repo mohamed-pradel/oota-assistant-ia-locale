@@ -1,13 +1,15 @@
 ﻿# installer.ps1 : installe oOTA (assistant IA 100 % local) sur un PC Windows 10 / 11.
 #
-#   powershell -NoProfile -ExecutionPolicy Bypass -File .\installer.ps1            installation standard (~15 Go de modèles)
-#   ... -File .\installer.ps1 -AvecEquipe                                            + l'équipe d'IA 14B (~40 Go de plus, long)
+#   powershell -NoProfile -ExecutionPolicy Bypass -File .\installer.ps1            installation standard (~20 Go de modèles)
+#   ... -File .\installer.ps1 -AvecEquipe                                            + les experts 14B (~40 Go de plus, long)
 #   ... -File .\installer.ps1 -Essai                                                 n'installe RIEN : montre ce qui serait fait
 #
 # Options : -SansModeles (ne télécharge pas les modèles)  -SansAndroid (pas d'adb)  -AvecIndex (indexe tout de suite les documents)
+#           -MiseAJour (lancé par outils\mettre-a-jour.ps1 après la copie d'une nouvelle version : pas de message de fin)
 # Pas besoin d'administrateur. Tout s'installe dans le profil de l'utilisateur.
-# Le script peut être relancé sans risque : ce qui est déjà installé est gardé.
-param([switch]$Essai, [switch]$AvecEquipe, [switch]$SansModeles, [switch]$SansAndroid, [switch]$AvecIndex)
+# Le script peut être relancé sans risque : ce qui est déjà installé est gardé, Ollama n'est relancé que si un réglage change.
+# Le plus simple pour une autre personne : Installer-oOTA.cmd (télécharge le projet depuis GitHub puis lance ce script).
+param([switch]$Essai, [switch]$AvecEquipe, [switch]$SansModeles, [switch]$SansAndroid, [switch]$AvecIndex, [switch]$MiseAJour)
 # 15/11/2026 (nuit) : lancé par Goose pendant l'installation d'un AUTRE projet, ce script a arrêté Ollama : oOTA n'a plus répondu
 # pendant 40 min. Il refuse de tourner sous Goose (variable posée par assistant.ps1 pendant chaque travail de Goose).
 if ($env:OOTA_DANS_GOOSE -eq '1') { Write-Output "REFUSÉ : installer.ps1 est l'installeur d'oOTA elle-même ; il arrête Ollama. Il ne se lance pas depuis Goose. Pour installer un projet, travaille dans le dossier de ce projet."; exit 1 }
@@ -17,7 +19,12 @@ $ErrorActionPreference = 'Stop'
 $projet = $PSScriptRoot
 $versionGoose = '1.58.0'
 $versionOllama = '0.40.16'
-$modelesBase = 'qwen3.5:4b', 'qwen3:8b', 'qwen3:4b-instruct-2507-q4_K_M', 'gemma4:e2b-it-qat', 'nomic-embed-text'
+# 20/11/2026 : + paraphrase-multilingual (carnet des commandes de Goose) et le 8B compressé (expert code, mode modification) :
+# oOTA s'en servait mais une installation neuve ne les avait pas
+$modelesBase = 'qwen3.5:4b', 'qwen3:8b', 'gemma4:e2b-it-qat', 'nomic-embed-text', 'paraphrase-multilingual', 'hf.co/unsloth/Qwen3-8B-GGUF:Q3_K_M'
+# Modèles fabriqués sur ce PC à partir des précédents (nom -> Modelfile de reconstruction\, ou « copie:<modèle> »)
+# qwen3.5:4b-32k = le modèle PRINCIPAL d'oOTA (assistant.ps1, $modeleRapide) : sans lui, oOTA ne répond pas
+$modelesFabriques = [ordered]@{ 'qwen3.5:4b-32k' = 'Modelfile-qwen3.5-4b-32k'; 'qwen3:8b-q3' = 'copie:hf.co/unsloth/Qwen3-8B-GGUF:Q3_K_M' }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $bilan = New-Object System.Collections.ArrayList
 
@@ -68,22 +75,63 @@ function Telecharger([string]$url, [string]$fichier) {
     if ($LASTEXITCODE -ne 0) { throw "téléchargement impossible : $url" }
 }
 
+# 20/11/2026 : journal de l'installation (à envoyer si quelque chose rate chez quelqu'un d'autre)
+if (-not $Essai) {
+    $journalInstallation = Join-Path $env:LOCALAPPDATA 'oOTA\installation.log'
+    New-Item -ItemType Directory -Force (Split-Path $journalInstallation) | Out-Null
+    try { Start-Transcript -Path $journalInstallation -Append | Out-Null } catch {}
+}
 if ($Essai) {
     Write-Host "MODE ESSAI : rien n'est installé ni modifié. La configuration adaptée est écrite dans $env:TEMP\oota-installation-essai pour vérification." -ForegroundColor Yellow
 }
 Write-Host "Projet : $projet"
 
 # --- 0. Vérifications ---------------------------------------------------------
-Titre '0. Vérifications'
+# 20/11/2026 : contrôle du PC AVANT d'installer (demande de l'utilisateur : « oOTA peut-elle être installée sur n'importe quelle machine ? »).
+# Ce qui rend oOTA impossible arrête tout de suite, avec la raison ; ce qui la rend lente ou incomplète est signalé et noté au bilan.
+Titre '0. Vérifications du PC'
+function Bloquer([string]$t) {
+    Write-Host "  XX  $t" -ForegroundColor Red
+    if ($Essai) { [void]$bilan.Add("BLOQUANT $t (en vrai, l'installation s'arrêterait ici)"); return }
+    Write-Host "`nARRÊT : oOTA ne peut pas être installée sur ce PC. Rien n'a été installé." -ForegroundColor Red
+    exit 1
+}
+$os = Get-CimInstance Win32_OperatingSystem
+$build = [int]$os.BuildNumber
+if (-not [Environment]::Is64BitOperatingSystem) { Bloquer "Windows 32 bits : oOTA a besoin de Windows 10 ou 11 en 64 bits" }
+if ($build -lt 17763) { Bloquer "Windows trop ancien ($($os.Caption), version $build) : il faut Windows 10 version 1809 ou plus récente (Windows Update)" }
+else { Ok "$($os.Caption) (version $build)" }
+$archi = "$env:PROCESSOR_ARCHITECTURE $env:PROCESSOR_ARCHITEW6432"
+if ($archi -match 'ARM') {
+    if ($build -lt 22000) { Bloquer "processeur ARM sous Windows 10 : Goose et Ollama ne sont faits que pour Intel / AMD (Windows 11 sait les faire tourner, pas Windows 10)" }
+    else { Attention "processeur ARM : Goose tournera en mode compatibilité, plus lent ; installation jamais testée sur ce type de PC" }
+}
+$ram = [math]::Round((Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory / 1GB)
+if ($ram -lt 8) { Bloquer "seulement $ram Go de mémoire vive : il en faut au moins 8 (16 conseillés) pour faire tourner un modèle d'IA" }
+elseif ($ram -lt 15) { Attention "$ram Go de mémoire vive : oOTA marchera avec son petit modèle, mais les réponses d'expert (modèle 8B) seront très lentes ou impossibles (16 Go conseillés)" }
+else { Ok "$ram Go de mémoire vive" }
 $libre = [math]::Round((Get-PSDrive ($env:SystemDrive.TrimEnd(':'))).Free / 1GB)
-$besoin = 20; if ($AvecEquipe) { $besoin = 65 }
-if ($libre -lt $besoin) { Attention "seulement $libre Go libres sur $env:SystemDrive (il en faut ~$besoin)" } else { Ok "$libre Go libres sur le disque" }
+$besoin = 25; if ($AvecEquipe) { $besoin = 70 }
+if (-not $MiseAJour) {
+    if ($libre -lt 10) { Bloquer "seulement $libre Go libres sur $env:SystemDrive : il en faut ~$besoin (libère de la place, puis relance)" }
+    elseif ($libre -lt $besoin) { Attention "seulement $libre Go libres sur $env:SystemDrive (il en faut ~$besoin) : des modèles risquent de ne pas pouvoir être téléchargés" }
+    else { Ok "$libre Go libres sur le disque" }
+}
+if (-not (Get-Command curl.exe -ErrorAction SilentlyContinue)) { Bloquer "curl.exe absent (fourni avec Windows 10 1803 et plus récent) : mets Windows à jour" }
 $smi = Get-Command nvidia-smi -ErrorAction SilentlyContinue
 if ($smi) {
     $gpu = (& nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader 2>$null | Select-Object -First 1)
     Ok "carte graphique : $gpu"
-    if ($gpu -match ',\s*(\d+)\.\d+\s*$' -and [int]$Matches[1] -lt 570) { Attention "pilote NVIDIA trop ancien : il faut la version 570 ou plus récente" }
-} else { Attention "aucune carte NVIDIA détectée : tout marchera, mais sur le processeur (beaucoup plus lent)" }
+    if ($gpu -match ',\s*(\d+)\.\d+\s*$' -and [int]$Matches[1] -lt 570) { Attention "pilote NVIDIA trop ancien : il faut la version 570 ou plus récente (sinon tout tourne sur le processeur)" }
+    if ($gpu -match ',\s*(\d+)\s*MiB' -and [int]$Matches[1] -lt 5000) { Attention "carte graphique de moins de 6 Go : une partie des modèles tournera sur le processeur (plus lent)" }
+} else {
+    $cartes = @(Get-CimInstance Win32_VideoController -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+    if ($cartes -match '(?i)\b(AMD|Radeon)\b') { Attention "carte AMD ($($cartes -join ', ')) : Ollama ne l'utilise que pour certaines Radeon récentes ; sinon tout tourne sur le processeur (beaucoup plus lent)" }
+    else { Attention "aucune carte NVIDIA détectée ($($cartes -join ', ')) : tout marchera, mais sur le processeur (beaucoup plus lent : de 10 s à plus d'une minute par réponse)" }
+}
+$politique = Get-ExecutionPolicy -Scope MachinePolicy
+if ($politique -in 'AllSigned', 'Restricted') { Bloquer "les scripts PowerShell sont interdits par l'administrateur de ce PC (stratégie « $politique ») : PC d'entreprise ou d'école ? Demande à l'administrateur" }
+if ($env:USERPROFILE -match '[^\x20-\x7E]') { Attention "le dossier du compte Windows contient des accents ($env:USERPROFILE) : installation jamais testée dans ce cas" }
 
 # Données locales (absentes du dépôt) : dossiers vides
 foreach ($d in 'amelioration\donnees\conversations', 'amelioration\rapports', 'equipe\journaux', 'equipe\memoire', 'connaissances', 'conseil_logs') {
@@ -93,18 +141,74 @@ Faire 'débloquer les scripts téléchargés (Unblock-File)' { Get-ChildItem $pr
 
 # --- 1. Python -----------------------------------------------------------------
 Titre '1. Python'
-$script:python = (Get-Command python -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch 'WindowsApps' } | Select-Object -First 1).Source
+function Trouver-Python {
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
+    $p = (Get-Command python -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch 'WindowsApps' } | Select-Object -First 1).Source
+    if (-not $p) { $p = @(Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe", 'C:\Python3*\python.exe' -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName)[0] }
+    return $p
+}
+$versionPython = '3.14.4'
+$script:python = Trouver-Python
 if (-not $script:python) {
-    Faire 'installation de Python 3.14 avec winget' {
-        & winget install -e --id Python.Python.3.14 --scope user --accept-package-agreements --accept-source-agreements
-        $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User') + ';' + [Environment]::GetEnvironmentVariable('Path', 'Machine')
-        $script:python = (Get-Command python -ErrorAction SilentlyContinue | Where-Object { $_.Source -notmatch 'WindowsApps' } | Select-Object -First 1).Source
+    Faire "installation de Python $versionPython" {
+        # 20/11/2026 : winget manque sur certains Windows 10 (et dans le Bac à sable Windows) : l'installeur officiel de python.org prend le relais
+        if (Get-Command winget -ErrorAction SilentlyContinue) {
+            & winget install -e --id Python.Python.3.14 --scope user --accept-package-agreements --accept-source-agreements
+            $script:python = Trouver-Python
+        }
+        if (-not $script:python) {
+            $f = Join-Path $env:TEMP "python-$versionPython-amd64.exe"
+            Telecharger "https://www.python.org/ftp/python/$versionPython/python-$versionPython-amd64.exe" $f
+            $sig = Get-AuthenticodeSignature $f
+            if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'Python Software Foundation') { throw "signature de Python non valide ($($sig.Status)) : installation annulée" }
+            Ok 'signature Python Software Foundation valide'
+            Start-Process $f -ArgumentList '/quiet', 'InstallAllUsers=0', 'PrependPath=1', 'Include_test=0', 'Include_launcher=0' -Wait
+            $script:python = Trouver-Python
+        }
     }
 }
+# Bibliothèques Python qu'oOTA utilise (20/11/2026 : avant, seulement pypdf ; la voix, les photos et les PDF scannés ne marchaient pas ailleurs)
+$paquetsPython = [ordered]@{ 'pypdf' = 'lecture des PDF'; 'pymupdf' = 'PDF scannés'; 'pillow' = 'photos'; 'libzim' = 'Wikipédia hors ligne'
+                             'numpy' = 'voix'; 'sounddevice' = 'micro et haut-parleur'; 'faster-whisper' = 'oreille (voix -> texte)'; 'piper-tts' = 'bouche (texte -> voix)' }
 if ($script:python) {
     Ok "Python : $script:python"
-    Faire 'bibliothèque pypdf (lecture des PDF)' { & $script:python -m pip install --user --quiet --disable-pip-version-check pypdf }
-} elseif (-not $Essai) { Attention "Python introuvable : installe-le depuis https://www.python.org (coche « Add to PATH »), puis relance ce script" }
+    Faire "bibliothèques Python : $($paquetsPython.Keys -join ', ') (~300 Mo)" {
+        & $script:python -m pip install --user --quiet --disable-pip-version-check @($paquetsPython.Keys)
+        if ($LASTEXITCODE -eq 0) { Ok 'bibliothèques Python installées' }
+        else {   # une par une, pour dire laquelle manque et à quoi elle sert
+            foreach ($k in $paquetsPython.Keys) {
+                & $script:python -m pip install --user --quiet --disable-pip-version-check $k
+                if ($LASTEXITCODE -ne 0) { Attention "bibliothèque Python $k non installée : $($paquetsPython[$k]) ne marchera pas" }
+            }
+        }
+    }
+} elseif (-not $Essai) { Attention "Python introuvable : installe-le depuis https://www.python.org (coche « Add to PATH »), puis relance ce script. Sans lui : pas de voix, de mémoire, de recherche dans les documents" }
+
+# Voix (F2) : la voix française de Piper (empreintes = fichiers officiels rhasspy/piper-voices) et l'oreille whisper « small »
+$dirVoix = Join-Path $env:LOCALAPPDATA 'oOTA\voix'
+$fichiersVoix = [ordered]@{ 'fr_FR-siwis-medium.onnx' = 'B1D946FD68D0347155FA59BCE0A018924ABBEF3C1561181DB45CA463D83963EF'
+                            'fr_FR-siwis-medium.onnx.json' = '3B3EFDBCDCAE930C40D8255527170EC5C87BF05E510B67F53D75FD028DF40F43' }
+foreach ($n in $fichiersVoix.Keys) {
+    $cible = Join-Path $dirVoix "piper\$n"
+    if ((Test-Path $cible) -and (Get-FileHash $cible -Algorithm SHA256).Hash -eq $fichiersVoix[$n]) { Ok "voix : $n déjà présente"; continue }
+    Faire "voix : téléchargement de $n (empreinte vérifiée)" {
+        New-Item -ItemType Directory -Force (Split-Path $cible) | Out-Null
+        try {
+            Telecharger "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/$n" "$cible.tmp"
+            if ((Get-FileHash "$cible.tmp" -Algorithm SHA256).Hash -ne $fichiersVoix[$n]) { Remove-Item "$cible.tmp" -Force; Attention "voix : $n refusé (empreinte différente du fichier officiel)" }
+            else { Move-Item "$cible.tmp" $cible -Force; Ok "voix : $n" }
+        } catch { Attention "voix : $n non téléchargé ($($_.Exception.Message)) : oOTA ne pourra pas parler" }
+    }
+}
+if ($script:python -and -not (Test-Path (Join-Path $dirVoix 'whisper\models--Systran--faster-whisper-small'))) {
+    Faire 'oreille : modèle whisper « small » (~0,5 Go, une seule fois)' {
+        $code = "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8', download_root=r'$dirVoix\whisper')"
+        # la barre de progression du téléchargement va sur la sortie d'erreur : avec « Stop », PowerShell 5.1 la prendrait pour une erreur
+        $ErrorActionPreference = 'Continue'
+        & $script:python -E -c $code 2>$null
+        if ($LASTEXITCODE -eq 0) { Ok 'oreille (whisper small) prête' } else { Attention "modèle whisper non téléchargé : il le sera à la première utilisation du micro (F2)" }
+    }
+}
 
 if (Get-Command node -ErrorAction SilentlyContinue) { Ok "Node.js : $(& node --version)" }
 else { Attention "Node.js absent (facultatif : sert à tester les pages web créées par oOTA). winget install -e --id OpenJS.NodeJS.LTS" }
@@ -177,24 +281,36 @@ if (-not $SansAndroid) {
 # --- 5. Lanceur PowerShell UTF-8 et variables d'environnement ----------------------
 Titre "5. Lanceur UTF-8 et réglages d'Ollama"
 $shell = Join-Path $env:LOCALAPPDATA 'oOTA\shell\powershell.exe'
-Faire 'compilation du lanceur UTF-8 de Goose (shell-utf8.cs : sinon les accents deviennent « � »)' {
+# 20/11/2026 (mises à jour) : recompilé seulement si shell-utf8.cs a changé (empreinte notée à côté du lanceur)
+$empreinteCs = (Get-FileHash (Join-Path $projet 'shell-utf8.cs') -Algorithm SHA256).Hash
+$empreinteNotee = ''; try { $empreinteNotee = [IO.File]::ReadAllText("$shell.source-sha256").Trim() } catch {}
+if ((Test-Path $shell) -and $empreinteNotee -eq $empreinteCs) { Ok "lanceur UTF-8 déjà à jour : $shell" }
+else { Faire 'compilation du lanceur UTF-8 de Goose (shell-utf8.cs : sinon les accents deviennent « � »)' {
     New-Item -ItemType Directory -Force (Split-Path $shell) | Out-Null
     if (Test-Path $shell) { Rename-Item $shell ("powershell.exe.ancien-" + (Get-Date -Format 'HHmmss')) -Force }   # s'il est utilisé, on le renomme
     Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $projet 'shell-utf8.cs'))) -OutputAssembly $shell -OutputType ConsoleApplication
     # 15/11/2026 : corbeille.ps1 à côté du lanceur (Remove-Item -> corbeille) ; copie saine gardée pour qu'oOTA la remette
     # si Windows Defender met le lanceur en quarantaine (Verifier-Lanceur dans assistant.ps1)
     Copy-Item (Join-Path $projet 'outils\corbeille.ps1') (Join-Path (Split-Path $shell) 'corbeille.ps1') -Force
-    if (-not (Test-Path "$shell.sain")) { Copy-Item $shell "$shell.sain" -Force }
+    Copy-Item $shell "$shell.sain" -Force
+    [IO.File]::WriteAllText("$shell.source-sha256", $empreinteCs)
     Ok "lanceur : $shell (+ corbeille.ps1)"
-}
+} }
+# corbeille.ps1 peut changer sans que le lanceur change : toujours recopiée
+if (-not $Essai -and (Test-Path (Split-Path $shell))) { Copy-Item (Join-Path $projet 'outils\corbeille.ps1') (Join-Path (Split-Path $shell) 'corbeille.ps1') -Force }
 $variables = [ordered]@{
     OLLAMA_CONTEXT_LENGTH = '16384'; OLLAMA_FLASH_ATTENTION = '1'; OLLAMA_KV_CACHE_TYPE = 'q8_0'; OLLAMA_KEEP_ALIVE = '15m'
     OLLAMA_MAX_LOADED_MODELS = '2'; LLAMA_ATTN_ROT_DISABLE = '1'; GOOSE_SHELL = $shell
 }
+$reglageChange = $false
 foreach ($k in $variables.Keys) {
+    if ([Environment]::GetEnvironmentVariable($k, 'User') -eq $variables[$k]) { Set-Item "Env:$k" $variables[$k]; continue }
+    $reglageChange = $true
     Faire "variable $k = $($variables[$k])" { [Environment]::SetEnvironmentVariable($k, $variables[$k], 'User'); Set-Item "Env:$k" $variables[$k] }
 }
-if (-not $Essai) {
+$ollamaRepond = $false; try { Invoke-RestMethod 'http://localhost:11434/api/version' -TimeoutSec 2 | Out-Null; $ollamaRepond = $true } catch {}
+if (-not $Essai -and -not $reglageChange -and $ollamaRepond) { Ok 'réglages d''Ollama déjà en place (Ollama non relancé)' }
+elseif (-not $Essai) {
     # Ollama doit être relancé pour lire les nouvelles variables
     Get-Process 'ollama app', 'ollama' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
     Start-Sleep 2
@@ -226,6 +342,27 @@ foreach ($f in Get-ChildItem (Join-Path $src 'fiches') -Recurse -File) {
 Ok "configuration Goose ($cfg) et $(@(Get-ChildItem $fiches -Directory).Count) fiches ($fiches)"
 $reste = Select-String -Path (Join-Path $cfg '*'), (Join-Path $fiches '*\*') -Pattern '<utilisateur>' -SimpleMatch -ErrorAction SilentlyContinue
 if ($reste) { Attention "il reste « <utilisateur> » dans : $(($reste | ForEach-Object { $_.Path } | Select-Object -Unique) -join ', ')" } else { Ok 'chemins adaptés à ce PC' }
+# 20/11/2026 (problème n°123) : si Claude (Claude Code / Claude Desktop) a des fiches en anglais dans ~\.claude\skills, Goose les lit
+# aussi (~2 800 tokens à chaque demande). Des fiches « écran » du même nom les cachent à Goose seulement (voir le script).
+Faire 'fiches de Claude cachées à Goose (outils\masquer-fiches-claude.ps1)' {
+    $m = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $projet 'outils\masquer-fiches-claude.ps1') 2>&1 | Out-String
+    if ($LASTEXITCODE -eq 0) { Ok $m.Trim() } else { Attention "masquage des fiches de Claude raté : $($m.Trim())" }
+}
+
+# 20/11/2026 : les fichiers du projet lui-même (scripts, réglages) contiennent aussi des chemins « C:\Users\<utilisateur>\… »
+# (copie GitHub anonymisée) : ils sont adaptés à ce PC, sinon des outils cherchaient le dossier d'un autre compte.
+# Pas ce script, ni l'outil de mise à jour (ils contiennent « <utilisateur> » exprès), ni les sauvegardes. Les .md (textes) restent tels quels.
+$codeAAdapter = '.ps1', '.py', '.json', '.yaml', '.yml', '.cs', '.js', '.html', '.php', '.cmd', '.txt'
+$adaptes = 0
+foreach ($f in Get-ChildItem $projet -Recurse -File -Force | Where-Object { $codeAAdapter -contains $_.Extension.ToLower() -and $_.FullName -notmatch '\\(sauvegardes|\.git)\\' -and $_.Name -notin 'installer.ps1', 'mettre-a-jour.ps1', 'publier-github.ps1' }) {
+    $brut = [IO.File]::ReadAllText($f.FullName)
+    if ($brut -notmatch 'Users(\\\\|\\)<utilisateur>') { continue }
+    if ($Essai) { Write-Host "  [essai] chemins adaptés dans $($f.FullName.Substring($projet.Length + 1))" -ForegroundColor DarkGray; continue }
+    Copier-Adapte $f.FullName "$($f.FullName).oota-tmp"
+    Move-Item "$($f.FullName).oota-tmp" $f.FullName -Force
+    $adaptes++
+}
+if ($adaptes) { Ok "chemins adaptés dans $adaptes fichier(s) du projet" }
 
 # --- 7. Modèles d'IA -------------------------------------------------------------------
 Titre "7. Modèles d'IA"
@@ -237,9 +374,18 @@ else {
         if ($liste -match "(?m)^$([regex]::Escape($m))(:latest)?\s") { Ok "$m déjà présent"; continue }
         Faire "ollama pull $m" { & $ollama pull $m; if ($LASTEXITCODE -ne 0) { Attention "$m : téléchargement raté, relance « ollama pull $m »" } else { Ok $m } }
     }
+    foreach ($nom in $modelesFabriques.Keys) {
+        if ($liste -match "(?m)^$([regex]::Escape($nom))\s") { Ok "$nom déjà présent"; continue }
+        $source = $modelesFabriques[$nom]
+        Faire "fabrication du modèle $nom" {
+            if ($source -like 'copie:*') { & $ollama cp $source.Substring(6) $nom }
+            else { & $ollama create $nom -f (Join-Path $projet "reconstruction\$source") }
+            if ($LASTEXITCODE -ne 0) { Attention "$nom : non fabriqué (relance installer.ps1)" } else { Ok $nom }
+        }
+    }
     if ($AvecEquipe) {
-        Faire "modèles de l'équipe (5 × ~9 Go, un par un)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $projet 'equipe\installer_modeles.ps1') }
-    } else { Info "Équipe d'IA 14B non installée (relancer avec -AvecEquipe, ~40 Go)" }
+        Faire "modèles experts 14B (code, maths, rédaction, explication, relecteur ; ~9 Go chacun, un par un)" { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $projet 'equipe\installer_modeles.ps1') }
+    } else { Info "Experts 14B non installés (relancer avec -AvecEquipe, ~40 Go) : oOTA utilisera qwen3:8b à leur place" }
 }
 
 # --- 8. Raccourcis ----------------------------------------------------------------------
@@ -247,7 +393,6 @@ Titre '8. Raccourcis sur le Bureau'
 $bureau = [Environment]::GetFolderPath('Desktop')
 $ps = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
 $raccourcis = @(@{ nom = 'oOTA'; args = "-NoExit -NoProfile -ExecutionPolicy Bypass -File `"$projet\assistant.ps1`"" })
-if ($AvecEquipe) { $raccourcis += @{ nom = 'Équipe IA'; args = "-NoProfile -ExecutionPolicy Bypass -File `"$projet\equipe\demarrer.ps1`"" } }
 foreach ($r in $raccourcis) {
     Faire "raccourci « $($r.nom) » sur le Bureau" {
         $ws = New-Object -ComObject WScript.Shell
@@ -266,9 +411,12 @@ if ($AvecIndex -and $script:python) {
 
 # --- Bilan ---------------------------------------------------------------------------------
 Titre 'Bilan'
-$bilan | ForEach-Object { if ($_ -like 'A FAIRE*') { Write-Host "  $_" -ForegroundColor Yellow } else { Write-Host "  $_" } }
+$bilan | ForEach-Object { if ($_ -like 'A FAIRE*' -or $_ -like 'BLOQUANT*') { Write-Host "  $_" -ForegroundColor Yellow } else { Write-Host "  $_" } }
+if (-not $Essai) { Write-Host "`n(Journal de l'installation : $env:LOCALAPPDATA\oOTA\installation.log)" -ForegroundColor DarkGray; try { Stop-Transcript | Out-Null } catch {} }
+if ($MiseAJour) { exit 0 }
 Write-Host "`nÀ faire maintenant :" -ForegroundColor Cyan
 Write-Host "  1. Ferme ce terminal et ouvre-en un NOUVEAU (pour le PATH et les variables)."
 Write-Host "  2. Double-clic sur « oOTA » sur le Bureau, puis pose une question."
+Write-Host "     Plus tard, pour avoir la dernière version : dis-lui simplement « mets-toi à jour »."
 if (-not $AvecIndex) { Write-Host "  3. Pour qu'oOTA cherche dans tes documents : python -I `"$projet\amelioration\connaissances.py`" index" }
 if ($Essai) { Write-Host "`n(Essai : regarde la configuration adaptée dans $env:TEMP\oota-installation-essai)" -ForegroundColor Yellow }

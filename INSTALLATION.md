@@ -77,8 +77,14 @@ Le script peut être relancé sans risque : ce qui est déjà installé est gard
 
 ## Ce que fait le script
 
-1. **Vérifie** l'espace disque, la carte graphique et la version du pilote NVIDIA.
-2. **Python** (winget si absent) et la bibliothèque `pypdf`.
+1. **Vérifie le PC** et s'arrête tout de suite, avec la raison, si oOTA ne peut pas y tourner : Windows 32 bits ou plus ancien
+   que Windows 10 1809, processeur ARM sous Windows 10, moins de 8 Go de mémoire, moins de 10 Go libres, scripts interdits par
+   l'administrateur (PC d'entreprise ou d'école). Signale ce qui rendra oOTA lente ou incomplète : pas de carte NVIDIA (ou carte AMD),
+   pilote NVIDIA ancien, moins de 16 Go de mémoire, processeur ARM sous Windows 11, compte Windows avec accents.
+2. **Python** : winget s'il est là, sinon l'installeur officiel de python.org (**signature « Python Software Foundation » vérifiée**).
+   Puis les bibliothèques utilisées par oOTA : `pypdf`, `pymupdf` (PDF scannés), `pillow` (photos), `libzim` (Wikipédia hors ligne),
+   `numpy`, `sounddevice`, `faster-whisper`, `piper-tts` (voix). Puis la **voix** : la voix française Piper `fr_FR-siwis-medium`
+   (**empreintes SHA256 du fichier officiel vérifiées**) et le modèle d'écoute whisper « small » (~0,5 Go).
 3. **Goose** : télécharge la version 1.58.0 depuis GitHub et **compare son empreinte SHA256** à celle publiée ; fichier refusé si elle diffère.
 4. **Ollama** : télécharge la version 0.40.16 et **vérifie la signature** « Ollama Inc. » ; installation silencieuse.
 5. **adb / fastboot** depuis le site de Google.
@@ -88,11 +94,21 @@ Le script peut être relancé sans risque : ce qui est déjà installé est gard
 7. **Configuration de Goose** (`%APPDATA%\Block\goose\config`) et **fiches de procédure** (`%USERPROFILE%\.agents\skills`),
    copiées depuis `reconstruction\`. Les chemins `C:\Users\<utilisateur>` et le dossier du projet sont remplacés par
    ceux du PC. **Une configuration Goose existante est d'abord sauvegardée** dans `%USERPROFILE%\GooseBackups\`.
-8. **Modèles** : `qwen3.5:4b`, `qwen3:8b`, `qwen3:4b-instruct-2507-q4_K_M`, `gemma4:e2b-it-qat`, `nomic-embed-text`,
+8. **Modèles** : `qwen3.5:4b`, `qwen3:8b`, `gemma4:e2b-it-qat`, `nomic-embed-text`,
    `paraphrase-multilingual` (carnet des commandes), le 8B compressé `hf.co/unsloth/Qwen3-8B-GGUF:Q3_K_M` ; puis fabrique
    **`qwen3.5:4b-32k`** (le modèle principal d'oOTA, `reconstruction\Modelfile-qwen3.5-4b-32k`) et `qwen3:8b-q3` (copie du 8B compressé, expert code).
    Les chemins `C:\Users\<utilisateur>` des scripts du projet sont aussi adaptés au PC.
 9. **Raccourci** « oOTA » sur le Bureau, avec le logo.
+
+## Essayer l'installation sur un Windows neuf (Bac à sable Windows)
+
+Pour vérifier qu'oOTA s'installe chez quelqu'un d'autre, sans risque pour son propre PC (Windows 10/11 Pro, ~35 Go libres) :
+
+1. Une fois, en administrateur : `Enable-WindowsOptionalFeature -Online -FeatureName Containers-DisposableClientVM -All`, puis redémarrer.
+2. `powershell -NoProfile -ExecutionPolicy Bypass -File tests\bac-a-sable\preparer-essai.ps1` : ouvre un Windows vierge (sans winget,
+   sans Python, sans carte NVIDIA, effacé à la fermeture) qui lance tout seul le vrai `Installer-oOTA.cmd`, puis les tests d'oOTA
+   et deux vraies questions. Il installe la version **publiée** sur GitHub.
+3. `... preparer-essai.ps1 -Bilan` : résumé des résultats (dans `%LOCALAPPDATA%\oOTA\essai-bac-a-sable\resultat`).
 
 ## Vérifier que tout marche
 
@@ -125,6 +141,8 @@ Après une première question, `ollama ps` doit montrer `qwen3.5:4b` à **100 % 
 | Réponses très lentes | `ollama ps` : si le modèle n'est pas « 100% GPU », mettre à jour le pilote NVIDIA (570+) |
 | Un script refuse de se lancer | Lancer avec `powershell -NoProfile -ExecutionPolicy Bypass -File …` |
 | Tout se bloque pendant une réponse d'expert | Ollama traite une demande à la fois : ne pas lancer deux questions d'expert ou Goose en même temps |
+| L'installation s'est arrêtée ou a raté une étape | Lire (ou envoyer) le journal : `%LOCALAPPDATA%\oOTA\installation-telechargement.log` (téléchargement) et `%LOCALAPPDATA%\oOTA\installation.log` (installation). Relancer `Installer-oOTA.cmd` : ce qui est déjà installé est gardé |
+| « ARRÊT : oOTA ne peut pas être installée sur ce PC » | La raison est donnée juste au-dessus (Windows trop ancien ou 32 bits, mémoire, place, PC verrouillé par l'administrateur) |
 | « PRIVÉ : le dépôt d'oOTA est privé » pendant une mise à jour | Être invité sur le dépôt, puis une fois `gh auth login` (ou relancer `Installer-oOTA.cmd`) |
 | « ANNULÉ : la nouvelle version casse … test(s) » | Rien n'a changé (retour automatique). Réessayer plus tard, quand une version corrigée sera publiée |
 

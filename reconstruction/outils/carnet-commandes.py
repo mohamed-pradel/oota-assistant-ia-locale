@@ -62,7 +62,7 @@ SYNONYMES = {
     'variable': 'variable environment', 'environnement': 'environment', 'chemin': 'path', 'heure': 'time clock',
     'date': 'date time', 'planifier': 'schedule task', 'registre': 'registry', 'pare': 'firewall', 'feu': 'firewall', 'pare-feu': 'firewall netfirewallrule',
     'depot': 'repository clone', 'branche': 'branch', 'historique': 'history log', 'modifications': 'changes diff status',
-    'imprimer': 'print printer', 'imprimante': 'printer', 'partage': 'share', 'partager': 'share',
+    'imprimer': 'print printer', 'imprimante': 'printer', 'partager': 'share',   # 'partage' : plus bas (17/11), une clé en double était ignorée
     'bluetooth': 'bluetooth', 'cache': 'cache', 'vider': 'clear flush empty', 'nettoyer': 'clean cleanup',
     'reparer': 'repair fix check', 'verifier': 'check verify test', 'tester': 'test check', 'ip': 'ip address',
     'annuler': 'undo revert reset cancel abort', 'dernier': 'last latest previous', 'revenir': 'revert restore undo',
@@ -94,6 +94,129 @@ EXPRESSIONS = [(r"\bpoints? d ?acces\b", 'hotspot'), (r"\bdroits? d ?acces\b", '
 VIDES = set('le la les un une des de du d l a au aux et ou en dans sur pour par avec sans mon ma mes ton ta tes son sa ses ce cette ces qui que quoi comment est sont je tu il on nous vous faire fait'.split())
 # 17/11 : mots de plainte (« ne marche plus ») : aucun sens technique, « marche » -> « work » attirait git (« working tree »)
 VIDES |= set('ne pas plus marche marcher fonctionne veux voudrais peux faut tout temps toujours'.split())
+
+# --- Idée n°53 (20/11/2026) : écriture SMS, langage familier et fautes de frappe ----------------------------------------
+# l'utilisateur tape vite (« c koi mon adress ip », « redemare l'ordi », « eteint le pc ds 1h ») : le carnet comparait ces mots tels
+# quels et trouvait la bonne page en 1er pour 10 questions sur 36 seulement. La question est remise au propre AVANT la recherche :
+# 1) abréviations SMS et mots familiers courants du français (liste générale, pas les phrases d'un banc) ;
+# 2) apostrophe oubliée (« lordi », « dun », « jveux ») : la lettre est détachée si le reste est un mot connu ;
+# 3) mot inconnu : le mot connu le plus proche (une faute de frappe, deux pour un mot long, même première lettre) ;
+# 4) formes conjuguées (« eteint », « baisse », « redemarre ») ramenées au verbe du dictionnaire.
+SMS = {
+    'koi': 'quoi', 'kwa': 'quoi', 'ki': 'qui', 'ke': 'que', 'kel': 'quel', 'kelle': 'quelle', 'kels': 'quels', 'kelles': 'quelles',
+    'koman': 'comment', 'komen': 'comment', 'cmt': 'comment', 'cmmt': 'comment', 'pk': 'pourquoi', 'pq': 'pourquoi', 'pkoi': 'pourquoi',
+    'pourkoi': 'pourquoi', 'c': "c'est", 'ct': "c'etait", 'pa': 'pas', 'ds': 'dans', 'tt': 'tout', 'tte': 'toute', 'ts': 'tous',
+    'tts': 'toutes', 'tjr': 'toujours', 'tjrs': 'toujours', 'tjs': 'toujours', 'bcp': 'beaucoup', 'qd': 'quand', 'kan': 'quand',
+    'kand': 'quand', 'pr': 'pour', 'ac': 'avec', 'avc': 'avec', 'svp': '', 'stp': '', 'slt': '', 'bjr': '', 'cc': '', 'mrc': '',
+    'mci': '', 'jsp': 'je sais pas', 'chui': 'je suis', 'jsuis': 'je suis', 'ya': 'il y a', 'keske': "qu'est-ce que",
+    'kesk': "qu'est-ce que", 'dc': 'donc', 'vrmt': 'vraiment', 'qqch': 'quelque chose', 'qqc': 'quelque chose', 'qqn': "quelqu'un",
+    'kelkun': "quelqu'un", 'kelk': 'quelque', 'kelqu': 'quelqu', 'mtn': 'maintenant', 'mnt': 'maintenant', 'auj': "aujourd'hui", 'ajd': "aujourd'hui",
+    'msg': 'message', 'tel': 'telephone', 'tél': 'telephone', 'ordi': 'ordinateur', 'ordis': 'ordinateur', 'becane': 'ordinateur',
+    'appli': 'application', 'applis': 'applications', 'app': 'application', 'apps': 'applications', 'mdp': 'mot de passe',
+    'dl': 'telecharger', 'doc': 'document', 'docs': 'documents', 'info': 'information', 'infos': 'informations',
+    'param': 'parametres', 'params': 'parametres', 'config': 'configuration', 'pb': 'probleme', 'pbm': 'probleme', 'pblm': 'probleme',
+    'ptit': 'petit', 'ptite': 'petite', 'notif': 'notifications', 'notifs': 'notifications', 'pwd': 'mot de passe',
+    # familier / anglicismes courants
+    'vire': 'supprime', 'virer': 'supprimer', 'bouffe': 'utilise', 'bouffer': 'utiliser', 'truc': '', 'trucs': '', 'machin': '',
+    'screen': 'capture ecran', 'screenshot': 'capture ecran', 'zipper': 'compresser', 'zippe': 'compresse', 'dezipper': 'decompresser',
+    'dezippe': 'decompresse', 'unzip': 'decompresser', 'windaube': 'windows', 'win': 'windows', 'reboot': 'redemarrer',
+    'rebooter': 'redemarrer', 'boot': 'demarrage', 'update': 'mise a jour', 'updater': 'mettre a jour', 'rame': 'lent', 'ramer': 'lent',
+    'plante': 'bloque', 'planter': 'bloquer', 'freeze': 'bloque', 'kill': 'tuer', 'killer': 'tuer',
+}
+# Mots qui ne sont jamais corrigés vers un autre (petits mots courants absents des dictionnaires ci-dessus)
+FRANCAIS_COURANT = set('''quel quelle quels quelles quand pourquoi quelque quelques quelqu chose avoir etre ai as avons avez ont suis es
+etes si oui non bien mal tres trop peu beaucoup encore deja aussi alors donc mais car comme apres avant depuis pendant vers chez entre
+moi toi lui eux elle elles ils leur leurs notre votre nos vos meme autre autres petit petite grand grande gros grosse vieux nouveau
+nouvelle premier dernier maintenant aujourd hui demain hier matin soir nuit heure heures minute minutes seconde jour jours semaine
+mois an ans fois chaque tous toutes toute rien personne quoi qui que dont ou la ici partout plein coup coups truc vraiment savoir
+sais sait connait connais dire dis dit voir vois voit vu aller va vais vas venir vient prendre prend mettre met mets donner donne
+pouvoir peut veut vouloir devoir doit utiliser utilise faire fais fait marche bloque nom photos photo musique video videos'''.split())
+# 17/11 : « son » est aussi « le son » (audio) ; dans VIDES, il disparaissait : « baisser le son » ne gardait que « baisser »
+EXPRESSIONS += [(r"\b(le|du|au) son\b", 'son audio'), (r"\bmode avion\b", 'airplanemode avion'),
+                (r"\b(le|du|au|sur le|sur internet|de) net\b", 'internet'), (r"\bc est\b", ''),
+                (r"\b(fichiers?|dossiers?|elements?) cach(e|es|ee|ees)\b", r'\1 caches')]   # « fichier caché » (pas le cache)
+# Verbes et mots courants qui manquaient (vus sur le banc dur du 20/11 : formulations familières, pas de phrases recopiées)
+SYNONYMES.update({
+    'baisser': 'lower decrease volume down', 'diminuer': 'lower decrease reduce', 'monter': 'raise increase volume up',
+    'augmenter': 'increase raise', 'consommer': 'usage used consume', 'casse': 'corrupt broken repair', 'corrompu': 'corrupt corrupted integrity',
+    'abime': 'corrupt damaged repair', 'liberer': 'free cleanup clean space', 'detecter': 'detect devices list', 'detecte': 'detected devices list',
+    'nom': 'name hostname',
+    'connecte': 'connected logged user', 'matin': 'daily schedule', 'chaque': 'every daily schedule', 'automatiquement': 'schedule automatic',
+    'bruit': 'noise', 'avion': 'airplane', 'airplanemode': 'airplanemode',
+    'audio': 'sound audio volume', 'presse': 'clipboard', 'papier': 'clipboard', 'lentement': 'slow speed',
+    'bleu': 'blue stop bsod', 'telecharge': 'downloaded download',
+})
+# Formes conjuguées les plus courantes, calculées depuis les verbes du dictionnaire (« baisse », « eteins », « redemarre », « installé »)
+FINS_ER = ('e', 'es', 'ez', 'ent', 'ons', 'ais', 'ait')   # pas les participes : « les applis installées » est un adjectif
+
+
+def _formes_verbes():
+    formes = {}
+    for v in SYNONYMES:
+        if v.endswith('er') and len(v) > 4:
+            for f in FINS_ER:
+                formes.setdefault(v[:-2] + f, v)
+        elif v.endswith('ir') and len(v) > 4:
+            for f in ('is', 'it', 'issez', 'issent', 'i', 'ie'):
+                formes.setdefault(v[:-2] + f, v)
+        elif v.endswith('dre') and len(v) > 5:   # eteindre -> eteins, eteint ; repondre -> repond
+            for f in ('s', 't', 'ds', 'd', 'nt'):
+                formes.setdefault(v[:-3] + f, v)
+    return {f: v for f, v in formes.items() if f not in SYNONYMES}
+
+
+FORMES = _formes_verbes()
+# Participes (« installées », « connectée ») : de vrais mots, jamais corrigés vers le verbe (« les applis installées » n'est pas « installer »)
+PARTICIPES = {v[:-2] + f for v in SYNONYMES if v.endswith('er') and len(v) > 4 for f in ('ee', 'ees')}
+
+
+def distance(a, b, maxi=2):
+    """Distance de Damerau-Levenshtein (fautes de frappe : lettre en trop, en moins, changée, deux lettres inversées)."""
+    if abs(len(a) - len(b)) > maxi:
+        return maxi + 1
+    d = [[0] * (len(b) + 1) for _ in range(len(a) + 1)]
+    for i in range(len(a) + 1):
+        d[i][0] = i
+    for j in range(len(b) + 1):
+        d[0][j] = j
+    for i in range(1, len(a) + 1):
+        for j in range(1, len(b) + 1):
+            c = 0 if a[i - 1] == b[j - 1] else 1
+            d[i][j] = min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + c)
+            if i > 1 and j > 1 and a[i - 1] == b[j - 2] and a[i - 2] == b[j - 1]:
+                d[i][j] = min(d[i][j], d[i - 2][j - 2] + 1)
+    return d[-1][-1]
+
+
+def normaliser(question, connus=frozenset()):
+    """Remet au propre une question tapée vite (sms, familier, fautes). connus = mots des pages du carnet (jamais corrigés)."""
+    cibles = set(SYNONYMES) | set(FORMES)
+    surs = cibles | VIDES | FRANCAIS_COURANT | PARTICIPES | set(connus)
+    sortie = []
+    # un mot qui ne change pas garde ses accents (la recherche par le sens comprend mieux « réseau » que « reseau »)
+    originaux = re.findall(r"[^\W_][\w\-\.]*|'", question.lower().replace('’', "'"))
+    jetons = [sans_accents(o) for o in originaux]
+    for i, m in enumerate(jetons):
+        if m == "'":
+            sortie.append("'"); continue
+        # « c » = « c'est », sauf la lettre d'un disque (« le disque c », « sur c ») ou devant une apostrophe (« c'est »)
+        if m == 'c' and (i + 1 >= len(jetons) or jetons[i + 1] == "'" or (i and jetons[i - 1] in ('disque', 'lecteur', 'partition', 'volume', 'sur', 'dans', 'le'))):
+            sortie.append(m); continue
+        if m in SMS:
+            sortie.append(SMS[m]); continue
+        # apostrophe oubliée : « lordi » = l'ordi, « dun » = d'un, « jveux » = je veux (le reste doit être un mot sûr)
+        if m not in surs and len(m) > 2 and m[0] in 'dljmtsnc' and (m[1:] in surs or m[1:] in SMS):
+            reste = SMS.get(m[1:], m[1:])
+            sortie.append(('je ' if m[0] == 'j' else m[0] + "' ") + reste); continue
+        if m not in surs and len(m) >= 4 and not re.search(r'\d', m) and not (m[-1] in 'sx' and m[:-1] in surs):   # un pluriel n'est pas une faute
+            maxi = 2 if len(m) >= 7 else 1
+            proches = [(distance(m, c, maxi), FORMES.get(c, c)) for c in cibles if c[0] == m[0] and abs(len(c) - len(m)) <= maxi]
+            meilleure = min((d for d, _ in proches), default=maxi + 1)
+            choix = {mot for d, mot in proches if d == meilleure}
+            if meilleure <= maxi and len(choix) == 1:   # deux mots aussi proches : on ne devine pas
+                sortie.append(choix.pop()); continue
+        sortie.append(originaux[i])
+    return re.sub(r"\s*'\s*", "'", ' '.join(s for s in sortie if s)).strip()
 
 
 def sans_accents(t):
@@ -263,16 +386,6 @@ def cosinus(a, b):
 
 def chercher(question, nb=3, mode='mixte'):
     pages, fichiers_sens = charger_tout()
-    q = mots(expressions(question))
-    probleme = est_probleme(question)
-    if not q:
-        return 'Donne 2 à 5 mots qui décrivent ce que tu veux faire (ex. « fermer un programme »).'
-    # Chaque mot de la question compte UNE fois : son meilleur résultat parmi lui-même et ses traductions.
-    # Un mot rare (mp3, ip, firewall) pèse plus qu'un mot partout (process, file) : idf.
-    groupes = []
-    for m in q:
-        syn = SYNONYMES.get(m, '') or SYNONYMES.get(m[:-1], '') if m.endswith('s') else SYNONYMES.get(m, '')
-        groupes.append([(m, 1.0)] + [(s, 0.8) for s in syn.split() if s != m])
     fiches = []
     compte = {}
     for p in pages:
@@ -284,6 +397,19 @@ def chercher(question, nb=3, mode='mixte'):
             continue   # 17/11 : les longs articles de dépannage gonflaient le compte des mots (shutdown, time…) et cachaient les commandes
         for m in d | e | set(nom.split('-')):
             compte[m] = compte.get(m, 0) + 1
+    # Idée n°53 : la question tapée vite (sms, fautes) est remise au propre d'abord (CARNET_NORMALISER=0 pour comparer sans)
+    texte = normaliser(question, compte) if os.environ.get('CARNET_NORMALISER', '1') != '0' else question
+    q = mots(expressions(texte))
+    probleme = est_probleme(texte)
+    if not q:
+        return 'Donne 2 à 5 mots qui décrivent ce que tu veux faire (ex. « fermer un programme »).'
+    # Chaque mot de la question compte UNE fois : son meilleur résultat parmi lui-même et ses traductions.
+    # Un mot rare (mp3, ip, firewall) pèse plus qu'un mot partout (process, file) : idf.
+    groupes = []
+    for m in q:
+        syn = SYNONYMES.get(m, '') or SYNONYMES.get(m[:-1], '') if m.endswith('s') else SYNONYMES.get(m, '')
+        syn = syn or SYNONYMES.get(FORMES.get(m, ''), '')   # forme conjuguée (« baisse », « eteint ») : le sens du verbe
+        groupes.append([(m, 1.0)] + [(s, 0.8) for s in syn.split() if s != m])
     n = len(pages)
     # Sens de la question (si Ollama ou le fichier manque : mots-clés seuls, sans erreur)
     proche = {}
@@ -296,7 +422,7 @@ def chercher(question, nb=3, mode='mixte'):
                         d = json.load(f)
                     if d.get('modele', MODELE_SENS) == MODELE_SENS:   # vecteurs d'un autre modèle : incomparables
                         vs.update(d['vecteurs'])
-            vq = vecteurs([question])[0]
+            vq = vecteurs([texte])[0]
             proche = {cle: cosinus(vq, v) for cle, v in vs.items()}
         except Exception:
             proche = {}

@@ -196,7 +196,14 @@ function Ajouter-Resultat([string]$chemin, [string]$type, [double]$note, [string
 $cherche = @()
 
 # 1. carnet des lieux
+# 20/11/2026 : sur un PC neuf (installation depuis GitHub, carnet vide), « projet oOTA » menait à un dossier de Claude : oOTA ne
+# connaissait son propre dossier que si le carnet l'avait retenu. Ses lieux à elle sont maintenant toujours connus, où qu'elle soit installée.
+$lieuxPropres = @(
+    [pscustomobject]@{ nom = "oOTA / projet oOTA / dossier d'oOTA / Assistant oOTA"; chemin = $projet; type = 'dossier'; mots = @(Mots 'oota projet assistant dossier'); proprietaire = 'oota' },
+    [pscustomobject]@{ nom = "fiches d'oOTA (skills, procédures)"; chemin = (Join-Path $env:USERPROFILE '.agents\skills'); type = 'dossier'; mots = @(Mots 'fiches skills procedures oota'); proprietaire = 'oota' }
+)
 $carnet = @(Lire-Carnet); $cherche += "carnet des lieux ($($carnet.Count))"
+$carnet = @($carnet) + @($lieuxPropres | Where-Object { $c = $_.chemin; -not ($carnet | Where-Object { $_.chemin -eq $c }) })
 foreach ($l in $carnet) {
     $n = Note "$($l.nom) $(@($l.mots) -join ' ') $(Split-Path ([string]$l.chemin) -Leaf)" '' $mots
     if ($n -le 0) { continue }

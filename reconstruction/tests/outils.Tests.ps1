@@ -111,6 +111,13 @@ Describe 'Serveur MCP « pc » (mcp-pc.ps1) : ce que Goose voit' {
 
 Describe 'Outils qui lisent le PC (lecture seule)' {
     It 'sante-disque.ps1 : disques et place libre, avec un état' { $s = Lancer-Outil 'sante-disque.ps1' @{}; $s | Should Match 'Disques physiques'; $s | Should Match 'Place libre'; $s | Should Match 'état Windows' }
+    It 'localiser.ps1, carnet VIDE (PC neuf, 20/11) : « projet oOTA » -> son propre dossier, « tes fiches » -> .agents\skills' {
+        $env:OOTA_CARNET = Join-Path $env:TEMP "oota_carnet_vide_$PID.json"; Remove-Item $env:OOTA_CARNET -ErrorAction SilentlyContinue
+        try {
+            Lancer-Outil 'localiser.ps1' @{ Quoi = 'projet oOTA'; SansRetenir = $true } | Should Match "MEILLEUR RÉSULTAT : $([regex]::Escape((Split-Path $ici)))\s"
+            Lancer-Outil 'localiser.ps1' @{ Quoi = 'tes fiches'; SansRetenir = $true } | Should Match 'MEILLEUR RÉSULTAT : .*\\\.agents\\skills\s'
+        } finally { Remove-Item $env:OOTA_CARNET -ErrorAction SilentlyContinue; $env:OOTA_CARNET = $null }
+    }
     It 'localiser.ps1 : « projet oOTA » -> le dossier du projet (sans rien retenir)' { Lancer-Outil 'localiser.ps1' @{ Quoi = 'projet oOTA'; SansRetenir = $true } | Should Match 'MEILLEUR RÉSULTAT : .*Assistant oOTA' }
     It 'trouver-sur-pc.ps1 : « calculatrice » -> calc' {
         if (-not (Test-Path (Join-Path (Split-Path $ici) 'connaissances\carte_machine.md'))) { Set-TestInconclusive 'pas de carte de la machine'; return }
@@ -142,6 +149,12 @@ Describe 'carnet-commandes : la bonne commande au lieu d''une commande inventée
     foreach ($c in $cas2) {
         It "(sources) « $($c[0]) » -> $($c[1])" { Lancer-Outil 'carnet-commandes.ps1' @{ Quoi = $c[0] } | Should Match $c[1] }
     }
+    # 20/11 (idée n°53) : écriture SMS et fautes remises au propre avant la recherche ; banc dur top 3 16/36 -> 31/36
+    $cas3 = @(@('c koi mon adress ip', 'ipconfig|get-netipaddress'), @("redemare l'ordi", 'shutdown|restart-computer'),
+              @('comment je vire une appli de mon tel', 'adb-uninstall|adb:.*uninstall'), @('eteint le pc ds 1h', '## shutdown '))
+    foreach ($c in $cas3) {
+        It "(sms, fautes) « $($c[0]) » -> $($c[1])" { Lancer-Outil 'carnet-commandes.ps1' @{ Quoi = $c[0] } | Should Match $c[1] }
+    }
     It 'les sources en plus existent (Paramètres, aide PowerShell, adb, dépannage)' {
         foreach ($s in 'parametres', 'aide-powershell', 'adb', 'depannage') {
             (Join-Path (Split-Path $o) "connaissances\carnet-sources\$s.json") | Should Exist
@@ -152,7 +165,7 @@ Describe 'carnet-commandes : la bonne commande au lieu d''une commande inventée
     It 'hors sujet (recette) -> Internet, pas une commande « proche » par le sens (seuil 0,45)' { Lancer-Outil 'carnet-commandes.ps1' @{ Quoi = 'recette de gâteau au chocolat' } | Should Match '^Rien dans le carnet' }
 }
 Describe 'fermer-programme : fermer par le nom, vérifié, jamais un programme vital (17/11/2026)' {
-    # Essais SEULEMENT sur un programme lancé exprès (ping) : le 17/11, un essai sur « le navigateur » a fermé le Chrome de utilisateur.
+    # Essais SEULEMENT sur un programme lancé exprès (ping) : le 17/11, un essai sur « le navigateur » a fermé le Chrome de l'utilisateur.
     $script = Join-Path $env:USERPROFILE '.agents\skills\fermer-programme\fermer.ps1'
     function Lancer-Fermer([string[]]$a) { (& powershell -NoProfile -ExecutionPolicy Bypass -File $script @a 2>&1 | ForEach-Object { "$_" }) -join "`n" }
     . $script
@@ -285,12 +298,4 @@ Describe 'Tableau de bord : page de discussion avec oOTA (idée n°25)' {
     It '/suivi répond sans travail en cours' { (Invoke-RestMethod "$b/suivi").travail | Should BeNullOrEmpty }
     Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
 }
-Describe 'seance-surveillee.ps1 : un plantage de l''entraînement est relancé, un arrêt voulu non (18/11/2026)' {
-    . (Join-Path (Split-Path $ici) 'amelioration\seance-surveillee.ps1')
-    It 'processus mort sans message (pilote réinitialisé) -> plantage, à relancer' { Decider-Suite @('09:48:34 reprise à l''exemple 4/346 (pas 2)') $false $false | Should Be 'plantage' }
-    It 'aucune ligne écrite -> plantage' { Decider-Suite @() $false $false | Should Be 'plantage' }
-    It 'arrêt demandé par utilisateur -> fin' { Decider-Suite @('09:39:33 arrêt demandé : sauvegardé à l''exemple 4/346') $false $false | Should Be 'fin' }
-    It 'fin des 5 h -> fin' { Decider-Suite @('14:00:00 séance finie (4.9 h) à l''exemple 90/346 : relancer pour continuer') $false $false | Should Be 'fin' }
-    It 'entraînement fini (etat.json) -> fin' { Decider-Suite @() $false $true | Should Be 'fin' }
-    It 'coupé avec -ToutDeSuite -> fin, pas de relance' { Decider-Suite @() $true $false | Should Be 'fin' }
-}
+# 20/11/2026 : test de seance-surveillee.ps1 archivé avec le script (sauvegardes\rangement-20261120\tests\)

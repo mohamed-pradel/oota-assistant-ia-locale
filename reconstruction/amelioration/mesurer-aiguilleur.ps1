@@ -19,7 +19,8 @@ foreach ($ligne in [IO.File]::ReadAllLines($Fichier, [Text.Encoding]::UTF8)) {
     $script:derniere = if ($x.precedente) { [pscustomobject]@{ Question = $x.precedente; Type = $x.precedente_type } } else { $null }
     $r = Classer $x.demande
     # 19/11 : avec -AvecFilet, le résultat passe aussi par la vérification du programme (Corriger-Type-Simple), comme dans oOTA
-    if ($AvecFilet) { $r = Corriger-Type-Simple $r $x.demande }
+    # 20/11 (idée n°54) : + les vérifications de la fiche et le sujet complété par les mots-clés, dans le même ordre que dans oOTA
+    if ($AvecFilet) { $r = Completer-Sujet (Accorder-Fiche (Corriger-Type-Simple $r $x.demande) $x.demande) $x.demande $x.demande }
     $bon = ($r.type -eq $x.type) -and ($r.fiche -eq $x.fiche) -and (($x.type -ne 'expert') -or ($r.sujet -eq $x.sujet))
     if ($bon) { $ok++ }; if ($r.type -eq $x.type) { $okType++ }
     if (-not $bon) { Write-Host ("  raté : {0} -> {1}/{2}/{3} (attendu {4}/{5}/{6})" -f $x.demande, $r.type, $r.fiche, $r.sujet, $x.type, $x.fiche, $x.sujet) }

@@ -43,6 +43,25 @@ Describe 'outils\mettre-a-jour.ps1 : fonctions' {
     }
     It 'un test qui ratait déjà avant ne bloque pas la mise à jour' { @(Casse-Nouvelle @('a', 'b') @('a', 'b', 'c')).Count | Should Be 0 }
     It 'un test qui passait avant et rate après = la mise à jour casse' { @(Casse-Nouvelle @('a', 'z') @('a')) | Should Be @('z') }
+    It 'Executer : une ligne sur la sortie d''erreur (ollama pull, pip) n''est pas une erreur, même en mode Stop (20/11)' {
+        $s = Join-Path $env:TEMP "oota_maj_stderr_$PID.ps1"
+        Set-Content $s "[Console]::Error.WriteLine('progression 50 %'); Write-Output 'fini'; exit 0" -Encoding UTF8
+        $ErrorActionPreference = 'Stop'
+        $r = Executer $s
+        $r.code | Should Be 0
+        $r.sortie | Should Match 'fini'
+        Remove-Item $s
+    }
+    It 'Executer rend le code de sortie d''un échec' {
+        $s = Join-Path $env:TEMP "oota_maj_echec_$PID.ps1"; Set-Content $s 'exit 7' -Encoding UTF8
+        (Executer $s).code | Should Be 7
+        Remove-Item $s
+    }
+    It 'Commande-MiseAJour ne s''arrête pas sur la sortie d''erreur de l''outil (mode Continue dans la fonction)' {
+        $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $projet 'assistant.ps1'), [ref]$null, [ref]$null)
+        $f = $ast.Find({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -eq 'Commande-MiseAJour' }, $true)
+        $f.Body.Extent.Text | Should Match "ErrorActionPreference = 'Continue'"
+    }
     It 'Copier-Arbre copie les sous-dossiers et rend les chemins relatifs' {
         $de = Join-Path $env:TEMP "oota_maj_de_$PID"; $vers = Join-Path $env:TEMP "oota_maj_vers_$PID"
         New-Item -ItemType Directory -Force "$de\a\b" | Out-Null; Set-Content "$de\a\b\f.txt" 'x'; Set-Content "$de\g.txt" 'y'

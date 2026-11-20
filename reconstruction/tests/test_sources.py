@@ -165,6 +165,26 @@ class CarnetPlusieursSources(unittest.TestCase):
         # « Displays » dans la page répond à « display » de la question ; « access » et « class » gardés tels quels
         self.assertEqual(cc.avec_singuliers({'displays', 'access', 'os'}), {'displays', 'display', 'access', 'os'})
 
+    def test_ecriture_sms_et_fautes_remises_au_propre(self):
+        # 20/11 (idée n°53) : « c koi mon adress ip » -> 10/36 seulement en 1er ; la question est remise au propre avant la recherche
+        n = cc.normaliser
+        self.assertEqual(n('c koi mon adress ip'), "c'est quoi mon adresse ip")
+        self.assertEqual(n("redemare l'ordi"), "redemarrer l'ordinateur")              # faute de frappe + mot familier
+        self.assertEqual(n('comment je vire une appli de mon tel'), 'comment je supprime une application de mon telephone')
+        self.assertEqual(n('eteint le pc ds 1h'), 'eteint le pc dans 1h')               # forme conjuguée gardée telle quelle…
+        self.assertIn('shutdown', cc.SYNONYMES[cc.FORMES['eteint']])                    # …mais elle a le sens du verbe
+        self.assertEqual(n('lister les fichier dun dossier'), "lister les fichier d'un dossier")   # apostrophe oubliée
+        self.assertEqual(n('instaler vlc'), 'installer vlc')
+
+    def test_normalisation_ne_casse_pas_une_question_propre(self):
+        n = cc.normaliser
+        self.assertEqual(n('voir les cartes réseau'), 'voir les cartes réseau')         # accents gardés (recherche par le sens)
+        self.assertEqual(n('quels programmes tournent'), 'quels programmes tournent')   # un pluriel n'est pas une faute
+        self.assertEqual(n('liberer de la place sur le disque c'), 'liberer de la place sur le disque c')   # « c » = le disque
+        self.assertEqual(n('voir les applications du store installées'), 'voir les applications du store installées')
+        self.assertEqual(n('ouvrir chrome'), 'ouvrir chrome')                          # nom inconnu sans mot proche : pas touché
+        self.assertNotIn('installees', cc.FORMES)                                       # un participe-adjectif n'est pas le verbe
+
     def test_tldr_prioritaire_et_source_ajoutee(self):
         dossier = tempfile.mkdtemp()
         ancien_carnet, anciennes_sources = cc.CARNET, cc.SOURCES

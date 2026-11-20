@@ -1,5 +1,5 @@
 ﻿# Tests de non-régression d'oOTA (16/11/2026, demande de l'utilisateur : « pour pas qu'il y ait des cassures »).
-#   lancer-tests.ps1            -> ~410 tests SANS IA (~2 min) : tri par règles (82 questions), suites de tâche, fonctions
+#   lancer-tests.ps1            -> ~760 tests SANS IA (~8 min au 20/11/2026) : tri par règles (82 questions), suites de tâche, fonctions
 #                                  d'assistant.ps1, IA simulée (code autour du modèle), outils + serveur MCP, garde-fous de Goose,
 #                                  fiches, journal des échecs, équipe (bac à sable, mémoire), voix, syntaxe, JSON
 #   lancer-tests.ps1 -Complet   -> + bancs AVEC IA (aiguillage 102, conversations 7 : ~5 min)
@@ -24,7 +24,10 @@ function Noter-Bilan([string]$nom, [int]$ok, [int]$total, [string[]]$rates) {
 Write-Host "`n=== Tests unitaires (sans IA) ===" -ForegroundColor Cyan
 # Pester : dans un PowerShell à part (assistant.ps1 chargé par les tests y laisse ses variables)
 foreach ($f in Get-ChildItem $ici -Filter '*.Tests.ps1') {
-    $res = Join-Path $env:TEMP "oota_pester_$($f.BaseName).json"
+    # 20/11/2026 : $PID dans le nom + fichier retiré avant : deux séries de tests lancées en même temps (deux sessions de travail)
+    # lisaient le résultat l'une de l'autre, et un résultat resté d'une série interrompue passait pour celui du jour.
+    $res = Join-Path $env:TEMP "oota_pester_$($f.BaseName)_$PID.json"
+    Remove-Item $res -ErrorAction SilentlyContinue
     $code = "Import-Module Pester -RequiredVersion 3.4.0; `$r = Invoke-Pester -Script '$($f.FullName)' -PassThru -Quiet; " +
             "@{ ok = `$r.PassedCount; total = `$r.TotalCount; rates = @(`$r.TestResult | Where-Object { -not `$_.Passed } | ForEach-Object { `$_.Describe + ' > ' + `$_.Name + ' : ' + ((`$_.FailureMessage -split [char]10)[0]) }) } | ConvertTo-Json | Set-Content '$res' -Encoding UTF8"
     & powershell -NoProfile -ExecutionPolicy Bypass -Command $code | Out-Null

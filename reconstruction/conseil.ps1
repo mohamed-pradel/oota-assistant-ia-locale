@@ -30,9 +30,13 @@ $ollama = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
 $logDir = Join-Path $PSScriptRoot 'conseil_logs'
 New-Item -ItemType Directory -Force $logDir | Out-Null
 
-# Repli si Gemma n'est pas installé
+# Repli si Gemma n'est pas installé : le modèle de l'agent Qwen, lancé sur le processeur
+# (20/11/2026 : l'ancien remplaçant qwen3:4b-instruct a été retiré du PC)
 $installes = (& $ollama list | Out-String)
-if ($installes -notmatch [regex]::Escape(($AgentCPU -split ':')[0])) { $AgentCPU = 'qwen3:4b-instruct-2507-q4_K_M' }
+if ($installes -notmatch [regex]::Escape(($AgentCPU -split ':')[0])) {
+    Write-Host "  ($AgentCPU n'est pas installé : le 2e agent utilise $AgentGPU sur le processeur. Pour le vrai 2e avis : ollama pull $AgentCPU)" -ForegroundColor Yellow
+    $AgentCPU = $AgentGPU
+}
 $Juge = if ($Expert) { 'qwen3:8b' } else { $AgentGPU }
 
 # --- Appel d'un modèle (exécuté dans un job pour le parallélisme) -------------

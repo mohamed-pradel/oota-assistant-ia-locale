@@ -76,8 +76,15 @@ function Casse-Nouvelle($ratesApres, $ratesAvant) {
     return @($ratesApres | Where-Object { $ratesAvant -notcontains $_ })
 }
 function Lancer-Tests {
-    $s = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Projet 'tests\lancer-tests.ps1') 2>&1 | ForEach-Object { "$_" } | Out-String
-    return [pscustomobject]@{ ok = ($LASTEXITCODE -eq 0); rates = @(Tests-Rates $s); bilan = ([regex]::Match($s, '(TOUT PASSE|ÉCHEC) : [^\r\n]+').Value) }
+    $r = Executer (Join-Path $Projet 'tests\lancer-tests.ps1')
+    return [pscustomobject]@{ ok = ($r.code -eq 0); rates = @(Tests-Rates $r.sortie); bilan = ([regex]::Match($r.sortie, '(TOUT PASSE|ÉCHEC) : [^\r\n]+').Value) }
+}
+# Lance un script PowerShell à part et rend { code ; sortie }. 20/11/2026 : avec « Stop », PowerShell 5.1 prenait la moindre ligne
+# écrite sur la sortie d'erreur (progression d'ollama pull, avertissement de pip) pour une erreur : la mise à jour aurait été annulée.
+function Executer([string]$script, [string[]]$arguments = @()) {
+    $ErrorActionPreference = 'Continue'
+    $s = & powershell -NoProfile -ExecutionPolicy Bypass -File $script @arguments 2>&1 | ForEach-Object { "$_" } | Out-String
+    return [pscustomobject]@{ code = $LASTEXITCODE; sortie = $s }
 }
 # Copie l'arbre $de dans $vers ; renvoie la liste des chemins relatifs copiés
 function Copier-Arbre([string]$de, [string]$vers) {
@@ -184,9 +191,9 @@ function Revenir-En-Arriere {
 function Appliquer {
     [void](Copier-Arbre $racine $Projet)
     if ($SansInstalleur) { return [pscustomobject]@{ ok = $true; aFaire = @(); sortie = '' } }
-    $s = & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $Projet 'installer.ps1') -MiseAJour 2>&1 | ForEach-Object { "$_" } | Out-String
-    $aFaire = @([regex]::Matches($s, '(?m)^\s*!!\s+(.+?)\s*$') | ForEach-Object { $_.Groups[1].Value })
-    return [pscustomobject]@{ ok = ($LASTEXITCODE -eq 0); aFaire = $aFaire; sortie = $s }
+    $r = Executer (Join-Path $Projet 'installer.ps1') @('-MiseAJour')
+    $aFaire = @([regex]::Matches($r.sortie, '(?m)^\s*!!\s+(.+?)\s*$') | ForEach-Object { $_.Groups[1].Value })
+    return [pscustomobject]@{ ok = ($r.code -eq 0); aFaire = $aFaire; sortie = $r.sortie }
 }
 
 # 2 et 3. Nouveaux fichiers + installer.ps1 -MiseAJour
