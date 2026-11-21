@@ -5,6 +5,7 @@ $ici = $PSScriptRoot
 $assistant = Join-Path (Split-Path $ici) 'assistant.ps1'
 $env:OOTA_SANS_TABLEAU = '1'
 $env:OOTA_CONVERSATION = Join-Path $env:TEMP 'oota_banc_conv2.json'
+$OutputEncoding = New-Object Text.UTF8Encoding $false   # 21/11/2026 : sinon le tuyau envoie en ASCII (« araignée » -> « araign?e »)
 $scenarios = @(
     @{ nom = 'suite-culture'; tours = @('Combien de pattes a une araignée ?', 'et une fourmi ?'); attendu = '\b(6|six)\b' },
     @{ nom = 'suite-idee'; tours = @('Donne-moi une idée de garniture pour un gâteau au chocolat.', 'de quoi on parlait ?'); attendu = 'g[âa]teau|chocolat|garniture' },

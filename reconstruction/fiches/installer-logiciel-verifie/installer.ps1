@@ -91,6 +91,13 @@ if ($Verifier) {
     exit 0
 }
 
-if ($Desinstaller) { Nettoyer (winget uninstall --id $Desinstaller --exact --silent @commun 2>&1) | Select-Object -Last 4; exit 0 }
+if ($Desinstaller) {
+    Nettoyer (winget uninstall --id $Desinstaller --exact --silent @commun 2>&1) | Select-Object -Last 4
+    # 20/11/2026 (point 1 : l'outil dit lui-même si c'est fait) : on vérifie que le logiciel n'est vraiment plus là
+    $reste = Nettoyer (winget list --id $Desinstaller --exact @commun 2>&1)
+    if (($reste -join ' ') -match [regex]::Escape($Desinstaller)) { "ÉCHEC : $Desinstaller est toujours installé (il faut peut-être les droits administrateur ou fermer le programme)."; exit 1 }
+    "OK : $Desinstaller désinstallé, vérifié (winget ne le trouve plus)."
+    exit 0
+}
 
 "Usage : -Rechercher ""nom""  |  -Installer ""Id""  |  -Etat  |  -Verifier ""Id""  |  -Desinstaller ""Id"""

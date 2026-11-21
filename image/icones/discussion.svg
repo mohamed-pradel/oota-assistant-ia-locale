@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+    <!-- Discussion : bulle en feuille, les bulles du logo à l'intérieur -->
+    <defs>
+        <linearGradient id="l" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ffefd2"/><stop offset=".55" stop-color="#ffe2b8"/><stop offset="1" stop-color="#00ffe7"/>
+        </linearGradient>
+    </defs>
+    <path d="M6 4H21A8 8 0 0 1 29 12V20A2 2 0 0 1 27 22H13L6 28V22.5A3.5 3.5 0 0 1 3 19V7A3 3 0 0 1 6 4Z" fill="url(#l)" stroke="#1c1a2e" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="10" cy="13" r="2" fill="none" stroke="#1c1a2e" stroke-width="1.7"/>
+    <circle cx="16" cy="13" r="1.6" fill="#1c1a2e"/>
+    <circle cx="21.5" cy="13" r="1.6" fill="#1c1a2e"/>
+</svg>

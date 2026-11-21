@@ -19,6 +19,7 @@ Installé le 09/11/2026. Tout est gratuit et local, sans abonnement.
 
 Les anciens raccourcis (5 « Lancer Goose … », 3 « Conseil IA … », Configuration Goose, Journaux Goose, Modeles IA, Ollama, Android platform-tools, Sauvegardes automatiques) ont été archivés le 20/11/2026 dans `sauvegardes\rangement-20261120\Anciens raccourcis\` (décision de l'utilisateur). Les préfixes d'oOTA les remplacent :
 `!goose` (Goose rapide), `!8b` (Goose plus intelligent), `!docs` (Word/PDF/Excel), `!web` (Internet), `!conseil` (débat d'IA), `!expert` (une seule IA experte).
+Depuis le 21/11/2026, pas besoin de les retenir : dans oOTA, **`!`** ouvre le menu des commandes (↑↓ choisir, l'explication s'affiche pour le choix en cours, Tab compléter, Entrée valider) ; en écrivant une phrase, oOTA montre en gris où elle va l'envoyer (« → Internet ») et **Tab** permet de changer ; **F1** (ou `aide`) affiche toutes les commandes rangées par groupe. On peut en combiner autant qu'on veut, dans n'importe quel ordre (`!conseil !expert !web !docs …`) : oOTA choisit l'ordre (d'abord chercher, puis répondre du plus rapide au plus poussé, le conseil en dernier) ; dans le menu Tab, Espace coche plusieurs cases.
 
 Commandes utiles dans une session Goose :
 - `/mode auto` : autonomie totale, aucune confirmation (mode par défaut depuis le 10/11/2026)

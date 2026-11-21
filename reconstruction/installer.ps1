@@ -184,9 +184,12 @@ if ($script:python) {
     }
 } elseif (-not $Essai) { Attention "Python introuvable : installe-le depuis https://www.python.org (coche « Add to PATH »), puis relance ce script. Sans lui : pas de voix, de mémoire, de recherche dans les documents" }
 
-# Voix (F2) : la voix française de Piper (empreintes = fichiers officiels rhasspy/piper-voices) et l'oreille whisper « small »
+# Voix (F2, F3, F4) : les voix françaises de Piper (empreintes = fichiers officiels rhasspy/piper-voices) et l'oreille whisper « small ».
+# 20/11/2026 : tom = voix d'homme, celle qu'oOTA utilise (demande de l'utilisateur) ; siwis (femme) reste en secours.
 $dirVoix = Join-Path $env:LOCALAPPDATA 'oOTA\voix'
-$fichiersVoix = [ordered]@{ 'fr_FR-siwis-medium.onnx' = 'B1D946FD68D0347155FA59BCE0A018924ABBEF3C1561181DB45CA463D83963EF'
+$fichiersVoix = [ordered]@{ 'fr_FR-tom-medium.onnx' = 'BF65074CCDEEEEAA832E75EDB1C0A513C01C9A972BDF085FF8A6E71EA234FD41'
+                            'fr_FR-tom-medium.onnx.json' = '2F7F885AD5A0AAD802E3CC24E4F57239FEBDCB142B4876DE5D238094674361CC'
+                            'fr_FR-siwis-medium.onnx' = 'B1D946FD68D0347155FA59BCE0A018924ABBEF3C1561181DB45CA463D83963EF'
                             'fr_FR-siwis-medium.onnx.json' = '3B3EFDBCDCAE930C40D8255527170EC5C87BF05E510B67F53D75FD028DF40F43' }
 foreach ($n in $fichiersVoix.Keys) {
     $cible = Join-Path $dirVoix "piper\$n"
@@ -194,7 +197,8 @@ foreach ($n in $fichiersVoix.Keys) {
     Faire "voix : téléchargement de $n (empreinte vérifiée)" {
         New-Item -ItemType Directory -Force (Split-Path $cible) | Out-Null
         try {
-            Telecharger "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/$n" "$cible.tmp"
+            $locuteur = ($n -split '-')[1]   # tom, siwis
+            Telecharger "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/$locuteur/medium/$n" "$cible.tmp"
             if ((Get-FileHash "$cible.tmp" -Algorithm SHA256).Hash -ne $fichiersVoix[$n]) { Remove-Item "$cible.tmp" -Force; Attention "voix : $n refusé (empreinte différente du fichier officiel)" }
             else { Move-Item "$cible.tmp" $cible -Force; Ok "voix : $n" }
         } catch { Attention "voix : $n non téléchargé ($($_.Exception.Message)) : oOTA ne pourra pas parler" }
@@ -335,7 +339,22 @@ elseif (Test-Path (Join-Path $cfg 'config.yaml')) {
     Ok "ancienne configuration de Goose sauvegardée dans $sauve"
 }
 $src = Join-Path $projet 'reconstruction'
-foreach ($f in 'config.yaml', 'permission.yaml', '.goosehints') { Copier-Adapte (Join-Path $src "goose-config\$f") (Join-Path $cfg $f) }
+# 21/11/2026 : rappel.md manquait (oOTA en fait une copie pour chaque Goose : sans lui, Goose n'avait aucun rappel sur un autre PC)
+foreach ($f in 'config.yaml', 'permission.yaml', '.goosehints', 'rappel.md') { Copier-Adapte (Join-Path $src "goose-config\$f") (Join-Path $cfg $f) }
+# Idée n°75 (21/11/2026) : « mon capitaine » est le surnom de l'auteur seulement. Sans surnom dans le profil de CE PC
+# (profil_utilisateur.md, ligne « - Surnom : … « X » »), Goose tutoie sans surnom.
+$profilIci = Join-Path $projet 'profil_utilisateur.md'
+$surnomIci = ''; if ((Test-Path $profilIci) -and ((Get-Content $profilIci -Raw -Encoding UTF8) -match '(?im)^\s*-?\s*surnom\s*:[^\r\n]*?«\s*([^»\r\n]{1,40}?)\s*»')) { $surnomIci = $Matches[1].Trim() }
+if ($surnomIci -ne 'mon capitaine') {
+    foreach ($f in '.goosehints', 'rappel.md') {
+        $c = Join-Path $cfg $f; if (-not (Test-Path $c)) { continue }
+        $t = [IO.File]::ReadAllText($c, $utf8)
+        if ($surnomIci) { $t = $t -replace '« ?mon capitaine ?»', "« $surnomIci »" }
+        else { $t = $t -replace ' et tu l.appelles « mon capitaine »', '' -replace '«\s*mon capitaine\s*»,\s*', '' }
+        [IO.File]::WriteAllText($c, $t, $utf8)
+    }
+    Ok $(if ($surnomIci) { "surnom de l'utilisateur pour Goose : « $surnomIci »" } else { 'pas de surnom dans le profil : Goose tutoie sans surnom' })
+}
 foreach ($f in Get-ChildItem (Join-Path $src 'fiches') -Recurse -File) {
     Copier-Adapte $f.FullName (Join-Path $fiches $f.FullName.Substring((Join-Path $src 'fiches').Length + 1))
 }
@@ -368,6 +387,10 @@ if ($adaptes) { Ok "chemins adaptés dans $adaptes fichier(s) du projet" }
 Titre "7. Modèles d'IA"
 if ($SansModeles) { Attention "modèles non téléchargés (-SansModeles) : ollama pull $($modelesBase -join ', ')" }
 else {
+    # Idée n°74 (21/11/2026) : sur un PC dont la carte graphique garde un 14B entier (11 Go de mémoire vidéo ou plus), qwen3:14b
+    # répond vite aux questions courantes : il est installé d'office (assistant.ps1 le choisit alors à la place du 8B).
+    $vramGo = 0; try { $vramGo = ((@(& nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>$null) | ForEach-Object { [double]("$_".Trim()) } | Measure-Object -Maximum).Maximum) / 1024 } catch {}
+    if ($vramGo -ge 11 -and $modelesBase -notcontains 'qwen3:14b') { $modelesBase += 'qwen3:14b'; Info ("carte graphique de {0:N0} Go : qwen3:14b sera installé pour les réponses courantes (~9 Go)" -f $vramGo) }
     $liste = ''
     if (Test-Path $ollama) { try { $liste = (& $ollama list 2>$null | Out-String) } catch { } }   # simple lecture (aussi en essai)
     foreach ($m in $modelesBase) {

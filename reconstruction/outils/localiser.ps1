@@ -116,6 +116,9 @@ function Proprietaire-De([string]$chemin, $carnet) {
 function Ajouter-Lieu([string]$chemin, [string]$nom, [string]$source, [string[]]$motsEnPlus = @(), [string]$proprietaire = '') {
     $chemin = $chemin.Trim().TrimEnd('\')
     if ($chemin -match '^[a-zA-Z]:$') { $chemin += '\' }
+    # 21/11/2026 : un fichier d'essai du dossier temporaire avait été retenu « pour toujours » ; ce qui est DANS %TEMP% disparaît au
+    # prochain nettoyage : on ne le retient pas (le dossier temporaire lui-même, oui)
+    if ($env:TEMP -and $chemin.StartsWith($env:TEMP.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { return $null }
     $type = Type-De $chemin
     if ($type -eq 'inconnu') { return $null }
     if (-not $nom) { $nom = if ($type -eq 'site') { ([uri]$chemin).Host } else { Split-Path $chemin -Leaf } }

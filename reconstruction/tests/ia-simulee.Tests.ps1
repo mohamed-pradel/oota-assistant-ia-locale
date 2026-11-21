@@ -79,7 +79,8 @@ Describe 'Lancer-Outil : le code autour du modèle' {
         $Simuler = $true
         Simuler-Modele @(, (Reponse-Modele '' @(, @('installer_logiciel', @{ operation = 'Installer'; nom = 'VideoLAN.VLC' }))))
         $r = Lancer-Outil $outilInstall 'installe VLC sur mon PC' 6>$null
-        $r.ok | Should Be $true; $r.reponse | Should Be '(simulation)'
+        # 21/11 : en simulation, l'historique garde CE qui aurait été lancé (pour « et l'autre ? », « annule »)
+        $r.ok | Should Be $true; $r.reponse | Should Match '^\(simulation\) j.aurais lancé : installer_logiciel .*VideoLAN\.VLC'
     }
 }
 
@@ -410,5 +411,24 @@ Describe 'Aide après une commande ratée (idée n°31, mesurée le 19/11 sur 11
         Constat-Sans-Commande 'Tu as 12 jeux installés.' @('load_skill|lister-jeux-installes|ok') | Should Be $true
         Constat-Sans-Commande "Ollama n'est pas installé." @('shell|Get-Command ollama|') | Should Be $false
         Constat-Sans-Commande 'Bonjour mon capitaine, que veux-tu faire ?' @() | Should Be $false
+    }
+}
+
+# 21/11/2026 (sessions de test de 30 min) : l'attente d'accord (accord_si) s'arrêtait sur « (simulation) » : la question
+# « je le désinstalle ? » n'arrivait jamais à l'utilisateur, même dans la vraie fenêtre.
+Describe 'Lancer-Outil : la question d''accord arrive jusqu''à l''utilisateur (21/11)' {
+    Mock Envoyer { $script:nbAppelsModele++; $script:reponses[$script:nbAppelsModele - 1] }
+    It 'désinstaller sans accord : rien lancé, le modèle reçoit la consigne et sa question est rendue' {
+        Mock Repondre { 'Mon capitaine, je vais désinstaller VLC, je le désinstalle ?' }
+        $o = [pscustomobject]@{ nom = 'installer_logiciel'; description = 'installe'; requis = @('operation', 'nom'); modifie_pc = $true; accord_si = '^-Desinstaller'; question_accord = 'je le désinstalle ?'; commande = @('cmd', '/c', 'echo', 'DESINSTALLE {nom}', '-{operation}')
+            parametres = [pscustomobject]@{ operation = [pscustomobject]@{ enum = @('Installer', 'Desinstaller') }; nom = [pscustomobject]@{ type = 'string' } } }
+        # même forme que le vrai outil (outils.json) : « powershell -File x.ps1 » est caché, accord_si lit « -Desinstaller … » en premier
+        $o.commande = @('powershell', '-NoProfile', '-File', 'installer.ps1', '-{operation}', '{nom}')
+        Simuler-Modele @((Reponse-Modele '' @(, @('installer_logiciel', @{ operation = 'Desinstaller'; nom = 'VideoLAN.VLC' }))))
+        $r = Lancer-Outil $o 'désinstalle VLC' 6>$null
+        $r.ok | Should Be $true
+        $r.reponse | Should Match 'je le désinstalle \?'
+        $r.reponse | Should Not Match '^\(simulation\)'
+        Assert-MockCalled Repondre -Times 1 -Exactly -Scope It -ParameterFilter { ($Messages | Select-Object -Last 1).content -match "RIEN N'A ÉTÉ LANCÉ" }
     }
 }

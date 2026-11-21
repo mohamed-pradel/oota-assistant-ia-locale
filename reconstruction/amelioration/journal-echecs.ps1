@@ -58,7 +58,7 @@ if (Test-Path $fOota) {
         try { $o = $l | ConvertFrom-Json } catch { continue }
         if ([datetime]$o.date -lt $limite) { continue }
         # réponses du banc d'essai (assistant.ps1 -Simuler) : ce ne sont pas de vraies demandes (11/11/2026, nuit)
-        if ($o.banc -or $o.reponse -eq '(simulation)') { continue }
+        if ($o.banc -or "$($o.reponse)" -like '(simulation)*') { continue }
         $nbDem++
         $inc = @()
         # signaux notés par oOTA lui-même (juge, relais, tests du code) : ils n'étaient pas comptés comme incidents

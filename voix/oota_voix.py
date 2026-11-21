@@ -17,7 +17,12 @@ Pour arrêter : « au revoir oOTA », « arrête-toi », ou Ctrl+C.
     ECOUTE -> écoute ; la première phrase entendue est renvoyée « ENTENDU <texte> », puis pause
     PAUSE  -> arrête d'écouter (l'utilisateur tape au clavier, ou oOTA travaille)
     DIRE <base64 utf-8> -> lit la réponse à voix haute (le micro est coupé pendant ce temps : oOTA ne s'entend pas)
+    TAIS   -> arrête tout de suite la lecture en cours (l'utilisateur tape, parle, ou a coupé la voix)
+    ENREGISTRE -> F3 enfoncée (20/11/2026) : tout ce qui est dit est gardé, sans attendre de silence ;
+    STOP   -> F3 relâchée : transcrit ce qui a été gardé et renvoie « ENTENDU <texte> », ou « RIEN »
   Sorties : PRET (micro et transcription chargés) ou ERREUR <raison> puis fin. Rien d'autre sur la sortie standard.
+  20/11/2026 (l'utilisateur : « remets la voix, mais un homme ») : voix d'homme Piper fr_FR-tom-medium (siwis, la voix de femme,
+  seulement si tom manque). La lecture tourne à part : la ligne « Toi : » revient tout de suite, et TAIS la coupe.
 
 -E -P et pas -I : -I ignore les paquets installés pour l'utilisateur (faster-whisper, piper) ; -P empêche quand même de
 charger du code depuis le dossier courant.
@@ -28,10 +33,21 @@ import numpy as np
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 PROJET = os.path.dirname(ICI)
+
+
+def surnom():
+    """Idée n°75 (21/11/2026) : le surnom vient du profil de l'utilisateur (« - Surnom : … « X » »), sinon aucun."""
+    try:
+        with open(os.path.join(PROJET, 'profil_utilisateur.md'), encoding='utf-8-sig') as f:
+            m = re.search(r'(?im)^\s*-?\s*surnom\s*:[^\r\n]*?«\s*([^»\r\n]{1,40}?)\s*»', f.read())
+        return m.group(1).strip() if m else ''
+    except OSError:
+        return ''
 ASSISTANT = os.path.join(PROJET, "assistant.ps1")
 CONVERSATION = os.environ.get("OOTA_CONVERSATION") or os.path.join(PROJET, "memoire_conversation.json")   # variable = fichier d'essai
 DONNEES = os.path.join(os.environ["LOCALAPPDATA"], "oOTA", "voix")
-VOIX = os.path.join(DONNEES, "piper", "fr_FR-siwis-medium.onnx")
+VOIX_HOMME = os.path.join(DONNEES, "piper", "fr_FR-tom-medium.onnx")
+VOIX = VOIX_HOMME if os.path.exists(VOIX_HOMME) else os.path.join(DONNEES, "piper", "fr_FR-siwis-medium.onnx")
 TAUX = 16000
 # whisper écrit « oOTA » de plusieurs façons : Oota, Ota, Outa, Hota, Houta, O.T.A., Hôta…
 RE_REVEIL = re.compile(r"^\W*(h?[oôö]+[ .-]*u?[ .-]*t+[ .-]*a+h?|o\.? ?t\.? ?a\.?)\b[\s,.!?:;-]*", re.I)
@@ -53,6 +69,11 @@ def nettoyer_entendu(t):
         t = t[m.end():].strip()
     return t if len(re.sub(r"\W", "", t)) >= 2 else ""
 
+def nettoyer_commande(ligne):
+    """Ligne reçue d'oOTA -> commande, sans la marque BOM (\\ufeff, ou ï»¿ si mal décodée) ni les espaces autour."""
+    return (ligne or "").replace("﻿", "").replace("ï»¿", "").strip()
+
+
 sys.stdout.reconfigure(encoding="utf-8")
 
 
@@ -73,15 +94,20 @@ def pour_la_voix(texte):
 _voix_chargee = None
 
 
-def parler(texte):
-    """Lit le texte avec Piper (hors ligne), sans rien afficher. La voix est chargée une seule fois."""
+def parler(texte, arreter=None):
+    """Lit le texte avec Piper (hors ligne), sans rien afficher. La voix est chargée une seule fois.
+    arreter : threading.Event ; s'il est levé, la lecture s'arrête (phrase par phrase, puis sd.stop)."""
     global _voix_chargee
     from piper import PiperVoice
     import sounddevice as sd
     if _voix_chargee is None:
         _voix_chargee = PiperVoice.load(VOIX)
-    morceaux = [c.audio_int16_array for c in _voix_chargee.synthesize(pour_la_voix(texte))]
-    if morceaux:
+    morceaux = []
+    for c in _voix_chargee.synthesize(pour_la_voix(texte)):
+        if arreter is not None and arreter.is_set():
+            return
+        morceaux.append(c.audio_int16_array)
+    if morceaux and not (arreter is not None and arreter.is_set()):
         sd.play(np.concatenate(morceaux), _voix_chargee.config.sample_rate)
         sd.wait()
 
@@ -178,7 +204,9 @@ def mode_oreille():
 
     def lire_commandes():
         for ligne in sys.stdin:
-            cmds.put(ligne.strip())
+            # 20/11/2026 : PowerShell écrit une marque UTF-8 invisible (BOM) avant sa 1re ligne : « ﻿ENREGISTRE »
+            # n'était pas reconnu, et la 1re commande de chaque ouverture d'oOTA était perdue.
+            cmds.put(nettoyer_commande(ligne))
         cmds.put("FIN")   # oOTA fermée
     threading.Thread(target=lire_commandes, daemon=True).start()
     try:
@@ -190,22 +218,80 @@ def mode_oreille():
         return
     envoyer("PRET")
     ecoute = False
+    enregistre = None          # F3 enfoncée : liste des morceaux de son gardés
+    arreter = threading.Event()
+    lecture = [None]           # fil de la lecture à voix haute en cours
+
+    def lire(texte):
+        try:
+            parler(texte, arreter)
+        except Exception as e:
+            print("voix : %s" % e, file=sys.stderr, flush=True)
+
+    def taire():
+        if lecture[0] is not None and lecture[0].is_alive():
+            arreter.set()
+            try:
+                oreille.sd.stop()
+            except Exception:
+                pass
+            lecture[0].join(timeout=2)
+
+    def en_train_de_parler():
+        return lecture[0] is not None and lecture[0].is_alive()
+
     while True:
         while not cmds.empty():
             c = cmds.get()
             if c == "FIN":
+                taire()
                 return
             if c == "ECOUTE":
                 ecoute = True
             elif c == "PAUSE":
                 ecoute = False
+            elif c == "TAIS":
+                taire()
+            elif c == "ENREGISTRE":
+                taire()
+                oreille.vider()
+                enregistre = []
+                continue
+            elif c == "STOP":
+                morceaux = enregistre or []
+                while not oreille.q.empty():   # la fin de la phrase, captée juste avant le relâchement
+                    morceaux.append(oreille.q.get_nowait())
+                enregistre = None
+                t = ""
+                if len(morceaux) * 0.03 > 0.3:
+                    try:
+                        t = nettoyer_entendu(transcrire(modele, np.concatenate(morceaux)))
+                    except Exception as e:
+                        print("transcription : %s" % e, file=sys.stderr, flush=True)
+                fort = max((float(np.sqrt(np.mean(b ** 2))) for b in morceaux), default=0.0)
+                print("dictée : %.1f s de son (volume max %.3f, seuil %.3f) -> %r" % (len(morceaux) * 0.03, fort, oreille.seuil, t), file=sys.stderr, flush=True)
+                envoyer("ENTENDU " + t.replace("\n", " ") if t else "RIEN")
+                ecoute = False
             elif c.startswith("DIRE "):
                 ecoute = False
-                try:
-                    parler(base64.b64decode(c[5:]).decode("utf-8"))
-                except Exception as e:
-                    print("voix : %s" % e, file=sys.stderr, flush=True)
-            oreille.vider()   # ce qui a été capté pendant ce temps (dont la voix d'oOTA) n'est pas une demande
+                taire()
+                arreter.clear()
+                lecture[0] = threading.Thread(target=lire, args=(base64.b64decode(c[5:]).decode("utf-8"),), daemon=True)
+                lecture[0].start()
+            if enregistre is None:
+                oreille.vider()   # ce qui a été capté pendant ce temps (dont la voix d'oOTA) n'est pas une demande
+        if enregistre is not None:   # F3 enfoncée : on garde tout, jusqu'à STOP (60 s au plus)
+            try:
+                enregistre.append(oreille.q.get(timeout=0.05))
+            except queue.Empty:
+                pass
+            if len(enregistre) * 0.03 > 60:
+                enregistre = enregistre[-2000:]
+            continue
+        if en_train_de_parler():     # oOTA ne s'écoute pas elle-même
+            time.sleep(0.05)
+            oreille.vider()
+            continue
         if not ecoute:
             time.sleep(0.05)
             oreille.vider()
@@ -299,7 +385,7 @@ def main():
                         continue
             print("\nToi (voix) : " + t)
             if RE_FIN.match(t):
-                dire("À bientôt mon capitaine !", a.muet)
+                dire(("À bientôt %s !" % surnom()) if surnom() else "À bientôt !", a.muet)
                 break
             if a.sans_oota:
                 continue

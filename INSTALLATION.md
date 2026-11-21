@@ -83,8 +83,9 @@ Le script peut être relancé sans risque : ce qui est déjà installé est gard
    pilote NVIDIA ancien, moins de 16 Go de mémoire, processeur ARM sous Windows 11, compte Windows avec accents.
 2. **Python** : winget s'il est là, sinon l'installeur officiel de python.org (**signature « Python Software Foundation » vérifiée**).
    Puis les bibliothèques utilisées par oOTA : `pypdf`, `pymupdf` (PDF scannés), `pillow` (photos), `libzim` (Wikipédia hors ligne),
-   `numpy`, `sounddevice`, `faster-whisper`, `piper-tts` (voix). Puis la **voix** : la voix française Piper `fr_FR-siwis-medium`
-   (**empreintes SHA256 du fichier officiel vérifiées**) et le modèle d'écoute whisper « small » (~0,5 Go).
+   `numpy`, `sounddevice`, `faster-whisper`, `piper-tts` (voix). Puis la **voix** : les voix françaises Piper `fr_FR-tom-medium` (homme, celle d'oOTA)
+   et `fr_FR-siwis-medium` (secours) (**empreintes SHA256 des fichiers officiels vérifiées**) et le modèle d'écoute whisper « small » (~0,5 Go).
+   Dans la conversation : **F3** maintenue = parler (le texte s'écrit, Entrée pour l'envoyer), **F4** = voix qui lit les réponses, **F2** = micro toujours ouvert.
 3. **Goose** : télécharge la version 1.58.0 depuis GitHub et **compare son empreinte SHA256** à celle publiée ; fichier refusé si elle diffère.
 4. **Ollama** : télécharge la version 0.40.16 et **vérifie la signature** « Ollama Inc. » ; installation silencieuse.
 5. **adb / fastboot** depuis le site de Google.

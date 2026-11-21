@@ -32,7 +32,7 @@ $EvoCulture = [Globalization.CultureInfo]::InvariantCulture
 
 function Initialiser-Evolution([string]$Bac = $env:OOTA_EVOLUTION_BAC) {
     $projet = Split-Path (Split-Path $EvoModuleChemin)
-    $c = @{ Api = 'http://localhost:11434'; LimiteJour = 5; SansTests = $false; ProjetReel = $projet; Bac = $Bac }
+    $c = @{ Api = 'http://127.0.0.1:11434'; LimiteJour = 5; SansTests = $false; ProjetReel = $projet; Bac = $Bac }
     if ($Bac) {
         $c.Projet = if (Test-Path (Join-Path $Bac 'projet')) { Join-Path $Bac 'projet' } else { $projet }
         $c.Fiches = Join-Path $Bac 'skills'
@@ -659,6 +659,66 @@ function Traiter-Relecture([string]$Texte, [string]$Demande, [string]$Modele = '
     }
     Noter-Decision "réponse mal formée, ignorée ($Duree s)" $Demande
     return ''
+}
+
+# --- 10. oOTA note elle-même la leçon d'un défaut sur lequel elle bloquait (idée n°56, 21/11/2026) -----------------------------
+# Accord de l'utilisateur le 20/11 : jusque-là, c'était Claude qui écrivait les « Leçons apprises » de creer-page-web après coup ; le modèle
+# n'apprend rien d'un essai à l'autre, seul ce qu'oOTA lui donne (fiche, testeur) s'améliore. Quand l'expert code a fini par corriger
+# un défaut que le testeur lui a renvoyé au moins 2 fois de suite, et que la page passe le testeur, oOTA écrit la règle GÉNÉRALE
+# (jamais le code du jour) dans la section « Leçons apprises », au format Letta, par Appliquer-Evolution (copie, contrôles, tests,
+# annulation). Le code refuse une leçon qui recopie le code de la correction, qui répète une leçon déjà là, ou qui est trop longue.
+$EvoConsigneLecon = @'
+Un assistant qui écrit des jeux et des pages web (HTML, JavaScript) vient de bloquer sur un défaut : le testeur le lui a signalé plusieurs fois de suite, puis une correction l'a enfin réglé. Écris la leçon GÉNÉRALE à retenir pour ne plus jamais faire ce TYPE d'erreur, sur n'importe quelle page.
+
+Réponds avec une seule ligne qui commence par « - », de 40 mots au plus :
+- le principe à l'impératif ou au présent, puis sa raison (« … : sinon … » ou « … , parce que … »). Si l'erreur est facile à refaire, ajoute « Pas : … Mais : … » avec des mots, pas du code.
+
+Règles : pas de code recopié, pas de nom de variable ou de fonction du jour (sauf un mot du langage comme addEventListener, setInterval, if) ; pas de date, pas d'histoire ; pas de majuscules pour insister ; en français.
+Si la correction ne montre rien de général (faute de frappe, détail propre à ce jeu), ou si une des LEÇONS DÉJÀ NOTÉES dit déjà la même chose, réponds exactement AUCUNE.
+'@
+function Mots-Lecon([string]$t) { @((Evo-SansAccents $t) -split '[^a-z0-9]+' | Where-Object { $_.Length -ge 4 } | Select-Object -Unique) }
+function Verifier-Lecon([string]$Ligne, [string]$Correction, [string]$Existantes) {
+    $l = $Ligne.Trim()
+    if ($l -notmatch '^- \S') { return 'la leçon ne commence pas par « - »' }
+    if (($l -split '\s+').Count -gt 60 -or $l.Length -gt 420) { return 'leçon trop longue (plus de 60 mots)' }
+    if ($l -match '[{};]|=>|==|\bfunction\s*\(|\bconst |\blet |\bvar ') { return 'la leçon contient du code' }
+    # pas de code du jour : aucun morceau de 25 caractères de la correction (bloc APRÈS) ne doit se retrouver dans la leçon
+    # (le nouveau code est ENTRE « ======= » et « >>>>>>> APRÈS » ; sans blocs, tout le code de la réponse compte)
+    $code = (([regex]::Matches($Correction, '(?s)={5,}[^\n]*\n(.*?)\n?>{5,}') | ForEach-Object { $_.Groups[1].Value }) -join "`n")
+    if (-not $code.Trim()) { $code = (([regex]::Matches($Correction, '(?s)```\w*\s*\n(.*?)```') | ForEach-Object { $_.Groups[1].Value }) -join "`n") }
+    $code = $code -replace '\s+', ' '
+    $lc = $l -replace '\s+', ' '
+    for ($i = 0; $code.Length -ge 25 -and $i + 25 -le $code.Length; $i += 5) { $m = $code.Substring($i, 25).Trim(); if ($m.Length -ge 20 -and $lc.Contains($m)) { return "la leçon recopie le code de la correction (« $m »)" } }
+    # déjà notée : une leçon existante partage la plupart de ses mots
+    $neuf = @(Mots-Lecon $l)
+    foreach ($e in @(($Existantes -split "`n") | Where-Object { $_ -match '^\s*-\s' })) {
+        $vieux = @(Mots-Lecon $e); if (-not $neuf.Count -or -not $vieux.Count) { continue }
+        $communs = @($neuf | Where-Object { $vieux -contains $_ }).Count
+        if ($communs / [math]::Min($neuf.Count, $vieux.Count) -ge 0.6) { return "déjà notée : « $(($e.Trim()).Substring(0, [math]::Min(80, $e.Trim().Length))) »" }
+    }
+    return ''
+}
+function Noter-Lecon-Code {
+    param([string]$Defaut, [string]$Correction, [string]$Demande = '', [string]$Fiche = 'creer-page-web', [string]$Modele = 'qwen3:8b', [int]$Fois = 2)
+    $c = $script:EvoConf
+    $f = Join-Path $c.Fiches "$Fiche\SKILL.md"
+    if (-not (Test-Path -LiteralPath $f)) { Noter-Decision "leçon ignorée : la fiche $Fiche n'existe pas" $Demande; return '' }
+    $origine = [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8)
+    $existantes = (($origine -split '(?m)^## Le[cç]ons apprises.*$', 2) + @(''))[1] -replace '(?s)\n## .*$', ''
+    $corr = if ($Correction.Length -gt 3500) { $Correction.Substring(0, 3500) + "`n[…]" } else { $Correction }
+    $u = "DÉFAUT signalé $Fois fois de suite par le testeur, puis corrigé :`n$Defaut`n`nLA CORRECTION QUI L'A RÉGLÉ :`n$corr`n`nLEÇONS DÉJÀ NOTÉES :`n$existantes"
+    $corps = @{ model = $Modele; stream = $false; think = $false; options = @{ num_ctx = 8192; temperature = 0.2; num_predict = 200 }; messages = @(@{ role = 'system'; content = $EvoConsigneLecon }, @{ role = 'user'; content = $u }) }
+    try { $r = Envoyer $corps 300 } catch { Noter-Decision "leçon : erreur du modèle ($($_.Exception.Message))" $Demande; return '' }
+    $t = ((([string]$r.message.content) -replace '(?s)<think>.*?</think>', '').Trim() -replace '^```\w*\s*\n', '' -replace '\n```\s*$', '').Trim()
+    if (-not $t -or $t -match '^\W*AUCUNE') { Noter-Decision "leçon : rien de général à retenir (défaut « $(Evo-Propre $Defaut) »)" $Demande; return '' }
+    $ligne = @($t -split "`n" | Where-Object { $_.Trim() } | ForEach-Object { $x = $_.Trim(); if ($x -notmatch '^-\s') { "- $x" } else { $x } })[0]
+    $refus = Verifier-Lecon $ligne $Correction $existantes
+    if ($refus) { Noter-Decision "leçon refusée : $refus" $Demande; return '' }
+    $neuf = Ajouter-Dans-Section $origine 'Leçons apprises' @($ligne)
+    $res = Appliquer-Evolution -Chemin $f -Contenu $neuf -Raison "leçon notée par oOTA après le défaut « $(Evo-Propre ($Defaut.Substring(0, [math]::Min(90, $Defaut.Length)))) », signalé $Fois fois puis corrigé" -Source "oOTA (expert code, $Modele)"
+    Noter-Decision "LEÇON pour $Fiche : $($res.etat)$(if ($res.etat -ne 'appliquee') { " ($($res.raison))" }) : $ligne" $Demande
+    if ($res.etat -eq 'appliquee') { return "J'ai noté une leçon dans ma fiche « $Fiche » pour ne plus refaire cette erreur : $($ligne -replace '^- ', '') (!evolutions pour voir, !annuler-evolution pour l'enlever)." }
+    return (Message-Evolution $res "ma fiche « $Fiche »")
 }
 
 # --- Lancement direct (commandes !evolutions et !annuler-evolution d'assistant.ps1) -------------------------------------

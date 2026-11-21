@@ -6,6 +6,12 @@ Chaque consigne importante de l'utilisateur est notée ici, avec sa date. **Si o
 ## L'objectif
 - **(12/11/2026) D'ici la fin du mois (30/11/2026), oOTA doit être performante** : une IA optimisée, mais surtout fonctionnelle sur son ordinateur, un assistant qui peut l'aider dans toutes ses tâches. Chaque travail doit servir cet objectif.
 
+- **(20/11/2026) L'IA qui travaille sur oOTA fait tout son possible pour en faire le meilleur assistant de bureau possible, et propose elle-même ce qui manque.** Elle n'attend pas que l'utilisateur ou oOTA le demandent. Avant de lancer des réglages ou des bancs, elle compare ce qu'oOTA sait faire avec ce qu'un assistant de bureau doit faire, puis elle construit en priorité le manque le plus utile (liste n°57 à 67 dans `IDEES_AMELIORATIONS.md`). Revenir à de petits réglages à la place, c'est contourner cette demande.
+  - Pourquoi : l'utilisateur, 20/11 au soir : « depuis le temps que je te dis que je veux un assistant, tu ne m'as toujours pas proposé ce type de chose… je dois finir mon assistant avant la fin du mois, je ne veux pas que tu contournes ça ». C'est oOTA qui a donné la liste des capacités de bureau, pas Claude.
+
+- **(21/11/2026) Chaque amélioration doit rendre l'assistante oOTA meilleure pour l'utilisateur : c'est le point central du projet.** Une technique (plus de modèles, un juge, un mode) n'est qu'un moyen ; le but est qu'oOTA réponde mieux et l'aide mieux dans ses vraies demandes. On garde un changement seulement s'il améliore ses réponses ou son aide, mesuré sur ses vraies conversations, sans ralentir les tâches simples.
+  - Pourquoi : l'utilisateur, 21/11, en lançant la section K (mieux utiliser les gros modèles) : « n'oublie pas que dans ces améliorations, il faut faire en sorte que tout ça améliore l'assistance, qui est le point principal de ce projet ». Faire tourner plus souvent phi4 ou les 14B n'a pas de valeur en soi.
+
 ## La façon de travailler
 - **(13/11/2026) Ne jamais continuer une méthode qui ne donne pas de résultat.** Après un ou deux essais sans vrai progrès, on s'arrête, on cherche pourquoi et on change de méthode. Il ne faut pas perdre du temps et de l'énergie à refaire la même chose.
   - Pourquoi : la nuit du 12 au 13/11, oOTA a réécrit tout son jeu du serpent 4 fois (30 à 98 min par essai) et les erreurs se déplaçaient. Il aurait fallu, dès le 2e essai, la faire corriger par petites modifications (fait à 5 h 45, sur la remarque de l'utilisateur : 24 min au lieu de 98).
@@ -18,6 +24,10 @@ Chaque consigne importante de l'utilisateur est notée ici, avec sa date. **Si o
   - Pourquoi : demande de l'utilisateur le 16/11 (« pour pas qu'il y ait des cassures ») ; les bancs avec IA étaient les seuls contrôles, lents et variables d'un essai à l'autre.
 
 - **(13/11/2026) « Tout ce qui peut améliorer est le bienvenu. »** Accord donné pour installer qwen2.5-coder:7b et une version plus compressée du 8B, pour rendre oOTA plus rapide. On mesure avant de garder (banc), et on note le résultat dans le journal.
+
+- **(20/11/2026) Tester oOTA comme l'utilisateur l'utilise, pas seulement en mode `-Question`.** Pour vérifier ce qu'il voit ou reproduire un problème qu'il signale : `outils\essai-comme-utilisateur.ps1 -Demandes '…'`. Il ouvre la même fenêtre que son raccourci (Windows Terminal, conversation), avec une copie de sa conversation, tape les demandes et rend une capture d'écran et le texte affiché. Les bancs `-Question` restent pour mesurer, mais ils partent d'une conversation vide et sautent des étapes.
+  - (21/11/2026) En test, on peut laisser oOTA installer pour de vrai un logiciel sans danger (7zip, Firefox…) et répondre « oui » à sa demande d'accord, à condition de le désinstaller après (par oOTA si possible : ça teste aussi la désinstallation). Pourquoi : l'utilisateur, 21/11 : « tu peux installer des choses pas dangereuses, tu as juste à les supprimer après ». Refuser l'accord ne testait pas l'installation elle-même.
+  - Pourquoi : l'utilisateur, 20/11 : « quand tu testes oOTA, tu ouvres la même que moi ? J'ai l'impression qu'on n'a pas souvent les mêmes résultats ». Trois causes trouvées : sa fenêtre recharge 24 h de conversation (pas les essais), le hasard des modèles (4B réglé à 1), et une fenêtre ouverte avant un changement garde l'ancien code.
 
 ## Comment oOTA travaille
 - **(15/11/2026) oOTA se débrouille seule et ne revient vers l'utilisateur que pour les choses importantes.** Une fois la tâche demandée, elle enchaîne toutes les étapes sans demander « je continue ? », « veux-tu que je… ? » à chaque pas. Elle demande seulement avant une action importante ou risquée (supprimer, payer, toucher au système, envoyer quelque chose dehors).
@@ -46,6 +56,16 @@ Chaque consigne importante de l'utilisateur est notée ici, avec sa date. **Si o
   - Pourquoi : demande de l'utilisateur le 19/11 (« fais qu'elle puisse évoluer d'elle-même en s'auto-modifiant, faut mettre pas mal de sécurité »).
 - **(20/11/2026) Avancer plutôt que stagner : un changement qui ne fait pas pire et qui ajoute une capacité est gardé, même sans gain mesurable.** On refuse seulement ce qui fait pire sur les bancs. Un test qui casse parce qu'on a voulu changer un comportement se met à jour, il ne bloque pas le changement. Quand un banc est au maximum, on en fait un plus dur (là où oOTA échoue) au lieu de continuer les petits réglages ; on donne la priorité aux nouvelles capacités et aux erreurs vues dans les vraies conversations.
   - Pourquoi : demande de l'utilisateur le 20/11 (« faut que oOTA évolue… faut qu'on avance, pas qu'on stagne ») : les bancs étaient au maximum (14/14, 102/102, 40/40) et la règle « gain mesuré obligatoire » faisait écarter des changements neutres.
+
+- **(20/11/2026) oOTA reste un assistant 100 % local.** On ne propose pas de confier des tâches à un modèle en ligne : on améliore ce qui tourne sur le PC.
+  - Pourquoi : l'utilisateur, 20/11 au soir : « je ne suis pas du tout d'accord, ça doit être un assistant local ».
+- **(20/11/2026) Une tâche simple se fait en quelques secondes.** Couper ou rallumer le Wi-Fi, ouvrir un programme… = une commande directe, vérifiée par le code, sans passer par plusieurs modèles, juges et relances. Ajouter des étapes autour d'une action simple est une erreur de conception, pas une sécurité.
+  - Pourquoi : l'utilisateur, 20/11 au soir : « déconnexion, reconnexion, normalement il doit le faire en deux secondes, là il prend trois heures ». Mesuré : 36 s pour couper le Wi-Fi, puis 5 et 7 min de Goose pour le rallumer sans y arriver.
+- **(20/11/2026) Les progrès se mesurent sur ses vraies conversations**, pas seulement sur les bancs (au maximum alors qu'une heure de conversation montrait 15 problèmes). Chaque bilan ajoute ses cas au banc des vraies conversations.
+
+- **(20/11/2026) Chaque nouvelle capacité de bureau se construit de la même façon** (liste n°57 à 67 dans `IDEES_AMELIORATIONS.md`) : 1) un outil qui vérifie le résultat ; 2) une fiche écrite à la méthode Letta ; 3) un cas dans `essai-comme-utilisateur.ps1` et dans le banc des vraies conversations ; 4) oOTA fait l'exercice elle-même, sans qu'on lui souffle la solution. Une capacité sans preuve du résultat n'est pas finie.
+  - Ce qui ne se défait pas (désinstaller, nettoyer, supprimer, réparer le système) demande l'accord avant. Couper un service ou bloquer un processus reste un diagnostic : oOTA signale, l'utilisateur décide.
+  - Pourquoi : le 20/11 au soir, oOTA a proposé sa liste de « ce qu'un vrai assistant de bureau doit faire ». Claude l'a complétée, et l'utilisateur a demandé de tout noter avec ces consignes.
 
 ## Partager oOTA
 - **(20/11/2026) Une autre personne doit pouvoir installer oOTA avec un seul fichier, puis la mettre à jour en lui disant « mets-toi à jour ».** `Installer-oOTA.cmd` (double-clic : tout se fait seul) et `outils\mettre-a-jour.ps1` (dernière version de GitHub, sauvegarde, tests, retour en arrière). Tout ce qui concerne l'installation et la mise à jour est tenu à jour sur GitHub (README, INSTALLATION.md) à chaque publication ; tout ce qu'oOTA utilise (modèles, bases de connaissances publiques) doit être installé par `installer.ps1`.

@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>oOTA · icônes</title>
+<link rel="icon" type="image/svg+xml" href="../logo-oota.svg">
+<style>
+:root { --bg: #fffaf1; --surface: #fff; --ink: #1c1a2e; --ink-2: #57546d; --line: rgb(28 26 46 / .12); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg: #12111f; --surface: #1b1a2c; --ink: #f6efe2; --ink-2: #bdb8d0; --line: rgb(255 239 210 / .12); } }
+:root[data-theme="dark"] { --bg: #12111f; --surface: #1b1a2c; --ink: #f6efe2; --ink-2: #bdb8d0; --line: rgb(255 239 210 / .12); }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Segoe UI", system-ui, sans-serif; }
+.page { width: min(100% - 32px, 70rem); margin: 0 auto; padding: 28px 0 40px; }
+header { display: flex; align-items: center; gap: 16px; margin-bottom: 8px; }
+header img { width: 64px; }
+h1 { margin: 0; font-size: 1.8rem; }
+p { color: var(--ink-2); margin: 4px 0 24px; }
+.grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; }
+.carte { background: var(--surface); border: 1px solid var(--line); border-radius: .6rem 1.6rem; padding: 18px 12px 14px; text-align: center; }
+.carte .grand { width: 72px; height: 72px; }
+.petits { display: flex; justify-content: center; align-items: center; gap: 10px; margin: 10px 0 8px; }
+.pastille { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: .4rem 1rem; background: #fffaf1; box-shadow: inset 0 0 0 1px var(--line); }
+.pastille img { width: 26px; }
+.carte b { display: block; font-size: .95rem; }
+.carte span { display: block; color: var(--ink-2); font-size: .8rem; }
+</style>
+</head>
+<body>
+<div class="page">
+  <header><img src="../logo-oota.svg" alt=""><div><h1>Les icônes d'oOTA</h1></div></header>
+  <p>Même style que le logo : trait encre, forme de feuille, dégradé crème → turquoise, l'œil et les deux bulles. En grand, en petit (taille réelle) et sur la pastille crème utilisée en thème sombre.</p>
+  <div class="grille" id="g"></div>
+</div>
+<script>
+const icones = [
+  ['fenetre', 'Fenêtres oOTA', 'tableau de bord'], ['goose', 'Goose en action', 'tableau de bord'], ['modeles', "Modèles d'IA (l'œil)", 'tableau de bord · 🧠 🤖'],
+  ['ram', 'Mémoire vive', 'tableau de bord'], ['cpu', 'Processeur', 'tableau de bord'], ['gpu', 'Carte graphique', 'tableau de bord'],
+  ['discussion', 'Discussion', 'remplace 💬'], ['tableau', 'Tableau de bord', 'remplace 📊'], ['nouveau', 'Nouvelle discussion', 'page discussion'],
+  ['ok', 'Réussi', 'remplace ✅ ✔'], ['attention', 'Attention', 'remplace ⚠'], ['erreur', 'Raté', 'remplace ❌ ✘']
+];
+document.getElementById('g').innerHTML = icones.map(([n, t, u]) => `<div class="carte">
+  <img class="grand" src="${n}.svg" alt="">
+  <div class="petits"><img src="${n}.svg" width="20" alt=""><span class="pastille"><img src="${n}.svg" alt=""></span></div>
+  <b>${t}</b><span>${u}</span></div>`).join('');
+</script>
+</body>
+</html>

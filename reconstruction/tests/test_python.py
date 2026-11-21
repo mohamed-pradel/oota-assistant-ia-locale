@@ -121,6 +121,18 @@ class Voix(unittest.TestCase):
         self.assertEqual(voix.nettoyer_entendu("Quelle heure est-il ?"), "Quelle heure est-il ?")
         self.assertEqual(voix.nettoyer_entendu("Oota, quelle heure est-il ?"), "quelle heure est-il ?")
 
+    def test_commande_sans_bom(self):
+        # 20/11 : PowerShell écrit un BOM avant sa 1re ligne : « ﻿ENREGISTRE » était ignoré (1re commande perdue)
+        self.assertEqual(voix.nettoyer_commande("﻿ENREGISTRE\r\n"), "ENREGISTRE")
+        self.assertEqual(voix.nettoyer_commande("ï»¿ECOUTE"), "ECOUTE")
+        self.assertEqual(voix.nettoyer_commande(" STOP \n"), "STOP")
+
+    def test_voix_d_homme_par_defaut(self):
+        # 20/11 (l'utilisateur : « remets la voix, mais un homme ») : tom si elle est installée, siwis seulement en secours
+        self.assertTrue(voix.VOIX_HOMME.endswith("fr_FR-tom-medium.onnx"))
+        if os.path.exists(voix.VOIX_HOMME):
+            self.assertEqual(voix.VOIX, voix.VOIX_HOMME)
+
     def test_oreille_ignore_le_bruit(self):
         for t in ["", "  ", "Merci.", "Sous-titres réalisés par la communauté d'Amara.org", "Merci d'avoir regardé cette vidéo !",
                   "Euh...", "Musique", "Oota.", "Merci beaucoup d'avoir regardé cette vidéo."]:

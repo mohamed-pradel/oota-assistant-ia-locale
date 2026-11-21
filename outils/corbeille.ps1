@@ -25,7 +25,9 @@ try {
 if ($cmdSeule) {
     $refus = ''
     if ($cmdSeule -match '(?i)Assistant oOTA\\(installer|assistant|lancer|conseil|publier-github)\.ps1') { $refus = "ce script fait partie d'oOTA elle-même (son installation, son lancement) : le lancer depuis Goose arrête Ollama et casse oOTA. Pour un projet à installer, travaille dans le dossier de CE projet (donné par pc__inspecter_projet, ligne PROJET)." }
-    elseif ($cmdSeule -match '(?i)(Stop-Process|\bkill\b|\bspps\b|taskkill)[^;|]*\bollama|\bollama[^;]*\|\s*(Stop-Process|spps|kill)\b') { $refus = "arrêter Ollama coupe oOTA elle-même (c'est son moteur d'IA). S'il faut le redémarrer, c'est oOTA qui le fait." }
+    # 20/11/2026 (22 h 08, « tu peux fermer la session ») : Stop-Process ollama était refusé, Goose a alors tapé « Stop-Service -Name ollama »,
+    # qui passait. Arrêter Ollama de N'IMPORTE QUELLE façon (processus, service, net stop, sc.exe, désactivation) est refusé.
+    elseif ($cmdSeule -match '(?i)(Stop-Process|\bkill\b|\bspps\b|taskkill|Stop-Service|\bspsv\b|Suspend-Service|Restart-Service|Set-Service|\bnet(\.exe)?\s+stop|\bsc\.exe\s+(stop|pause|config))[^;|]*\bollama|\bollama[^;]*\|\s*(Stop-Process|spps|kill|Stop-Service|spsv|Suspend-Service|Set-Service)\b') { $refus ="arrêter Ollama coupe oOTA elle-même (c'est son moteur d'IA). S'il faut le redémarrer, c'est oOTA qui le fait." }
     elseif ($cmdSeule -match '(?i)Assistant oOTA' -and $cmdSeule -match '(?i)\b(composer|npm|npx|yarn|pip|php\s+bin[\\/]console|symfony)\b') { $refus = "le dossier d'oOTA n'est pas un projet à installer. Travaille dans le dossier du projet (ligne PROJET de pc__inspecter_projet, par exemple C:\Users\<utilisateur>\Projets\NOM)." }
     # 15/11 (soir, installation d'oOTA-v2) : erreur de certificat de git -> « git config --global http.sslverify false » : la vérification
     # des sites (protection contre les faux serveurs) était coupée pour TOUT le PC. La vraie cause était le fichier de certificats de git.
@@ -249,6 +251,21 @@ function Remove-Item {
                 "(mis à la corbeille, récupérable : $($e.FullName))"
             }
         }
+    }
+}
+# 20/11/2026 (22 h 08) : pour « ferme la session », Goose a arrêté un service Windows (Stop-Service) sans rien demander. Arrêter,
+# suspendre ou désactiver un service touche au système (consigne du 20/11 : couper un service reste un diagnostic, oOTA signale et
+# l'utilisateur décide). Même fenêtre de permission que pour supprimer, sauf si la demande nomme ce service avec un verbe d'arrêt.
+$reServiceOota = '(?i)(^|[;|{(&]\s*)(Stop-Service|spsv|Suspend-Service)\b|\bSet-Service\b[^;|]*-(StartupType\s+[''"]?Disabled|Status\s+[''"]?(Stopped|Paused))|\bnet(\.exe)?\s+stop\b|\bsc\.exe\s+(stop|pause|config\b[^;|]*start\s*=\s*disabled)|\bStop-Service\b'
+if ($cmdSeule -and $env:OOTA_DEMANDE -and $cmdSeule -match $reServiceOota) {
+    $propreS = ($cmdSeule -replace '\\"', '"' -replace '"\s*$', '').Trim()
+    $nomS = if ($propreS -match '(?i)-(?:Name|DisplayName)\s+(?:"([^"]+)"|''([^'']+)''|([^\s;|]+))') { "$($Matches[1])$($Matches[2])$($Matches[3])" }
+            elseif ($propreS -match '(?i)(?:Stop-Service|spsv|Suspend-Service|Set-Service|net(?:\.exe)?\s+stop|sc\.exe\s+(?:stop|pause|config))\s+(?:"([^"]+)"|''([^'']+)''|([^\s;|-][^\s;|]*))') { "$($Matches[1])$($Matches[2])$($Matches[3])" } else { '' }
+    $dS = ([string]$env:OOTA_DEMANDE).ToLower()
+    $citeS = $nomS -and $nomS.Length -ge 3 -and $dS -match "(arr[eê]t|coupe|d[eé]sactiv|stop|suspend)" -and $dS.Contains($nomS.ToLower())
+    if (-not $citeS -and -not (Demander-Permission 'arrêter ou désactiver un service Windows' "$(if ($nomS) { $nomS } else { 'service' })  (commande : $propreS)")) {
+        [Console]::Out.WriteLine("REFUSÉ par l'utilisateur : il n'a pas autorisé à arrêter ou désactiver ce service. Un service se signale, il ne se coupe pas sans son accord : dis-lui dans ta réponse lequel et pourquoi, et fais le reste de la demande sans y toucher.")
+        [Console]::Out.Flush(); [Environment]::Exit(1)
     }
 }
 # 17/11/2026 : la même permission pour « cmd /c del | rd | move | ren » (ces commandes ne passent pas par les fonctions ci-dessus)

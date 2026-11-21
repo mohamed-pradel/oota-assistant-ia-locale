@@ -302,6 +302,286 @@ Describe 'Tableau de bord : page de discussion avec oOTA (idée n°25)' {
         $code | Should Be 409
     }
     It '/suivi répond sans travail en cours' { (Invoke-RestMethod "$b/suivi").travail | Should BeNullOrEmpty }
+    # 20/11/2026 : icônes dans le style du logo (image\icones) au lieu des émojis
+    It 'chaque icône utilisée par les pages est servie' {
+        $pages = (Get-Content (Join-Path (Split-Path $ici) 'tableau-de-bord\page.html') -Raw -Encoding UTF8) + (Get-Content (Join-Path (Split-Path $ici) 'tableau-de-bord\discussion.html') -Raw -Encoding UTF8)
+        $noms = @([regex]::Matches($pages, "/icones/([a-z-]+)\.svg") | ForEach-Object { $_.Groups[1].Value }) + @([regex]::Matches($pages, "\['([a-z-]+)'\]|, '([a-z-]+)'\]") | ForEach-Object { ($_.Groups[1].Value + $_.Groups[2].Value) }) | Sort-Object -Unique
+        $noms.Count | Should BeGreaterThan 8
+        foreach ($n in $noms) { (Invoke-WebRequest "$b/icones/$n.svg" -UseBasicParsing).Headers['Content-Type'] | Should Be 'image/svg+xml' }
+    }
+    It 'une icône inconnue ou un nom bizarre -> 404' {
+        foreach ($u in '/icones/inconnue.svg', '/icones/..%5Cpage.svg', '/icones/RAM.svg') { $code = try { Invoke-WebRequest "$b$u" -UseBasicParsing | Out-Null; 200 } catch { $_.Exception.Response.StatusCode.value__ }; $code | Should Be 404 }
+    }
+    It 'plus d''émoji dans les pages (les icônes viennent de image\icones)' {
+        foreach ($f in 'page.html', 'discussion.html') {
+            $h = (Get-Content (Join-Path (Split-Path $ici) "tableau-de-bord\$f") -Raw -Encoding UTF8) -replace 'const ICONES = .*' -replace '\.filter\(l => /\^.*'   # (la table de conversion et le filtre des lignes de la console gardent leurs émojis)
+            $h | Should Not Match '[☀-➿]|[\uD83C-\uD83E][\uDC00-\uDFFF]'
+        }
+    }
     Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue
 }
 # 20/11/2026 : test de seance-surveillee.ps1 archivé avec le script (sauvegardes\rangement-20261120\tests\)
+
+# Idée n°57 (21/11/2026) : nettoyer le PC. Les vrais dossiers (TEMP, caches) ne sont jamais touchés par les tests : -RacineTest.
+Describe 'nettoyer-pc.ps1 : supprime seulement les vieux fichiers temporaires, jamais à travers une jonction' {
+    $b = Join-Path $TestDrive 'temp-essai'; $cible = Join-Path $TestDrive 'precieux'
+    New-Item -ItemType Directory -Force (Join-Path $b 'sous'), (Join-Path $cible 'vide') | Out-Null
+    'a' | Set-Content (Join-Path $b 'vieux.tmp'); 'b' | Set-Content (Join-Path $b 'sous\vieux2.tmp'); 'c' | Set-Content (Join-Path $b 'recent.tmp'); 'd' | Set-Content (Join-Path $cible 'document.txt')
+    foreach ($f in (Join-Path $b 'vieux.tmp'), (Join-Path $b 'sous\vieux2.tmp'), (Join-Path $cible 'document.txt')) { (Get-Item $f).LastWriteTime = (Get-Date).AddDays(-3) }
+    cmd /c mklink /J "$b\lien" "$cible" | Out-Null
+    It 'mesurer : compte sans rien supprimer' {
+        $s = Lancer-Outil 'nettoyer-pc.ps1' @{ Action = 'mesurer'; RacineTest = $b }
+        $s | Should Match 'SIMULATION'
+        $s | Should Match '\(2 fichiers\)'
+        Test-Path (Join-Path $b 'vieux.tmp') | Should Be $true
+    }
+    It 'nettoyer : vieux fichiers et dossier vidé supprimés, récent gardé, rien derrière la jonction' {
+        $s = Lancer-Outil 'nettoyer-pc.ps1' @{ Action = 'nettoyer'; RacineTest = $b }
+        $s | Should Match '2 fichiers supprimés'
+        $s | Should Match '^(?s).*(FAIT|RIEN À LIBÉRER) :'
+        Test-Path (Join-Path $b 'vieux.tmp') | Should Be $false
+        Test-Path (Join-Path $b 'sous') | Should Be $false
+        Test-Path (Join-Path $b 'recent.tmp') | Should Be $true
+        Test-Path (Join-Path $cible 'document.txt') | Should Be $true
+        Test-Path (Join-Path $cible 'vide') | Should Be $true
+    }
+    It 'action inconnue refusée' { Lancer-Outil 'nettoyer-pc.ps1' @{ Action = 'formater' } | Should Match 'ERREUR' }
+    cmd /c rmdir "$b\lien" | Out-Null
+}
+
+# Idée n°59 (21/11/2026) : un vrai document Word / PDF, relu avant de dire « FAIT »
+Describe 'ecrire-document.ps1 : Word sans Word, PDF par Edge, fichier relu' {
+    $src = Join-Path $TestDrive 'lettre.md'; $dos = Join-Path $TestDrive 'docs'
+    [IO.File]::WriteAllText($src, "# Lettre de motivation`nMadame, Monsieur,`nJe postule au poste de **technicien**.`n- Rigueur & sérieux`n- Contact <clients>`nCordialement", (New-Object Text.UTF8Encoding $false))
+    It 'docx : zip valide, texte et accents retrouvés, gras et puces' {
+        $s = Lancer-Outil 'ecrire-document.ps1' @{ Fichier = $src; Format = 'docx'; Dossier = $dos; SansOuvrir = $true }
+        $s | Should Match 'FAIT : document Word créé et vérifié'
+        $f = @(Get-ChildItem $dos -Filter '*.docx')[0].FullName
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        $z = [IO.Compression.ZipFile]::OpenRead($f)
+        try { $r = New-Object IO.StreamReader($z.GetEntry('word/document.xml').Open()); $x = $r.ReadToEnd(); $r.Close() } finally { $z.Dispose() }
+        $x | Should Match 'Rigueur &amp; sérieux'
+        $x | Should Match 'Contact &lt;clients&gt;'
+        $x | Should Match '<w:b/></w:rPr><w:t xml:space="preserve">technicien'
+        $x | Should Match '• '
+    }
+    It 'pdf : vrai PDF (commence par %PDF-)' {
+        $s = Lancer-Outil 'ecrire-document.ps1' @{ Fichier = $src; Format = 'pdf'; Dossier = $dos; SansOuvrir = $true }
+        $s | Should Match 'FAIT : document PDF créé et vérifié'
+        $f = @(Get-ChildItem $dos -Filter '*.pdf')[0].FullName
+        [Text.Encoding]::ASCII.GetString([IO.File]::ReadAllBytes($f), 0, 5) | Should Be '%PDF-'
+    }
+    It 'texte vide ou absent : ÉCHEC, jamais FAIT' {
+        $vide = Join-Path $TestDrive 'vide.md'; [IO.File]::WriteAllText($vide, '   ')
+        Lancer-Outil 'ecrire-document.ps1' @{ Fichier = $vide; Format = 'docx'; Dossier = $dos; SansOuvrir = $true } | Should Match '^ÉCHEC'
+        Lancer-Outil 'ecrire-document.ps1' @{ Fichier = (Join-Path $TestDrive 'absent.md'); Format = 'docx'; Dossier = $dos; SansOuvrir = $true } | Should Match '^ÉCHEC'
+    }
+}
+
+# Idée n°64 (21/11/2026) : lire un document pour le résumer (le texte vient du fichier, avec les pages)
+Describe 'lire-document.py : PDF avec pages, Word, HTML, fichier absent' {
+    $src = Join-Path $TestDrive 'r.md'; $dos = Join-Path $TestDrive 'lus'
+    [IO.File]::WriteAllText($src, "# Rapport annuel`nLe chiffre est de 42 euros.`n- point & suite", (New-Object Text.UTF8Encoding $false))
+    Lancer-Outil 'ecrire-document.ps1' @{ Fichier = $src; Format = 'docx'; Dossier = $dos; SansOuvrir = $true } | Out-Null
+    Lancer-Outil 'ecrire-document.ps1' @{ Fichier = $src; Format = 'pdf'; Dossier = $dos; SansOuvrir = $true } | Out-Null
+    $lire = { param($f) $env:PYTHONIOENCODING = 'utf-8'; (& $python -E -P (Join-Path $o 'lire-document.py') $f 2>&1 | ForEach-Object { "$_" }) -join "`n" }
+    It 'docx : texte et nombre de mots' {
+        $s = & $lire @(Get-ChildItem $dos -Filter '*.docx')[0].FullName
+        $s | Should Match '^DOCUMENT : .*\.docx \(\d+ mots\)'
+        $s | Should Match 'chiffre est de 42 euros'
+        $s | Should Match 'point & suite'
+    }
+    It 'pdf : repère de page pour citer la source' {
+        $s = & $lire @(Get-ChildItem $dos -Filter '*.pdf')[0].FullName
+        $s | Should Match '^DOCUMENT : .*\(1 pages'
+        $s | Should Match '\[page 1\]'
+        $s | Should Match '42 euros'
+    }
+    It 'html : sans balises ni script' {
+        $h = Join-Path $TestDrive 'p.html'; [IO.File]::WriteAllText($h, '<html><body><h1>Titre</h1><p>Un &amp; deux</p><script>var x=1</script></body></html>')
+        $s = & $lire $h
+        $s | Should Match 'Un & deux'; $s | Should Not Match 'var x'
+    }
+    It 'absent ou format inconnu : ÉCHEC' {
+        & $lire (Join-Path $TestDrive 'absent.pdf') | Should Match '^ÉCHEC'
+        $x = Join-Path $TestDrive 'a.xyz'; 'a' | Set-Content $x; & $lire $x | Should Match '^ÉCHEC'
+    }
+}
+
+# Idée n°67 (21/11/2026) : mises à jour (le tableau de winget est lu par position des colonnes, jamais deviné)
+Describe 'mises-a-jour.ps1 : lecture du tableau de winget, actions' {
+    It 'action inconnue ou sans logiciel : ERREUR, rien lancé' {
+        Lancer-Outil 'mises-a-jour.ps1' @{ Action = 'formater' } | Should Match 'ERREUR'
+        Lancer-Outil 'mises-a-jour.ps1' @{ Action = 'mettre-a-jour' } | Should Match 'ERREUR'
+    }
+    It 'le tableau français de winget donne nom, id, versions' {
+        $code = [IO.File]::ReadAllText((Join-Path $o 'mises-a-jour.ps1'))
+        $fn = [regex]::Match($code, '(?s)function Lire-Tableau.*?\n}\r?\n').Value
+        . ([scriptblock]::Create($fn))
+        $t = @('Nom                     ID                   Version   Disponible Source', '----------------------------------------------------------------------',
+               'Notepad++ (64-bit x64)  Notepad++.Notepad++  8.9.4     8.9.9.1    winget', 'Zoom Workplace          Zoom.Zoom.EXE        7.1.9 (48550) 7.2.5 (51704) winget', '2 mises à niveau disponibles.')
+        $r = @(Lire-Tableau $t)
+        $r.Count | Should Be 2
+        $r[0].id | Should Be 'Notepad++.Notepad++'; $r[0].version | Should Be '8.9.4'; $r[0].disponible | Should Be '8.9.9.1'
+    }
+}
+
+# Idée n°63 (21/11/2026) : convertir un fichier ; l'original n'est jamais remplacé, le résultat est rouvert
+Describe 'convertir-fichier.py : Word -> PDF, image, fusion, découpe, jamais écraser' {
+    $dos = Join-Path $TestDrive 'conv'; New-Item -ItemType Directory -Force $dos | Out-Null
+    $src = Join-Path $TestDrive 'c.md'; [IO.File]::WriteAllText($src, "# Bilan de l'année`nTotal : **1 234 euros**.`n- été & hiver", (New-Object Text.UTF8Encoding $false))
+    Lancer-Outil 'ecrire-document.ps1' @{ Fichier = $src; Format = 'docx'; Dossier = $dos; SansOuvrir = $true } | Out-Null
+    $conv = { $env:PYTHONIOENCODING = 'utf-8'; (& $python -E -P (Join-Path $o 'convertir-fichier.py') @args 2>&1 | ForEach-Object { "$_" }) -join "`n" }
+    $docx = @(Get-ChildItem $dos -Filter '*.docx')[0].FullName
+    It 'docx -> PDF : texte retrouvé dans le PDF, original intact, 2e conversion = nouveau nom' {
+        $s = & $conv pdf $docx
+        $s | Should Match '^FAIT : PDF créé et vérifié : .+\.pdf \(1 page'
+        & $conv pdf $docx | Should Match '\(2\)\.pdf'
+        Test-Path $docx | Should Be $true
+    }
+    It 'image : format et taille (50 %, largeur seule quand le format est vide)' {
+        & $python -c "from PIL import Image; Image.new('RGBA',(400,300),(10,20,30,128)).save(r'$dos\p.png')"
+        & $conv image "$dos\p.png" jpg 50% | Should Match 'JPEG, 200 x 150 pixels'
+        & $conv image "$dos\p.png" 100 | Should Match 'PNG, 100 x 75 pixels'
+    }
+    It 'fusionner puis découper : pages comptées, page inexistante refusée' {
+        $pdf = @(Get-ChildItem $dos -Filter '*.pdf')[0].FullName
+        $s = & $conv fusionner "$pdf;$dos\p.png"; $s | Should Match '\(2 pages'
+        $f = @(Get-ChildItem $dos -Filter '*fusionné*.pdf')[0].FullName
+        & $conv decouper $f 2 | Should Match 'FAIT : PDF créé et vérifié : .+\(1 page : 2, sur 2\)'
+        & $conv decouper $f 9 | Should Match "ÉCHEC : le PDF n'a que 2 page"
+    }
+    It 'fichier introuvable, action inconnue : ÉCHEC' {
+        & $conv pdf (Join-Path $dos 'absent.docx') | Should Match '^ÉCHEC'
+        & $conv formater $docx | Should Match '^ÉCHEC : action inconnue'
+    }
+}
+
+# Idée n°62 (21/11/2026) : fichiers en masse ; plan d'abord, puis exactement ce plan, rien d'écrasé, annulation
+Describe 'fichiers-en-masse.ps1 : plan, faire, annuler, zip' {
+    $d = Join-Path $TestDrive 'masse'; New-Item -ItemType Directory -Force $d | Out-Null
+    $env:OOTA_MASSE_ETAT = Join-Path $TestDrive 'masse-etat'
+    1..3 | ForEach-Object { "x$_" | Set-Content "$d\IMG_00$_.jpg"; (Get-Item "$d\IMG_00$_.jpg").LastWriteTime = (Get-Date).AddDays(-$_) }
+    'deja' | Set-Content "$d\Vacances - 001.jpg"; 'f' | Set-Content "$d\facture.pdf"
+    $m = { (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'fichiers-en-masse.ps1') @args 2>&1 | ForEach-Object { "$_" }) -join "`n" }
+    It 'faire sans plan : refusé, rien ne bouge' { & $m faire renommer "source=$d" | Should Match "^ÉCHEC : il n'y a pas de plan"; Test-Path "$d\IMG_001.jpg" | Should Be $true }
+    It 'plan : rien ne bouge, le nom déjà pris par un fichier du lot reste utilisable' {
+        $s = & $m plan renommer "source=$d" filtre=photos "cible=Vacances"
+        $s | Should Match "PLAN \(rien n'a été fait\) : renommer 4"
+        $s | Should Match 'IMG_003\.jpg -> Vacances - 001\.jpg'
+        Test-Path "$d\IMG_003.jpg" | Should Be $true
+    }
+    It 'faire : 4 renommés et vérifiés, aucun contenu perdu ; annuler remet tout' {
+        & $m faire renommer "source=$d" | Should Match 'FAIT : 4 fichier\(s\) renommé\(s\), vérifié'
+        (Get-Content "$d\Vacances - 004.jpg") | Should Be 'deja'
+        & $m annuler | Should Match 'FAIT : annulation vérifiée : 4'
+        (Get-Content "$d\Vacances - 001.jpg") | Should Be 'deja'; (Get-Content "$d\IMG_003.jpg") | Should Be 'x3'
+    }
+    It 'déplacer : nouveau dossier créé, fichier déplacé et vérifié' {
+        & $m plan deplacer "source=$d" filtre=pdf "cible=Factures" | Should Match 'nouveau dossier'
+        & $m faire deplacer "source=$d" | Should Match 'FAIT : 1 fichier\(s\) déplacé'
+        Test-Path "$d\Factures\facture.pdf" | Should Be $true
+    }
+    It 'zip puis dézip : nouveaux fichiers, rien d''écrasé' {
+        & $m faire compresser "source=$d" filtre=photos "cible=$TestDrive\photos.zip" | Should Match 'FAIT : zip créé et vérifié : .+ \(4 fichiers'
+        & $m faire decompresser "source=$TestDrive\photos.zip" | Should Match 'FAIT : zip décompressé et vérifié : 4'
+        & $m faire decompresser "source=$TestDrive\photos.zip" | Should Match 'photos \(2\)'
+    }
+    It 'dossier de Windows refusé' { & $m plan renommer 'source=C:\Windows' cible=x | Should Match '^REFUS' }
+    Remove-Item Env:\OOTA_MASSE_ETAT
+}
+
+# Idée n°66 (21/11/2026) : imprimante ; l'impression vers « Microsoft Print to PDF » prouve tout le chemin sans papier
+Describe 'imprimante.ps1 : état, impression vérifiée, erreurs' {
+    $imp = { (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'imprimante.ps1') @args 2>&1 | ForEach-Object { "$_" }) -join "`n" }
+    It 'etat : service et imprimantes listés, vraies / virtuelles distinguées' { $s = & $imp etat; $s | Should Match "Service d'impression"; $s | Should Match 'virtuelle|vraie imprimante|AUCUNE IMPRIMANTE' }
+    It 'imprimer en PDF : le fichier imprimé est relu (pages)' -Skip:(-not (Get-Printer -Name 'Microsoft Print to PDF' -ErrorAction SilentlyContinue)) {
+        $src = Join-Path $TestDrive 'a-imprimer.md'; [IO.File]::WriteAllText($src, "# Essai`nUne ligne.", (New-Object Text.UTF8Encoding $false))
+        $sortie = Join-Path $TestDrive 'imprime.pdf'
+        & $imp imprimer "fichier=$src" imprimante=pdf "sortiepdf=$sortie" | Should Match '^ENVOYÉ : 1 page'
+        Test-Path $sortie | Should Be $true
+    }
+    It 'imprimante inconnue ou fichier absent : ÉCHEC, rien envoyé' {
+        & $imp imprimer "fichier=$TestDrive\absent.pdf" | Should Match 'ÉCHEC'
+        & $imp imprimer "fichier=x.pdf" imprimante=nexistepas | Should Match '^ÉCHEC : imprimante'
+    }
+}
+
+# Idée n°60 (21/11/2026) : sauvegarde ; plan, copie, 2e passe qui ne trouve plus rien, fichier ouvert signalé
+Describe 'sauvegarder.ps1 : plan, copie vérifiée, rien supprimé à destination' {
+    $t = Join-Path $TestDrive 'sauve'; New-Item -ItemType Directory -Force "$t\Docs\sous", "$t\Dest" | Out-Null
+    'a' | Set-Content "$t\Docs\a.txt"; 'b' | Set-Content "$t\Docs\sous\b été.txt"; 'vieux' | Set-Content "$t\Dest\garde-moi.txt"
+    $sv = { (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'sauvegarder.ps1') @args 2>&1 | ForEach-Object { "$_" }) -join "`n" }
+    It 'plan : compte sans rien copier' { $s = & $sv plan "sources=$t\Docs" "vers=$t\Dest"; $s | Should Match '2 fichier\(s\) à copier'; Test-Path "$t\Dest\Docs" | Should Be $false }
+    It 'sauvegarder : FAIT seulement si la 2e passe ne trouve plus rien ; rien supprimé à destination' {
+        & $sv sauvegarder "sources=$t\Docs" "vers=$t\Dest" | Should Match 'FAIT : sauvegarde vérifiée .+ 2 fichier\(s\) copié'
+        Test-Path "$t\Dest\Docs\sous\b été.txt" | Should Be $true; Test-Path "$t\Dest\garde-moi.txt" | Should Be $true
+    }
+    It 'fichier ouvert par un programme : ÉCHEC PARTIEL qui le nomme' {
+        $fs = [IO.File]::Open("$t\Docs\verrou.txt", 'Create', 'ReadWrite', 'None')
+        try { $s = & $sv sauvegarder "sources=$t\Docs" "vers=$t\Dest" } finally { $fs.Close() }
+        $s | Should Match 'ÉCHEC PARTIEL'; $s | Should Match 'verrou\.txt'
+    }
+}
+
+# Idées n°61 et n°65 (21/11/2026) : diagnostic Windows (lecture seule) et explication d'erreur par les faits
+Describe 'reparer-windows.ps1 et expliquer-erreur.ps1 : faits mesurés, rien modifié' {
+    It 'diagnostic : les 4 parties et une proposition (ou RIEN À RÉPARER)' {
+        $s = Lancer-Outil 'reparer-windows.ps1' @{ Action = 'diagnostic' }
+        foreach ($p in 'Services importants', 'Réseau', 'Erreurs graves', 'Ce que je propose') { $s | Should Match $p }
+    }
+    It 'action inconnue, service introuvable : rien lancé' {
+        Lancer-Outil 'reparer-windows.ps1' @{ Action = 'formater' } | Should Match '^ERREUR'
+        Lancer-Outil 'reparer-windows.ps1' @{ Action = 'relancer-service'; Nom = 'nexistepas123' } | Should Match 'introuvable'
+    }
+    It 'code décodé par Windows (nom + phrase française), piste connue' {
+        $s = Lancer-Outil 'expliquer-erreur.ps1' @{ Texte = 'Erreur 0x80070005 au démarrage' }
+        $s | Should Match 'ERROR_ACCESS_DENIED = « Accès refusé'
+        $s | Should Match 'PISTES'
+    }
+    It 'dll manquante -> action d''oOTA proposée ; code inconnu signalé' {
+        Lancer-Outil 'expliquer-erreur.ps1' @{ Texte = 'MSVCP140.dll est introuvable' } | Should Match 'dis-moi « installe Microsoft Visual C\+\+'
+        Lancer-Outil 'expliquer-erreur.ps1' @{ Texte = 'erreur 0x800f0922' } | Should Match "pas de description pour ce code"
+    }
+    It 'capture : le texte est lu par la reconnaissance de Windows' {
+        $img = Join-Path $TestDrive 'err.png'
+        & $python -c "from PIL import Image, ImageDraw, ImageFont; im=Image.new('RGB',(700,90),'white'); ImageDraw.Draw(im).text((15,25),'Erreur 0x80070005 : Accès refusé.',fill='black',font=ImageFont.truetype('segoeui.ttf',28)); im.save(r'$img')"
+        Lancer-Outil 'expliquer-erreur.ps1' @{ Image = $img } | Should Match 'ERROR_ACCESS_DENIED'
+    }
+}
+
+# 21/11/2026 : un fichier d'essai du dossier temporaire avait été retenu « pour toujours » dans le carnet des lieux
+Describe 'localiser.ps1 : ce qui est DANS le dossier temporaire n''est pas retenu' {
+    It 'chemin sous %TEMP% : pas retenu ; dossier ailleurs : retenu' {
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux.json'
+        try {
+            $tmpF = Join-Path $env:TEMP "oota-essai-lieu-$PID.txt"; 'x' | Set-Content $tmpF
+            $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Apprendre "convertis $tmpF en PDF" 2>&1 | Out-String)
+            $s | Should Not Match 'RETENU'
+            (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Apprendre "le dossier C:\Windows\System32\drivers" 2>&1 | Out-String) | Should Match 'RETENU'
+        } finally { Remove-Item $tmpF -ErrorAction SilentlyContinue; Remove-Item Env:\OOTA_CARNET }
+    }
+}
+
+# 21/11/2026 : mode tour par tour d'essai-comme-utilisateur.ps1 (-Ouvrir / -Dire / -Fermer), pour une vraie conversation lue réponse par
+# réponse. Sans fenêtre : on vérifie la fin du tour (l'invite « Toi » qui revient APRÈS la phrase tapée) et le nettoyage du texte.
+Describe 'essai-comme-utilisateur.ps1 : tour par tour (sans fenêtre)' {
+    $env:OOTA_ESSAI_ETAT = Join-Path $TestDrive 'etat.json'
+    . (Join-Path $o 'essai-comme-utilisateur.ps1')
+    $e = [char]27
+    $tour = "s`r`na`r`nl`r`nu`r`nt`r`n`r`n  ${e}7${e}P0;1;0q`"1;1;20#0?A-${e}\${e}8${e}[2C`r`n Réponse directe (qwen3.5)`r`nSalut mon capitaine !`r`n`r`nToi `r`n(micro ouvert : parle ou écris · F2 = couper · F4 = voix)`r`n : "
+    It 'pas fini tant que seule la phrase tapée est apparue' { Tour-Fini "salut" | Should Be $false; Tour-Fini '' | Should Be $false }
+    It 'fini quand l''invite « Toi … : » revient après la réponse' { Tour-Fini $tour | Should Be $true; Tour-Fini "salut`r`nBonjour`r`nToi: " | Should Be $true }
+    It 'seulement le nouveau texte, depuis la fin du tour précédent' { Texte-Nouveau 'abcdef' 4 | Should Be 'ef'; Texte-Nouveau 'abc' 9 | Should Be '' }
+    It 'nettoyage : ni icône Sixel, ni écho lettre par lettre, ni invite finale' {
+        $n = Nettoyer-Tour $tour
+        $n | Should Match '^Réponse directe \(qwen3\.5\)'; $n | Should Match 'Salut mon capitaine !$'
+        $n | Should Not Match ([regex]::Escape([string]$e)); $n | Should Not Match 'micro ouvert'
+    }
+    It '-Dire sans fenêtre ouverte : erreur claire qui dit de lancer -Ouvrir' {
+        Remove-Item $env:OOTA_ESSAI_ETAT -ErrorAction SilentlyContinue
+        $s = try { Lancer-Outil 'essai-comme-utilisateur.ps1' @{ Dire = 'salut' } } catch { "$_" }   # (le message d'erreur passe par stderr)
+        $s | Should Match 'aucune fenêtre d.essai ouverte.*-Ouvrir'
+    }
+    Remove-Item Env:\OOTA_ESSAI_ETAT
+}

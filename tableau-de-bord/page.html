@@ -116,8 +116,16 @@ h1, h2 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.
   transition: border-radius .6s var(--ease-spring), transform .35s, box-shadow .35s;
 }
 .stat:hover { border-radius: var(--leaf-flip); transform: translateY(-3px); box-shadow: var(--shadow-lift); }
-.stat .ico { display: inline-grid; place-items: center; width: 36px; height: 36px; margin-bottom: 10px; border-radius: 5% 50% 50% 50%; background: linear-gradient(135deg, #ffefd2 40%, #00ffe7); color: #1c1a2e; }
-.stat .ico svg { width: 19px; height: 19px; }
+/* Icônes dessinées dans le style du logo (image\icones\*.svg) : posées sur une pastille crème en feuille,
+   pour que le trait encre reste lisible en thème sombre, comme le logo. */
+.stat .ico { display: inline-grid; place-items: center; width: 42px; height: 42px; margin-bottom: 10px; border-radius: .5rem 1.3rem; background: #fffaf1; box-shadow: inset 0 0 0 1.5px var(--line); transition: transform .6s var(--ease-bounce); }
+.stat .ico img { width: 30px; height: 30px; }
+.stat:hover .ico { transform: rotate(-8deg) scale(1.08); }
+.pict { width: 1.25em; height: 1.25em; vertical-align: -0.28em; }
+.pastille { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: .3rem .8rem; background: #fffaf1; vertical-align: middle; }
+.pastille img { width: 1.2em; height: 1.2em; }
+.lien-icone { display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: .85rem; font-weight: 700; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 13px 5px 6px; text-decoration: none; transition: border-radius .5s var(--ease-spring), transform .3s; }
+.lien-icone:hover { border-radius: .5rem 1.4rem; transform: translateY(-2px); border-color: var(--accent); }
 .stat strong { display: block; font-family: var(--font-display); font-size: 2rem; line-height: 1; font-variant-numeric: tabular-nums; }
 .stat strong small { font-family: var(--font-body); font-size: .9rem; font-weight: 700; color: var(--ink-2); margin-left: 3px; }
 .stat span { display: block; margin-top: 6px; color: var(--ink-2); font-size: .86rem; }
@@ -157,7 +165,8 @@ h1, h2 { font-family: var(--font-display); font-weight: 600; letter-spacing: -0.
 .liste { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .liste li { display: flex; align-items: center; gap: 12px; padding: 8px 9px; border-radius: .8rem; transition: background-color .2s; }
 .liste li:hover { background: color-mix(in srgb, var(--cream) 45%, transparent); }
-.avatar { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 50%; background: #ffefd2; color: #1c1a2e; font-weight: 800; font-size: .78rem; }
+.avatar { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: .5rem 1.2rem; background: #ffefd2; color: #1c1a2e; font-weight: 800; font-size: .78rem; }
+.avatar img { width: 28px; height: 28px; }
 .liste li:nth-child(even) .avatar { background: #c3fef7; }
 .liste .txt { flex: 1; min-width: 0; }
 .liste .txt strong { display: block; font-size: .93rem; }
@@ -188,8 +197,8 @@ td:not(:first-child), th:not(:first-child) { text-align: right; }
     </div>
     <div class="actions">
       <span class="live" id="live"><i></i><span id="heure">connexion…</span></span>
-      <a href="/discussion" title="Écrire à oOTA dans le navigateur" style="font:inherit;font-size:.85rem;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 12px;text-decoration:none">💬 Discussion</a>
-      <button class="stop" id="stop" type="button" title="Arrête Goose, les fenêtres oOTA, tous ses scripts et décharge les modèles d'IA"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/></svg><span id="stop-txt">Tout arrêter</span></button>
+      <a class="lien-icone" href="/discussion" title="Écrire à oOTA dans le navigateur"><span class="pastille"><img src="/icones/discussion.svg" alt=""></span>Discussion</a>
+      <button class="stop" id="stop" type="button" title="Arrête Goose, les fenêtres oOTA, tous ses scripts et décharge les modèles d'IA"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 5.5H13A5.5 5.5 0 0 1 18.5 11V17A1.5 1.5 0 0 1 17 18.5H11A5.5 5.5 0 0 1 5.5 13V7.5A2 2 0 0 1 7.5 5.5Z" fill="currentColor"/></svg><span id="stop-txt">Tout arrêter</span></button>
       <div class="themes" role="group" aria-label="Thème">
         <button data-t="">Auto</button><button data-t="light">Clair</button><button data-t="dark">Sombre</button>
       </div>
@@ -197,19 +206,19 @@ td:not(:first-child), th:not(:first-child) { text-align: right; }
   </header>
 
   <section class="bilan" id="bilan" aria-live="polite">
-    <h2><span id="bilan-titre">Tout est arrêté</span><button type="button" id="bilan-fermer">Fermer ✕</button></h2>
+    <h2><span id="bilan-titre">Tout est arrêté</span><button type="button" id="bilan-fermer">Fermer <svg viewBox="0 0 24 24" width="12" height="12" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="3.2" stroke-linecap="round"/></svg></button></h2>
     <p id="bilan-resume"></p>
     <div class="chips" id="bilan-chips"></div>
     <details><summary>Le détail, programme par programme</summary><table id="bilan-table"></table></details>
   </section>
 
   <section class="stats" aria-label="Chiffres du moment">
-    <div class="stat"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M7 9l3 3-3 3M12 15h4"/></svg></span><strong id="k-sessions">–</strong><span id="k-sessions-l">fenêtres oOTA ouvertes</span><em id="k-sessions-d">&nbsp;</em></div>
-    <div class="stat"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></svg></span><strong id="k-goose">–</strong><span>Goose en action</span><em id="k-goose-d">&nbsp;</em></div>
-    <div class="stat"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4M5 5l2.8 2.8M16.2 16.2L19 19M5 19l2.8-2.8M16.2 7.8L19 5"/></svg></span><strong id="k-modeles">–</strong><span>modèles d'IA chargés</span><em id="k-modeles-d">&nbsp;</em></div>
-    <div class="stat"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="7" width="18" height="10" rx="1.5"/><path d="M7 7V4M11 7V4M15 7V4M19 7V4M7 17v3M11 17v3M15 17v3"/></svg></span><strong id="k-ram">–</strong><span>mémoire vive utilisée par oOTA</span><em id="k-ram-d">&nbsp;</em></div>
-    <div class="stat"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="6" width="12" height="12" rx="2"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></svg></span><strong id="k-cpu">–</strong><span>cœurs du processeur utilisés</span><em id="k-cpu-d">&nbsp;</em></div>
-    <div class="stat"><span class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="9" cy="12" r="2.5"/><path d="M15 10h3M15 14h3"/></svg></span><strong id="k-gpu">–</strong><span>carte graphique (mémoire)</span><em id="k-gpu-d">&nbsp;</em></div>
+    <div class="stat"><span class="ico"><img src="/icones/fenetre.svg" alt=""></span><strong id="k-sessions">–</strong><span id="k-sessions-l">fenêtres oOTA ouvertes</span><em id="k-sessions-d">&nbsp;</em></div>
+    <div class="stat"><span class="ico"><img src="/icones/goose.svg" alt=""></span><strong id="k-goose">–</strong><span>Goose en action</span><em id="k-goose-d">&nbsp;</em></div>
+    <div class="stat"><span class="ico"><img src="/icones/modeles.svg" alt=""></span><strong id="k-modeles">–</strong><span>modèles d'IA chargés</span><em id="k-modeles-d">&nbsp;</em></div>
+    <div class="stat"><span class="ico"><img src="/icones/ram.svg" alt=""></span><strong id="k-ram">–</strong><span>mémoire vive utilisée par oOTA</span><em id="k-ram-d">&nbsp;</em></div>
+    <div class="stat"><span class="ico"><img src="/icones/cpu.svg" alt=""></span><strong id="k-cpu">–</strong><span>cœurs du processeur utilisés</span><em id="k-cpu-d">&nbsp;</em></div>
+    <div class="stat"><span class="ico"><img src="/icones/gpu.svg" alt=""></span><strong id="k-gpu">–</strong><span>carte graphique (mémoire)</span><em id="k-gpu-d">&nbsp;</em></div>
   </section>
 
   <section class="cols">
@@ -377,10 +386,10 @@ function afficher(e) {
 
   // sessions
   const items = [];
-  a.sessions.forEach((s, i) => items.push(`<li><span class="avatar">oO</span><span class="txt"><strong>Fenêtre oOTA ${i + 1}</strong><span>${s.question ? 'question directe' : 'conversation'} · ouverte à ${s.debut}</span></span><span class="val">${taille(s.ram)}</span></li>`));
-  a.gooses.forEach(g => items.push(`<li><span class="avatar">G</span><span class="txt"><strong>Goose</strong><span>agit sur le PC depuis ${g.debut}</span></span><span class="val">${taille(g.ram)}</span></li>`));
+  a.sessions.forEach((s, i) => items.push(`<li><span class="avatar"><img src="/logo.svg" alt=""></span><span class="txt"><strong>Fenêtre oOTA ${i + 1}</strong><span>${s.question ? 'question directe' : 'conversation'} · ouverte à ${s.debut}</span></span><span class="val">${taille(s.ram)}</span></li>`));
+  a.gooses.forEach(g => items.push(`<li><span class="avatar"><img src="/icones/goose.svg" alt=""></span><span class="txt"><strong>Goose</strong><span>agit sur le PC depuis ${g.debut}</span></span><span class="val">${taille(g.ram)}</span></li>`));
   if (a.interface) items.push(`<li><span class="avatar">Éq</span><span class="txt"><strong>Interface de l'équipe</strong><span>page web de l'équipe d'IA</span></span><span class="val">ouverte</span></li>`);
-  a.modeles.forEach(m => items.push(`<li><span class="avatar">IA</span><span class="txt"><strong>${echapper(m.nom)}</strong><span>modèle chargé, libéré vers ${m.jusqua}</span></span><span class="val">${taille(m.vram)} carte gr.</span></li>`));
+  a.modeles.forEach(m => items.push(`<li><span class="avatar"><img src="/icones/modeles.svg" alt=""></span><span class="txt"><strong>${echapper(m.nom)}</strong><span>modèle chargé, libéré vers ${m.jusqua}</span></span><span class="val">${taille(m.vram)} carte gr.</span></li>`));
   $('sessions').innerHTML = items.join('') || '<li class="vide">Rien ne tourne en ce moment.</li>';
   $('soi').textContent = taille(a.tableau.ram) + ' de RAM';
 
@@ -414,11 +423,11 @@ stop.onclick = async () => {
     $('bilan-titre').textContent = total || b.modeles.length ? 'Tout est arrêté · ' + b.heure : 'Rien ne tournait · ' + b.heure;
     $('bilan-resume').textContent = (total ? total + ' programme' + (total > 1 ? 's' : '') + ' arrêté' + (total > 1 ? 's' : '') : 'Aucun programme d\'oOTA ne tournait')
       + (b.modeles.length ? ', ' + b.modeles.length + ' modèle' + (b.modeles.length > 1 ? 's' : '') + ' d\'IA déchargé' + (b.modeles.length > 1 ? 's' : '') + ' (' + taille(b.vram) + ' libérés sur la carte graphique)' : '')
-      + (b.echecs ? '. ⚠ ' + b.echecs + ' programme(s) n\'ont pas pu être arrêtés (voir le détail).' : '.') + ' Ollama reste prêt pour la prochaine question.';
+      + (b.echecs ? '. Attention : ' + b.echecs + ' programme(s) n\'ont pas pu être arrêtés (voir le détail).' : '.') + ' Ollama reste prêt pour la prochaine question.';
     $('bilan-chips').innerHTML = [['Goose', b.goose], ['Fenêtres oOTA', b.fenetres], ['Scripts', b.scripts], ['Sous-programmes', b.sousProgrammes], ['Modèles déchargés', b.modeles.length]]
       .map(([n, v]) => `<span>${n} : ${v}</span>`).join('');
     $('bilan-table').innerHTML = '<tr><th>Programme</th><th>Type</th><th>N°</th><th>Résultat</th></tr>' +
-      b.detail.map(d => `<tr><td>${echapper(d.quoi)}</td><td>${noms[d.cat] || d.cat}</td><td>${d.pid}</td><td>${d.arrete ? 'arrêté' : '⚠ non arrêté'}</td></tr>`).join('') +
+      b.detail.map(d => `<tr><td>${echapper(d.quoi)}</td><td>${noms[d.cat] || d.cat}</td><td>${d.pid}</td><td>${d.arrete ? 'arrêté' : '<img class="pict" src="/icones/attention.svg" alt=""> non arrêté'}</td></tr>`).join('') +
       b.modeles.map(m => `<tr><td>${echapper(m)}</td><td>Modèle d'IA</td><td>–</td><td>déchargé</td></tr>`).join('');
     $('bilan').classList.add('visible');
     rafraichir();
