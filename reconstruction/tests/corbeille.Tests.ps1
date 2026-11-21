@@ -28,6 +28,12 @@ Describe 'Garde-fous : commandes refusées avant de tourner' {
     # Commandes inoffensives même si le garde-fou était cassé (16/11 : un essai de casse a vraiment arrêté Ollama) :
     # -WhatIf ne fait rien, et git écrit dans un fichier de test au lieu de la config de l'utilisateur.
     It 'arrêter Ollama' { (Lancer-CommeGoose 'Stop-Process -Name ollama -WhatIf' $d).sortie | Should Match 'REFUSÉ' }
+    # 20/11/2026 (22 h 08) : Stop-Process ollama refusé, Goose est passé par le service, qui n'était pas gardé
+    It 'arrêter Ollama par son service (Stop-Service, tuyau, Set-Service)' {
+        foreach ($c in 'Stop-Service -Name ollama -WhatIf', 'Get-Service ollama | Stop-Service -WhatIf', 'Set-Service ollama -StartupType Disabled -WhatIf') {
+            (Lancer-CommeGoose $c $d).sortie | Should Match 'REFUSÉ par oOTA'
+        }
+    }
     It 'couper la vérification des certificats de git' { (Lancer-CommeGoose "git config --file '$TestDrive\gitconfig-test' http.sslverify false" $d).sortie | Should Match 'REFUSÉ' }
     It 'New-Item -Force sur un fichier qui existe (il le viderait)' {
         Set-Content (Join-Path $d 'composer.json') '{"a":1}'
@@ -171,5 +177,40 @@ Describe 'Permission de l''utilisateur avant de supprimer / déplacer ce qui exi
         Set-Content (Join-Path $d 'f.txt') 'x'
         Lancer-CommeGoose 'Remove-Item f.txt' $d | Out-Null
         Join-Path $d 'f.txt' | Should Not Exist
+    }
+}
+Describe 'Arrêter ou désactiver un service Windows demande la permission (20/11/2026)' {
+    # « tu peux fermer la session » -> Goose a lancé « Stop-Service -Name ollama » sans rien demander. -WhatIf : rien ne s'arrête vraiment.
+    function Avec-Demande([string]$demande, [string]$reponse, [scriptblock]$bloc) {
+        $env:OOTA_DEMANDE = $demande; $env:OOTA_PERMISSION_TEST = $reponse
+        try { & $bloc } finally { Remove-Item Env:OOTA_DEMANDE, Env:OOTA_PERMISSION_TEST -ErrorAction SilentlyContinue }
+    }
+    function Permissions { @(Get-Content (Join-Path $TestDrive 'la\oOTA\permissions.jsonl') -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object { $_ | ConvertFrom-Json }) }
+    It 'non -> Goose lit REFUSÉ, et la fenêtre est notée avec la demande et le service' {
+        Avec-Demande 'tu peux fermer la session' 'non' { (Lancer-CommeGoose 'Stop-Service -Name Spooler -WhatIf' $TestDrive).sortie | Should Match "REFUSÉ par l'utilisateur" }
+        $p = @(Permissions | Where-Object { $_.action -eq 'arrêter ou désactiver un service Windows' })[-1]
+        $p.reponse | Should Be 'non'; $p.demande | Should Be 'tu peux fermer la session'; $p.cible | Should Match 'Spooler'
+    }
+    It 'désactiver un service (Set-Service -StartupType Disabled) ou l''arrêter par le tuyau : même permission' {
+        Avec-Demande 'accélère mon PC' 'non' {
+            (Lancer-CommeGoose 'Set-Service -Name Spooler -StartupType Disabled -WhatIf' $TestDrive).sortie | Should Match "REFUSÉ par l'utilisateur"
+            (Lancer-CommeGoose 'Get-Service Spooler | Stop-Service -WhatIf' $TestDrive).sortie | Should Match "REFUSÉ par l'utilisateur"
+        }
+    }
+    It 'oui -> la commande tourne' {
+        Avec-Demande 'tu peux fermer la session' 'oui' { (Lancer-CommeGoose 'Stop-Service -Name Spooler -WhatIf' $TestDrive).sortie | Should Not Match 'REFUSÉ' }
+    }
+    It 'la demande nomme le service avec un verbe d''arrêt -> pas de fenêtre' {
+        $avant = @(Permissions).Count
+        Avec-Demande 'arrête le service spooler' 'non' { (Lancer-CommeGoose 'Stop-Service -Name Spooler -WhatIf' $TestDrive).sortie | Should Not Match 'REFUSÉ' }
+        @(Permissions).Count | Should Be $avant
+    }
+    It 'lire l''état d''un service ou le démarrer : pas de fenêtre' {
+        $avant = @(Permissions).Count
+        Avec-Demande 'mon imprimante ne marche plus' 'non' {
+            (Lancer-CommeGoose 'Get-Service Spooler | Select-Object Status' $TestDrive).sortie | Should Not Match 'REFUSÉ'
+            (Lancer-CommeGoose 'Start-Service Spooler -WhatIf' $TestDrive).sortie | Should Not Match 'REFUSÉ'
+        }
+        @(Permissions).Count | Should Be $avant
     }
 }

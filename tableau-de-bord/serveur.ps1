@@ -14,7 +14,7 @@ $ErrorActionPreference = 'Continue'
 $ici     = $PSScriptRoot
 $racine  = Split-Path -Parent $ici                       # dossier « Assistant oOTA »
 $adresse = "http://localhost:$Port/"
-$api     = 'http://localhost:11434'
+$api     = 'http://127.0.0.1:11434'
 
 function Ouvrir-Fenetre {
     $edge = (Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\App Paths\msedge.exe' -ErrorAction SilentlyContinue).'(default)'
@@ -279,6 +279,11 @@ while ($ecoute.IsListening) {
         try { switch ($chemin) {
             '/' { Repondre $ctx 200 'text/html; charset=utf-8' ([IO.File]::ReadAllBytes("$ici\page.html")) }
             '/logo.svg' { Repondre $ctx 200 'image/svg+xml' ([IO.File]::ReadAllBytes("$racine\image\logo-oota.svg")) }
+            # icônes dans le style du logo (20/11/2026) : seulement des noms simples (pas de « .. » possible)
+            { $_ -match '^/icones/([a-z-]+)\.svg$' } {
+                $fIcone = "$racine\image\icones\$([regex]::Match($chemin, '^/icones/([a-z-]+)\.svg$').Groups[1].Value).svg"
+                if (Test-Path -LiteralPath $fIcone) { Repondre $ctx 200 'image/svg+xml' ([IO.File]::ReadAllBytes($fIcone)) } else { Repondre $ctx 404 'text/plain' $utf8.GetBytes('introuvable') }
+            }
             '/etat' {
                 $derniereDemande = Get-Date
                 $tailles = if ($partage.tailles) { [string]$partage.tailles } else { 'null' }
@@ -298,7 +303,14 @@ while ($ecoute.IsListening) {
             }
             '/ping' { Repondre $ctx 200 'application/json' $utf8.GetBytes((@{ silence = [int]((Get-Date) - $derniereDemande).TotalSeconds } | ConvertTo-Json -Compress)) }
             # --- Discussion avec oOTA dans le navigateur (idée n°25, 17/11/2026) ---
-            '/discussion' { $derniereDemande = Get-Date; Repondre $ctx 200 'text/html; charset=utf-8' ([IO.File]::ReadAllBytes("$ici\discussion.html")) }
+            '/discussion' {
+                $derniereDemande = Get-Date
+                # idée n°75 (21/11/2026) : l'accueil « Bonjour, mon capitaine. » suit le surnom du profil (aucun = « Bonjour. »)
+                $pageD = [IO.File]::ReadAllText("$ici\discussion.html", [Text.Encoding]::UTF8)
+                $surn = ''; try { if ([IO.File]::ReadAllText((Join-Path (Split-Path $ici) 'profil_utilisateur.md'), [Text.Encoding]::UTF8) -match '(?im)^\s*-?\s*surnom\s*:[^\r\n]*?«\s*([^»\r\n]{1,40}?)\s*»') { $surn = $Matches[1].Trim() } } catch {}
+                if ($surn -ne 'mon capitaine') { $pageD = $pageD.Replace('Bonjour, mon capitaine.', $(if ($surn) { "Bonjour, $surn." } else { 'Bonjour.' })) }
+                Repondre $ctx 200 'text/html; charset=utf-8' ([Text.Encoding]::UTF8.GetBytes($pageD))
+            }
             '/demande' {
                 # même protection que « Tout arrêter » : POST + en-tête spécial (une page web malveillante ne peut pas l'envoyer)
                 if ($ctx.Request.HttpMethod -ne 'POST' -or $ctx.Request.Headers['X-oOTA'] -ne 'discussion') { Repondre $ctx 403 'text/plain' $utf8.GetBytes('interdit'); break }

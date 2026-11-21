@@ -273,3 +273,34 @@ Describe 'Auto-évolution : relecture après une tâche (modèle simulé, Mock E
         Remplacer-Passage "a`na" 'a' 'X' | Should Be $null
     }
 }
+
+# Idée n°56 (21/11/2026) : oOTA note elle-même la leçon d'un défaut sur lequel elle bloquait (fiche creer-page-web, « Leçons apprises »)
+Describe 'Leçons écrites par oOTA (idée n°56)' {
+    Mock Lancer-Tests-Evolution { [pscustomobject]@{ ok = $true; resume = 'TOUT PASSE 1/1 (simulé)' } }
+    $ficheWeb = "---`nname: creer-page-web`ndescription: Créer une page web ou un petit jeu.`n---`n## Étapes`n1. Écris la page.`n`n## Leçons apprises (erreurs déjà faites, à ne pas refaire)`n- Collision avec soi-même : la tête ne doit pas être comparée à elle-même, sinon c'est perdu au 1er tour.`n"
+    $correction = "Voici la correction.`n<<<<<<< AVANT`ndocument.addEventListener('keydown', tourner);`n=======`nif (!ecoute) { document.addEventListener('keydown', tourner); ecoute = true; }`n>>>>>>> APRÈS"
+    function Bac-Web { $bac = Preparer-Bac; New-Item -ItemType Directory -Force "$bac\skills\creer-page-web" | Out-Null; [IO.File]::WriteAllText("$bac\skills\creer-page-web\SKILL.md", $ficheWeb, (New-Object Text.UTF8Encoding $false)); $bac }
+    It 'une leçon générale est ajoutée à la fin de « Leçons apprises », par Appliquer-Evolution (sauvegarde, journal)' {
+        $bac = Bac-Web
+        Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = "- Un écouteur de touches se pose une seule fois au chargement, jamais dans la fonction qui relance la partie : sinon chaque partie en ajoute un et les touches comptent double." } } }
+        $m = Noter-Lecon-Code -Defaut 'une touche fait avancer le serpent de 2 cases' -Correction $correction -Demande 'corrige mon jeu' -Fois 3
+        $m | Should Match "J'ai noté une leçon"
+        $t = [IO.File]::ReadAllText("$bac\skills\creer-page-web\SKILL.md", [Text.Encoding]::UTF8)
+        $t | Should Match "(?s)Leçons apprises.*Collision.*\n- Un écouteur de touches se pose une seule fois"
+        [IO.File]::ReadAllText("$bac\connaissances\evolutions.log", [Text.Encoding]::UTF8) | Should Match 'APPLIQUÉE'
+    }
+    It 'refusée : code recopié de la correction, leçon déjà notée, ou AUCUNE' {
+        $bac = Bac-Web
+        Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = "- Mets toujours if (!ecoute) { document.addEventListener('keydown', tourner); ecoute = true; } au départ." } } }
+        Noter-Lecon-Code -Defaut 'x' -Correction $correction | Should Be ''
+        Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = "- Écris document.addEventListener('keydown', tourner) une seule fois au chargement de la page." } } }
+        Noter-Lecon-Code -Defaut 'x' -Correction $correction | Should Be ''
+        Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = "- Collision avec soi-même : ne compare pas la tête à elle-même, sinon la partie est perdue au premier tour." } } }
+        Noter-Lecon-Code -Defaut 'x' -Correction $correction | Should Be ''
+        Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = 'AUCUNE' } } }
+        Noter-Lecon-Code -Defaut 'x' -Correction $correction | Should Be ''
+        [IO.File]::ReadAllText("$bac\skills\creer-page-web\SKILL.md", [Text.Encoding]::UTF8) | Should Be $ficheWeb
+        $log = [IO.File]::ReadAllText("$bac\connaissances\fiches-proposees\decisions.log", [Text.Encoding]::UTF8)
+        $log | Should Match 'contient du code'; $log | Should Match 'recopie le code'; $log | Should Match 'déjà notée'; $log | Should Match 'rien de général'
+    }
+}

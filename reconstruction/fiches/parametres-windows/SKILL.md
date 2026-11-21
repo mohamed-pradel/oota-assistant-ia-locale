@@ -20,8 +20,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.age
 | monte / baisse le son | `volume +10` / `volume -10` / `volume 50` / `muet on` |
 | mode sombre / clair | `theme sombre` / `theme clair` |
 | Bluetooth on/off | `bluetooth on` / `bluetooth off` |
-| Wi-Fi on/off, mode avion | `wifi off` / `mode-avion on` |
-| se connecter à un Wi-Fi | `wifi-reseaux` puis `wifi-connecter "Nom"` |
+| couper / rétablir la connexion (« désactive la connexion », « réactive le Wi-Fi ») | `wifi-deconnecter` / `wifi-connecter` (sans nom : le dernier réseau coupé) |
+| se connecter à un Wi-Fi précis | `wifi-connecter "D8C6"` (un bout du nom suffit ; `wifi-reseaux` liste les réseaux enregistrés) |
+| éteindre la carte Wi-Fi, mode avion | `wifi off` / `mode-avion on` |
 | point d'accès mobile / partage de connexion (un téléphone se connecte au PC) | `point-acces on` / `point-acces off` / `point-acces etat` : donne le nom du réseau et le mot de passe à dire à l'utilisateur |
 | écran éteint après 5 min | `ecran-extinction 5` (ajoute `batterie` pour sur batterie) |
 | plus de veille | `veille 0` |
@@ -47,6 +48,7 @@ Recopie la ligne « Avant -> Après » à l'utilisateur.
 
 ## Pièges
 - N'invente pas d'action : lance `liste` si tu as un doute.
+- « Carte Wi-Fi allumée » n'est pas « connecté » : `wifi etat` dit les deux. Pour rétablir Internet, c'est `wifi-connecter`, qui marche sans droits administrateur (`Set-NetAdapter` / `Enable-NetAdapter`, eux, sont refusés). Pas : « le Wi-Fi est actif, il attend un mot de passe ». Mais : `wifi-connecter`, puis recopier sa ligne « OK » ou « ÉCHEC ».
 - `point-acces on` coupe le Wi-Fi du PC quelques secondes pendant que la carte bascule : lance-le seulement si l'utilisateur l'a demandé, et préviens-le.
 - Mets les noms et chemins avec espaces entre guillemets.
 - Après `icones-bureau`, lance `redemarrer-explorateur` pour voir le changement.

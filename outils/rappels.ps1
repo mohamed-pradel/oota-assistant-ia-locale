@@ -151,7 +151,9 @@ switch ($Action) {
         if ($Simuler) { "(simulation) Je supprimerais : $(Afficher $r)"; break }
         Unregister-ScheduledTask -TaskName "$prefixe$Id" -Confirm:$false -ErrorAction SilentlyContinue
         Ecrire-Rappels @($l | Where-Object { $_.id -ne $Id })
-        "Supprimé : $(Afficher $r)."
+        # 20/11/2026 (point 1 : l'outil dit lui-même si c'est fait) : la tâche planifiée et la liste sont relues
+        if ((Get-ScheduledTask -TaskName "$prefixe$Id" -ErrorAction SilentlyContinue) -or @(Lire-Rappels | Where-Object { $_.id -eq $Id }).Count) { "ÉCHEC : le rappel n° $Id existe encore dans le Planificateur de tâches ou dans la liste."; exit 1 }
+        "Supprimé (vérifié dans le Planificateur de tâches) : $(Afficher $r)."
     }
     'sonner' {
         $l = @(Lire-Rappels); $r = $l | Where-Object { $_.id -eq $Id }

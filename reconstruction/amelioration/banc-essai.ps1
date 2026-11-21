@@ -39,7 +39,8 @@ if ($Aiguillage) {
         $sortie = ''; if ($tout -match '→\s*(.+)') { $sortie = $Matches[1] }   # seulement la ligne du choix (la bannière contient « conseil »)
         Get-Job | Remove-Job -Force -ErrorAction SilentlyContinue
         $type = 'inconnu'
-        if ($sortie -match "Mission d'équipe") { $type = 'mission' }
+        if ($sortie -match 'Commande directe') { $type = 'action' }   # 20/11/2026 : réglage clair fait par le code (wifi, son…), fiche parametres-windows
+        elseif ($sortie -match "Mission d'équipe") { $type = 'mission' }
         elseif ($sortie -match 'Expert ') { $type = 'expert' }
         elseif ($sortie -match 'Mesure directe') { $type = 'mesure' }
         elseif ($sortie -match "Outil d.oOTA") { $type = 'action' }
@@ -47,7 +48,7 @@ if ($Aiguillage) {
         elseif ($sortie -match 'Recherche Internet') { $type = 'recent' }
         elseif ($sortie -match 'Conseil') { $type = 'important' }
         elseif ($sortie -match 'Goose agit') { $type = 'action' }
-        $fiche = 'aucune'; if ($sortie -match 'fiche : ([\w-]+)') { $fiche = $Matches[1] }
+        $fiche = 'aucune'; if ($sortie -match 'fiche : ([\w-]+)') { $fiche = $Matches[1] } elseif ($sortie -match 'Commande directe : (?!noter)') { $fiche = 'parametres-windows' }
         $sujet = ''; if ($sortie -match 'sujet : ([\w-]+)') { $sujet = $Matches[1] }
         $raison = @()
         if ($type -ne $t.type) { $raison += "type « $type » au lieu de « $($t.type) »" }

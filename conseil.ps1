@@ -19,13 +19,14 @@ param(
     [string]$Question,
     [string]$Contexte,   # fin de la conversation en cours (envoyée par oOTA), pour comprendre les questions de suite
     [switch]$Web, [switch]$Expert, [switch]$Rapide, [switch]$Details,
+    [switch]$PourOota,   # 21/11/2026 : appelé par oOTA : seule la réponse sort (oOTA la nettoie et l'affiche), pas le cadre
     [string]$AgentGPU = 'qwen3.5:4b',
     [string]$AgentCPU = 'gemma4:e2b-it-qat',
     [int]$MaxMots = 250
 )
 
 $ErrorActionPreference = 'Stop'
-$api = 'http://localhost:11434'
+$api = 'http://127.0.0.1:11434'   # pas « localhost » : 2 s perdues par connexion (IPv6 essayé avant)
 $ollama = "$env:LOCALAPPDATA\Programs\Ollama\ollama.exe"
 $logDir = Join-Path $PSScriptRoot 'conseil_logs'
 New-Item -ItemType Directory -Force $logDir | Out-Null
@@ -63,6 +64,8 @@ function Lancer($model, $system, $user, $surGPU, $maxTokens = 600) {
 function Attendre($jobs, $libelle) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     while (($jobs | Where-Object State -eq 'Running').Count -gt 0) {
+        # 20/11/2026 : Échap / « stop » dans oOTA (veilleur d'assistant.ps1) arrête aussi le débat en cours
+        if ($global:ootaArret -and $global:ootaArret.demande) { $jobs | Stop-Job -ErrorAction SilentlyContinue; $jobs | Remove-Job -Force -ErrorAction SilentlyContinue; Write-Host ""; throw (New-Object OperationCanceledException 'arrêt demandé') }
         Write-Host ("`r  $libelle ... {0:N0} s " -f $sw.Elapsed.TotalSeconds) -NoNewline -ForegroundColor DarkGray
         Start-Sleep -Milliseconds 700
     }
@@ -103,7 +106,11 @@ function ConseilInterne([string]$q) {
         [void]$journal.AppendLine("`n## Conversation précédente`n$Contexte")
     }
 
-    $regle = "Réponds en français, de façon exacte et concrète, en $MaxMots mots maximum. Si tu n'es pas sûr d'un fait, dis-le au lieu d'inventer. Tu parles au nom d'oOTA : ne te présente jamais comme un modèle d'Alibaba ou de Google, et ne débats jamais de l'identité des modèles."
+    # 21/11/2026 (bilan du soir) : « Tu penses quoi de GTA VI ? » -> « la sortie prévue pour le 19 novembre 2026 n'est qu'une projection
+    # issue de rumeurs », alors que les résultats (19/11/2026) disaient « GTA 6 est sorti » et que nous étions le 21/11/2026. Les agents et
+    # le juge ne recevaient pas la date du jour : pour eux, on est encore dans l'année de leurs connaissances, et 2026 est le futur.
+    $aujourdhui = "Nous sommes le $((Get-Date).ToString('dddd d MMMM yyyy', [Globalization.CultureInfo]::GetCultureInfo('fr-FR'))). Tes connaissances s'arrêtent avant cette date : ce que les résultats de recherche datent d'avant aujourd'hui a déjà eu lieu, ce n'est pas une projection."
+    $regle = "$aujourdhui Réponds en français, de façon exacte et concrète, en $MaxMots mots maximum. Si tu n'es pas sûr d'un fait, dis-le au lieu d'inventer. Tu parles au nom d'oOTA : ne te présente jamais comme un modèle d'Alibaba ou de Google, et ne débats jamais de l'identité des modèles."
     $sysQ = "$identite`n`nDans ce conseil, tu es l'Agent Qwen, l'une des deux IA internes d'oOTA. $regle"
     $sysG = "$identite`n`nDans ce conseil, tu es l'Agent Gemma, l'une des deux IA internes d'oOTA. $regle"
 
@@ -123,7 +130,10 @@ function ConseilInterne([string]$q) {
     }
 
     # --- Synthèse par le juge -------------------------------------------------
-    $sysJ = "$identite`n`nTu es le juge du conseil d'oOTA. Tu reçois deux réponses à la même question. Écris UNE réponse finale en français, au nom d'oOTA, en tutoyant l'utilisateur : garde ce qui est juste et utile dans chacune, corrige les erreurs (en t'appuyant sur la description d'oOTA ci-dessus), élimine les répétitions. Si les agents sont en désaccord sur un point important, signale-le en une phrase. Ne parle pas des agents, ne cite jamais Qwen, Gemma, Alibaba ou Google, et réponds directement à l'utilisateur."
+    # 21/11/2026 (conversation de l'utilisateur, « Tu penses quoi de GTA VI ? ») : la synthèse vouvoyait, parlait de « la version A », promettait
+    # « je lance une recherche » (le juge ne lance rien) et répétait des rumeurs inventées par un agent (noms d'acteurs). L'utilisateur ne
+    # voit ni le débat ni les réponses A et B : la réponse finale doit se lire seule. Les faits viennent des résultats de recherche.
+    $sysJ = "$identite`n`n$aujourdhui`n`nTu es le juge du conseil d'oOTA. Tu reçois deux réponses à la même question. Écris UNE réponse finale en français, au nom d'oOTA, en tutoyant l'utilisateur : garde ce qui est juste et utile dans chacune, corrige les erreurs (en t'appuyant sur la description d'oOTA ci-dessus et sur les résultats de recherche s'il y en a), élimine les répétitions. L'utilisateur ne voit pas le débat : ta réponse se lit seule, comme si oOTA répondait directement ; si un point reste incertain, dis-le simplement (« ce n'est pas confirmé »). Un nom, une date ou un chiffre qui n'est pas dans les résultats de recherche et que tu n'es pas sûr de connaître : ne l'écris pas, parce qu'une rumeur répétée par le conseil devient une fausse information. Tu ne peux rien lancer toi-même : ne promets aucune action. Pas : « Je ne suis pas d'accord avec la version A… Je lance une recherche, dites-moi… ». Mais : « Mon capitaine, voici ce qu'on sait… ; ce qui n'est pas encore confirmé, c'est… ». Ne cite jamais Qwen, Gemma, Alibaba ou Google."
     $t3 = Attendre @( (Lancer $Juge $sysJ "${contexte}Question : $q`n`nRéponse A :`n$repQ`n`nRéponse B :`n$repG" $true 900) ) "Synthèse finale par le juge ($Juge)"
     $final = $t3[0].Texte
     [void]$journal.AppendLine("`n## Réponse finale ($Juge)`n$final")
@@ -132,6 +142,10 @@ function ConseilInterne([string]$q) {
     $fichier = Join-Path $logDir ("conseil_{0}.md" -f $debut.ToString('yyyyMMdd_HHmmss'))
     [IO.File]::WriteAllText($fichier, $journal.ToString(), (New-Object Text.UTF8Encoding $true))
 
+    if ($PourOota) {
+        Write-Host ("  (conseil terminé en {0:N0} s ; le débat complet : {1})" -f $duree.TotalSeconds, $fichier) -ForegroundColor DarkGray
+        $final; return
+    }
     Write-Host "`n================ RÉPONSE DU CONSEIL ================" -ForegroundColor Green
     $final
     Write-Host ("====================================================`n  Durée : {0:N0} s | détail du débat : {1}`n" -f $duree.TotalSeconds, $fichier) -ForegroundColor DarkGray

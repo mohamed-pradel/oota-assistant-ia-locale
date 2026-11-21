@@ -40,4 +40,4 @@ Refais l'étape 2 pour confirmer, puis dis : nom, version installée, source (wi
 - Ne télécharge PAS le fichier toi-même avec curl ou Invoke-WebRequest : un gros fichier dépasse le délai de 120 s.
 - « TERMINÉ AVEC ERREUR » : recopie l'erreur. Si elle parle d'administrateur, dis à l'utilisateur de relancer avec le raccourci « Lancer Goose (administrateur) ».
 - Une fenêtre Windows peut demander « Autoriser cette application ? » : dis à l'utilisateur de cliquer Oui.
-- Désinstaller : `installer.ps1 -Desinstaller "Id"`.
+- Désinstaller : d'abord `-Rechercher` pour l'identifiant exact, puis demande « je le désinstalle ? » et attends le oui (un logiciel enlevé ne revient pas avec ses réglages). Ensuite `installer.ps1 -Desinstaller "Id"` : `OK : … désinstallé, vérifié` est la preuve ; `ÉCHEC : … toujours installé` = ferme le programme ou il faut les droits administrateur.

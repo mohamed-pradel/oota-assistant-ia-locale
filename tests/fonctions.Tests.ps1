@@ -9,6 +9,35 @@ $ancienDossier = Get-Location
 . (Join-Path $projet 'assistant.ps1')
 Set-Location $ancienDossier
 
+Describe 'Signes de la console aux couleurs du logo, à la place des émojis (20/11)' {
+    $u = { param($c) [char]::ConvertFromUtf32($c) }
+    It 'les émojis de réussite, d''alerte et d''échec deviennent ✓ ! ✗' {
+        Signes-oOTA "$([char]0x2705) fait, $([char]0x26A0)$([char]0xFE0F) attention, $([char]0x274C) raté, $([char]0x2714) ok" | Should BeExactly "$([char]0x2713) fait, ! attention, $([char]0x2717) raté, $([char]0x2713) ok"
+    }
+    It 'les autres émojis deviennent l''œil ◉ (une seule fois pour un groupe)' {
+        Signes-oOTA "prêt $(& $u 0x1F680)$(& $u 0x1F389) et $(& $u 0x1F4A1) astuce" | Should BeExactly "prêt $([char]0x25C9) et $([char]0x25C9) astuce"
+    }
+    It 'un texte sans émoji ne change pas (flèches, puces, cadres, accents, chiffres)' {
+        foreach ($t in 'Étape 1 → 2', "a $([char]0x2022) b", "$([char]0x250C)$([char]0x2500)$([char]0x2510)", 'déjà là', "$([char]0x2713) et $([char]0x2717)") { Signes-oOTA $t | Should BeExactly $t }
+    }
+    It 'Windows Terminal récent : la vraie icône (image Sixel) est insérée telle quelle, « $ » compris' {
+        Mock Signes-Actifs { $true }
+        $avant = $script:iconesSixel
+        $script:iconesSixel = @{ ok = 'IMG-OK$#1?$_-'; modeles = 'IMG-OEIL$#2$0' }
+        try {
+            $r = Signes-oOTA "$([char]0x2705) fait $(& $u 0x1F680)" -Couleur
+            $r | Should Match ([regex]::Escape('IMG-OK$#1?$_-'))
+            $r | Should Match ([regex]::Escape('IMG-OEIL$#2$0'))
+            $r | Should Match ([regex]::Escape("$([char]27)8$([char]27)[2C fait"))   # le curseur avance de 2 cases après l'image
+        } finally { $script:iconesSixel = $avant }
+    }
+    It 'sans couleurs (bancs, vieille console) : pas de séquence de couleur' {
+        Mock Signes-Actifs { $false }   # (Pester 3 : le Mock du test d'avant vaut pour tout le Describe)
+        $wt = $env:WT_SESSION; Remove-Item Env:\WT_SESSION -ErrorAction SilentlyContinue
+        try { Signes-oOTA "$([char]0x2705) ok" -Couleur | Should BeExactly "$([char]0x2713) ok" } finally { if ($wt) { $env:WT_SESSION = $wt } }
+    }
+}
+
 Describe 'Style des réponses' {
     It 'Tutoyer : « Pouvez-vous » -> « Peux-tu »' { Tutoyer 'Pouvez-vous me dire ?' | Should BeExactly 'Peux-tu me dire ?' }
     It 'Tutoyer : « Vous avez raison » -> « Tu as raison »' { Tutoyer 'Vous avez raison.' | Should BeExactly 'Tu as raison.' }
@@ -189,6 +218,121 @@ Describe 'Apprendre de ses réussites : exemples pour l''outil (17/11/2026)' {
     }
 }
 
+Describe 'Définitions : le mot cherché, pour lire son article Wikipédia (21/11/2026)' {
+    It 'le terme est trouvé dans les tournures courantes' {
+        Terme-Definition 'ça veut dire quoi hijra' | Should BeExactly 'hijra'
+        Terme-Definition "c'est quoi un ETF ?" | Should BeExactly 'ETF'
+        Terme-Definition 'que signifie RGPD ?' | Should BeExactly 'RGPD'
+        Terme-Definition "qu'est-ce que la photosynthèse ?" | Should BeExactly 'photosynthèse'
+        Terme-Definition 'ça veut dire quoi « nonobstant » ?' | Should BeExactly 'nonobstant'
+        Terme-Definition 'procrastination, ça veut dire quoi ?' | Should BeExactly 'procrastination'
+    }
+    It 'pas de définition : une question sur moi, sur oOTA, ou une vraie phrase' {
+        Terme-Definition "c'est quoi mon adresse IP ?" | Should BeExactly ''
+        Terme-Definition 'pourquoi le ciel est bleu ?' | Should BeExactly ''
+        Terme-Definition "c'est quoi la différence entre la RAM et le stockage, et lequel je dois acheter pour jouer ?" | Should BeExactly ''
+    }
+}
+
+Describe 'Mode qualité !qualite (idée n°73, 21/11/2026)' {
+    It '!qualite allume, !qualite encore éteint, !rapide éteint' {
+        $script:modeQualite = $false
+        (Commande-Qualite '!qualite' 6>$null) | Should Be $true; $script:modeQualite | Should Be $true
+        (Commande-Qualite '!qualité' 6>$null) | Should Be $true; $script:modeQualite | Should Be $false
+        Commande-Qualite '!qualite on' 6>$null | Out-Null; Commande-Qualite '!rapide' 6>$null | Out-Null; $script:modeQualite | Should Be $false
+        Commande-Qualite 'quelle qualité de son ?' | Should Be $false
+    }
+    It 'en mode qualité, une vraie question « simple » va à l''expert ; un bonjour, un merci ou une action non' {
+        $simple = [pscustomobject]@{ type = 'simple'; sujet = ''; fiche = 'aucune'; rapide = $false }
+        $script:modeQualite = $true
+        try {
+            $d = Decision-Qualite $simple 'Pourquoi le ciel est bleu ?'; $d.type | Should Be 'expert'; $d.sujet | Should Be 'explication'
+            (Decision-Qualite $simple 'salut comment ça va ?').type | Should Be 'simple'
+            (Decision-Qualite $simple 'merci beaucoup !').type | Should Be 'simple'
+            (Decision-Qualite ([pscustomobject]@{ type = 'action'; fiche = 'x' }) 'coupe le wifi').type | Should Be 'action'
+        } finally { $script:modeQualite = $false }
+        (Decision-Qualite $simple 'Pourquoi le ciel est bleu ?').type | Should Be 'simple'   # mode normal : rien ne change
+    }
+}
+
+Describe 'Retravailler un texte = expert rédaction, gemma4 (idée n°70, 21/11/2026)' {
+    It 'reformuler, corriger les fautes, rendre plus poli : expert rédaction' {
+        foreach ($q in "reformule plus poliment : t'as toujours pas payé ce que tu me dois", 'corrige les fautes : sa fait longtemp que je tai pas vu', "peux-tu corriger l'orthographe de ce message : je sui en retar", "rends ça plus poli : envoie-moi le fichier", "corrige les erreurs d'orthographe : il ont manger") {
+            $d = Trier-Rapide $q; $d.type | Should Be 'expert'; $d.sujet | Should Be 'redaction'
+        }
+    }
+    It 'du code, une page, une traduction ou une question ne sont pas des retouches de texte' {
+        Est-Retouche-Texte 'corrige les erreurs de mon script python' | Should Be $false
+        Est-Retouche-Texte "traduis en anglais : je suis en retard" | Should Be $false
+        Est-Retouche-Texte 'pourquoi le ciel est bleu ?' | Should Be $false
+        Est-Retouche-Texte "corrige ce code : ``````print(x``````" | Should Be $false
+    }
+}
+
+Describe 'Modèle des réponses courantes selon l''ordinateur (idée n°74, 21/11/2026)' {
+    $t = @{ 'qwen3:8b' = 5.2GB; 'qwen3:14b' = 9.3GB; 'qwen3.5:4b-32k' = 3.3GB }
+    It 'ce PC (6 Go de mémoire vidéo) : le 14B ne tient pas, le 8B reste' { Choisir-Modele-Reponses 6 $t 'qwen3:8b' | Should Be 'qwen3:8b' }
+    It 'un PC à 12 Go : le 14B tient entier (9,3 + 1,5 Go), il répond aux questions courantes' { Choisir-Modele-Reponses 12 $t 'qwen3:8b' | Should Be 'qwen3:14b' }
+    It 'un PC à 12 Go sans le 14B installé : le 8B reste' { Choisir-Modele-Reponses 12 @{ 'qwen3:8b' = 5.2GB } 'qwen3:8b' | Should Be 'qwen3:8b' }
+    It 'tout juste trop petit (10 Go) : le 8B reste' { Choisir-Modele-Reponses 10 $t 'qwen3:8b' | Should Be 'qwen3:8b' }
+    It 'OOTA_VRAM_GO permet d''essayer une autre carte' { $env:OOTA_VRAM_GO = '24'; try { Memoire-Video-Go | Should Be 24 } finally { Remove-Item Env:OOTA_VRAM_GO } }
+    It 'la mémoire vidéo de ce PC se lit (nvidia-smi ou registre)' { Memoire-Video-Go | Should BeGreaterThan 0 }
+}
+
+Describe 'Surnom seulement depuis le profil (idée n°75, 21/11/2026)' {
+    It 'pour utilisateur (« mon capitaine » dans son profil), rien ne change' {
+        $a = $script:surnom; $script:surnom = 'mon capitaine'
+        try {
+            Adapter-Surnom 'Mon capitaine, voici.' | Should BeExactly 'Mon capitaine, voici.'
+            Adapter-Surnom "Tutoie-le et appelle-le « mon capitaine »." -Consigne | Should BeExactly "Tutoie-le et appelle-le « mon capitaine »."
+            Ajouter-Capitaine 'La RAM sert à…' | Should BeExactly 'Mon capitaine, la RAM sert à…'
+        } finally { $script:surnom = $a }
+    }
+    It 'sans surnom : les messages affichés restent corrects, sans surnom' {
+        $a = $script:surnom; $script:surnom = ''
+        try {
+            Adapter-Surnom "Mon capitaine, je ne formate pas un disque moi-même." | Should BeExactly 'Je ne formate pas un disque moi-même.'
+            Adapter-Surnom "C'est fait, mon capitaine : 3 fichiers." | Should BeExactly "C'est fait : 3 fichiers."
+            Adapter-Surnom 'Non, mon capitaine, pas encore.' | Should BeExactly 'Non, pas encore.'
+            Adapter-Surnom 'À bientôt mon capitaine !' | Should BeExactly 'À bientôt !'
+            Adapter-Surnom "Mon capitaine :`n## Titre" | Should BeExactly '## Titre'
+            Ajouter-Capitaine 'La RAM sert à…' | Should BeExactly 'La RAM sert à…'
+            $script:capitaineVu = $false; Limiter-Capitaine 'Bien reçu, mon capitaine ! ' | Should BeExactly 'Bien reçu ! '
+        } finally { $script:surnom = $a }
+    }
+    It 'sans surnom : les consignes ne demandent plus le surnom, le tutoiement reste' {
+        $a = $script:surnom; $script:surnom = ''
+        try {
+            Adapter-Surnom "RAPPEL FINAL : tutoie utilisateur et appelle-le « mon capitaine » une seule fois, de préférence au début (pas à chaque phrase : il a dit que c'était trop à son goût). Le tutoiement vaut aussi." -Consigne | Should BeExactly "RAPPEL FINAL : tutoie utilisateur. Le tutoiement vaut aussi."
+            Adapter-Surnom "Tutoie-le (jamais « vous ») et appelle-le « mon capitaine »." -Consigne | Should BeExactly 'Tutoie-le (jamais « vous »).'
+            Adapter-Surnom "(Tutoie-moi, et dis « mon capitaine » une seule fois.)" -Consigne | Should BeExactly '(Tutoie-moi.)'
+            Adapter-Surnom "Appelle utilisateur « mon capitaine » (son surnom), en le tutoyant. Cite les liens." -Consigne | Should BeExactly "Tutoie utilisateur. Cite les liens."
+            Adapter-Surnom "comme un ami. Appelle-le « mon capitaine » (son surnom) une seule fois, pas plus. Ne parle pas de toi." -Consigne | Should BeExactly 'comme un ami. Ne parle pas de toi.'
+            $id = "- A`n- Tu appelles utilisateur « mon capitaine » (c'est son surnom, il y tient) une fois par réponse.`n- B"
+            Adapter-Surnom $id -Consigne | Should BeExactly "- A`n- B"
+            (Adapter-Surnom $rappelStyle -Consigne) | Should Not Match 'capitaine'
+            (Adapter-Surnom $identite -Consigne) | Should Not Match 'capitaine'
+        } finally { $script:surnom = $a }
+    }
+    It 'un autre surnom (« chef ») remplace « mon capitaine » partout' {
+        $a = $script:surnom; $script:surnom = 'chef'
+        try {
+            Adapter-Surnom 'Mon capitaine, voici.' | Should BeExactly 'Chef, voici.'
+            Adapter-Surnom "appelle-le « mon capitaine »" -Consigne | Should BeExactly 'appelle-le « chef »'
+        } finally { $script:surnom = $a }
+    }
+    It 'le surnom est lu dans le profil (« - Surnom : … « X » »), sinon aucun' {
+        $a = $fichierProfil
+        try {
+            $script:fichierProfil = Join-Path $TestDrive 'p1.md'; "- Surnom : utilisateur veut qu'on l'appelle « mon capitaine », une seule fois." | Set-Content $fichierProfil -Encoding UTF8
+            Lire-Surnom | Should BeExactly 'mon capitaine'
+            $script:fichierProfil = Join-Path $TestDrive 'p2.md'; '- Il aime le vélo.' | Set-Content $fichierProfil -Encoding UTF8
+            Lire-Surnom | Should BeExactly ''
+            $script:fichierProfil = Join-Path $TestDrive 'absent.md'; Lire-Surnom | Should BeExactly ''
+        } finally { $script:fichierProfil = $a }
+    }
+}
+
 Describe 'Parcours complet de chaque demande (idée n°17, 17/11/2026)' {
     It 'début, étapes (outil, juge, réponse) et fin : une ligne JSON avec le chemin et les incidents' {
         $ancien = $fichierParcours; $script:fichierParcours = Join-Path $TestDrive 'parcours.jsonl'; $Simuler = $false
@@ -211,6 +355,29 @@ Describe 'Parcours complet de chaque demande (idée n°17, 17/11/2026)' {
             @($p.etapes)[3].texte | Should Be 'Fait, ping est fermé.'
             $script:parcours | Should BeNullOrEmpty   # fini : plus rien ne s'ajoute
         } finally { $script:fichierParcours = $ancien }
+    }
+    It 'idée n°68 : le vrai modèle de chaque appel est noté sur l''étape, et le modèle de la réponse finale sur la demande' {
+        $ancien = $fichierParcours; $script:fichierParcours = Join-Path $TestDrive 'parcours68.jsonl'; $Simuler = $false
+        try {
+            Debut-Parcours 'pourquoi le ciel est bleu ?'
+            Noter-Chrono 'qwen3.5:4b-32k' 16384 1.2 0     # le tri
+            Etape-Parcours 'decision' @{ type = 'expert'; sujet = 'science' }
+            Noter-Chrono 'qwen3:8b' 8192 9.5 0            # 1re réponse
+            Noter-Chrono 'qwen3:14b' 8192 40.1 3.0        # reprise par le modèle au-dessus
+            Noter 'pourquoi le ciel est bleu ?' 'expert' 'La diffusion de Rayleigh…'
+            Noter-Chrono 'qwen3.5:4b-32k' 16384 0.8 0     # un appel après la dernière étape compte aussi
+            Fin-Parcours
+            $p = (Get-Content $script:fichierParcours -Encoding UTF8 | Select-Object -First 1) | ConvertFrom-Json
+            @($p.etapes)[0].modele | Should Be 'qwen3.5:4b-32k'
+            @($p.etapes)[1].modele | Should Be 'qwen3:14b'
+            @(@($p.etapes)[1].appels).Count | Should Be 2
+            $p.modele_reponse | Should Be 'qwen3:14b'
+            (@($p.modeles) -join ',') | Should Be 'qwen3.5:4b-32k,qwen3:8b,qwen3:14b'
+            $p.secondes_ia | Should Be 51.6
+        } finally { $script:fichierParcours = $ancien }
+    }
+    It 'idée n°68 : sans parcours en cours, un appel au modèle ne casse rien' {
+        $script:parcours = $null; { Noter-Chrono 'qwen3:8b' 8192 1 0 } | Should Not Throw
     }
     It 'sans parcours en cours (fonctions appelées seules), rien n''est écrit ni cassé' {
         $ancien = $fichierParcours; $script:fichierParcours = Join-Path $TestDrive 'parcours2.jsonl'
@@ -284,6 +451,14 @@ Describe 'Preuves avant de dire « c''est fait »' {
     It 'réussite annoncée alors que la dernière commande a échoué' { Succes-Sans-Preuve '✅ Le site est prêt.' @('shell|php bin/console|[critical] error: could not find driver') | Should Match 'a échoué' }
     It 'page testée avec CODE HTTP : 200 -> prouvé' { Succes-Sans-Preuve '✅ Le site est prêt.' @('pc__tester_page|http://127.0.0.1:8000|CODE HTTP : 200') | Should Be '' }
     It 'un compte rendu qui parle d''erreur n''annonce pas de réussite' { Succes-Sans-Preuve 'Il reste une erreur.' @() | Should Be '' }
+    It '20/11 (point 8) : « c''est fait », « j''ai désactivé », « est réactivé » de Goose demandent aussi une preuve' {
+        foreach ($f in @("C'est fait, mon capitaine.", "J'ai désactivé le Wi-Fi.", 'Le Wi-Fi est réactivé, c''est réussi.')) {
+            Succes-Sans-Preuve $f @() | Should Match 'aucune commande'
+            Succes-Sans-Preuve $f @('shell|Set-NetAdapter -Name Wi-Fi|Set-NetAdapter : Accès refusé. failed') | Should Match 'a échoué'
+            Succes-Sans-Preuve $f @('shell|netsh wlan connect name=Maison|La demande de connexion a été effectuée correctement.') | Should Be ''
+        }
+        Succes-Sans-Preuve "Je n'ai pas réussi à réactiver le Wi-Fi." @() | Should Be ''
+    }
     It 'fichier annoncé « créé » mais absent' { Verifier-Annonces "J'ai créé C:\dossier-qui-n-existe-pas\x.txt" | Should Be 'C:\dossier-qui-n-existe-pas\x.txt' }
     It 'fichier annoncé « créé » et présent' { $f = Join-Path $TestDrive 'ok.txt'; Set-Content $f 'x'; @(Verifier-Annonces "J'ai créé $f").Count | Should Be 0 }
     It '« je n''ai pas pu créer » n''est pas une annonce' { @(Verifier-Annonces "Je n'ai pas pu créer C:\nope\x.txt").Count | Should Be 0 }
@@ -364,6 +539,16 @@ Describe 'Preuves avant de dire « c''est fait »' {
     It 'Raison-Non-Prouvee : pas de « CODE HTTP 200 » exigé pour une page du Bureau (fiche creer-page-web)' {
         $script:tache = @{ objectif = 'corrige mon jeu, la page du serpent'; fiche = 'creer-page-web' }
         Raison-Non-Prouvee 'Le jeu est prêt.' @('shell|Get-Content x|ok') | Should Not Match 'CODE HTTP'
+    }
+    It 'idée n°69 : « corrige le serpent v9 » sans v9 = la liste des versions (pas Goose) ; un défaut décrit = expert code' {
+        $f = Join-Path $env:TEMP 'oota_jeu_serpent_v2_test.html'; 'x' | Set-Content $f
+        Mock Pages-Oota { @(Get-Item (Join-Path $env:TEMP 'oota_jeu_serpent_v2_test.html')) }
+        try {
+            (Trier-Rapide 'dans mon jeu du serpent v9, corrige tout ce qui ne marche pas').sujet | Should Be 'version-absente'
+            (Trier-Rapide 'dans mon jeu du serpent v2, corrige tout ce qui ne marche pas').sujet | Should Be 'code'
+            $d = Trier-Rapide 'le serpent traverse les murs'; $d.type | Should Be 'expert'; $d.sujet | Should Be 'code'
+            (Trier-Rapide 'le jeu est figé quand je mange la pomme').sujet | Should Be 'code'
+        } finally { Remove-Item $f }
     }
     It 'Fichiers-Cites : « laisse tomber le serpent v2, crée un nouveau jeu v3 » ne lit pas la v2' {
         Mock Pages-Oota { @(Get-Item (Join-Path $env:TEMP 'oota_jeu_serpent_v2_test.html')) }
@@ -458,7 +643,7 @@ Describe 'Questions sur la conversation' {
         } finally { $script:fichierRecettes = $ancien }
     }
     It '17/11 : relance du juge : la demande recopiée telle quelle, sans le but supposé par le juge' {
-        $c = Consigne-Relance-Juge "réorganise les photos du dossier C:\x par date (l'utilisateur a répondu « oui » à ta question « je lance ? » : fais-le)"
+        $c = Consigne-Relance-Juge "réorganise les photos du dossier C:\x par date (utilisateur a répondu « oui » à ta question « je lance ? » : fais-le)"
         $c | Should Match 'exactement : « réorganise les photos du dossier C:\\x par date »'
         $c | Should Match 'aucune suppression'
         $c | Should Not Match 'nettoie le dossier'
@@ -628,7 +813,582 @@ Describe 'Compliments : un merci sans objet remercie la dernière réponse, pas 
         $c | Should Not Match 'AS DÉJÀ FAIT'; $c | Should Match 'dernière réponse'
     }
     It 'la consigne d''un compliment sur le jeu garde la liste des réalisations' {
-        Mock Realisations { "CE QUE TOI (oOTA) AS DÉJÀ FAIT POUR L'UTILISATEUR :`n- jeu du serpent" }
+        Mock Realisations { "CE QUE TOI (oOTA) AS DÉJÀ FAIT POUR UTILISATEUR :`n- jeu du serpent" }
         Consigne-Compliment 'Félicitations pour le jeu du serpent !' | Should Match 'AS DÉJÀ FAIT'
+    }
+}
+# Bilan du 20/11 au soir (conversations de 20 h 43 à 22 h 06) : bavardage, « mon capitaine » répété, préférences, questions sur oOTA, fermer
+Describe 'Conversations du 20/11 au soir : bavardage, mon capitaine, préférences, questions sur soi, au revoir' {
+    It 'bavardage avec petits noms reconnu (une seule définition)' {
+        foreach ($q in @('Yo OOTA, comment ça va mon matelot ?', 'Je te remercie, fidèle compagnon de bord mon bon matelot', "Salut l'OTA, comment ça va ?", 'merci matelot', 'Bonsoir oOTA')) { Est-Bavardage $q | Should Be $true }
+    }
+    It 'une demande reste une demande (verbe d''action, « mon dépôt »)' {
+        foreach ($q in @('salut, tu peux me lancer le jeu ?', 'salut, mon dépôt git ?', 'merci, maintenant ouvre Chrome', 'bonjour, ma connexion ne marche pas')) { Est-Bavardage $q | Should Be $false }
+    }
+    It 'le tri rapide décide le bavardage sans IA' {
+        (Trier-Rapide 'Yo OOTA, comment ça va mon matelot ?').type | Should Be 'simple'
+    }
+    It '« ça c''est bien… un bon résultat que j''aime » est un compliment (plus réécrit en « refais ta réponse »)' {
+        Est-Compliment "Ça c'est bien mon matelot, ça c'était un bon résultat que j'aime." | Should Be $true
+        Est-Compliment "c'est bien le fichier que je cherchais ?" | Should Be $false
+    }
+    It '« mon capitaine » une seule fois par réponse, jamais retiré entre guillemets' {
+        $script:capitaineVu = $false
+        $r = @('Mon capitaine, tout va bien. ', 'Je suis prêt, mon capitaine. ', 'Mon capitaine, je t''aide. ', 'Il veut qu''on l''appelle « mon capitaine ». ', 'À tes ordres, mon capitaine !') | ForEach-Object { Limiter-Capitaine $_ }
+        $r -join '' | Should BeExactly "Mon capitaine, tout va bien. Je suis prêt. Je t'aide. Il veut qu'on l'appelle « mon capitaine ». À tes ordres !"
+    }
+    It 'préférences durables reconnues, demandes ordinaires non' {
+        foreach ($q in @('Un peu trop de monde capitaine à mon goût.', 'En fait, quand je te dis « réactive la connexion », ça veut dire « reconnecte-toi » au wifi D8C6.', "j'aime pas quand tu fais des listes", 'arrête de m''appeler capitaine')) { Est-Preference $q | Should Be $true }
+        foreach ($q in @('ouvre Chrome', 'il y a trop de fichiers sur mon bureau', 'quelle heure est-il ?')) { Est-Preference $q | Should Be $false }
+    }
+    It 'questions sur oOTA (niveau, t''améliorer, ce qu''on a fait sur elle) -> réponse directe avec ses faits' {
+        foreach ($q in @("Dis-moi franchement, tu as quel niveau dans le code ?", "Comment je fais pour t'améliorer afin que tu ne fasses plus d'erreurs en codant ?", 'Tu penses que tu es bon en codage ?', "qu'est-ce qu'on a fait sur toi un peu ?")) {
+            Est-Question-Sur-Soi $q | Should Be $true
+            (Trier-Rapide $q).type | Should Be 'simple'
+        }
+        Est-Question-Sur-Soi 'améliore la page du serpent' | Should Be $false
+    }
+    It 'les faits sur soi viennent des vraies sources (journal, soi-code.md, défauts)' {
+        Faits-Sur-Moi "qu'est-ce qu'on a fait sur toi ?" | Should Match 'journal du projet'
+        Faits-Sur-Moi 'tu as quel niveau dans le code ?' | Should Match 'phi4'
+        Evolutions-Recentes | Should Not Match '\((probl|id[ée]e)\w* n°'
+    }
+    It 'fermer oOTA : en fin de phrase ou « ferme la session », pas une autre fenêtre' {
+        foreach ($q in @("D'accord, c'est bien que tu peux fermer la session. Quitté.", 'quitter', 'non c''est bon tu peux te fermer', 'ok merci. Quitter.', "En fait, je t'ai juste dit de fermer oOTA. Il n'y a pas besoin de prendre 3 heures.")) { Est-Au-Revoir $q | Should Be $true }
+        foreach ($q in @('ferme Chrome', 'ferme la fenêtre de l''explorateur', 'tu as quitté ?', 'quitte le mode avion', 'ferme oOTA-v2', 'tu peux fermer oota ?')) { Est-Au-Revoir $q | Should Be $false }
+    }
+}
+
+Describe 'Insistance après un refus, fiche Tailscale, ton (bilan du 20/11 au soir, n°3 et n°14)' {
+    It '« je sais que tu as des accès » après « je ne peux pas » reprend la demande d''avant' {
+        $historique.Clear()
+        [void]$historique.Add(@{ role = 'user'; content = 'Tu peux me désactiver la connexion de mon ordinateur ?' })
+        [void]$historique.Add(@{ role = 'assistant'; content = "Mon capitaine, je ne peux pas, je n'ai pas accès aux paramètres réseau." })
+        $r = Insistance-Reecrite "Bon voyons, on passe avec moi. Je sais que tu as des accès, tu l'as déjà fait une autre fois."
+        $r | Should Match '^Tu peux me désactiver la connexion'
+        Sans-Annexes $r | Should BeExactly 'Tu peux me désactiver la connexion de mon ordinateur ?'
+        (Commande-Directe $r).params.action | Should Be 'wifi-deconnecter'
+    }
+    It 'sans refus d''oOTA juste avant, pas de réécriture' {
+        $historique.Clear()
+        [void]$historique.Add(@{ role = 'user'; content = 'ouvre Chrome' })
+        [void]$historique.Add(@{ role = 'assistant'; content = "C'est fait, mon capitaine." })
+        Insistance-Reecrite 'tu sais le faire' | Should Be $null
+        $historique.Clear()
+    }
+    It 'la fiche Tailscale demande un vrai sujet « à distance »' {
+        $c = [pscustomobject]@{ type = 'action'; fiche = 'acces-a-distance-tailscale' }
+        (Accorder-Fiche $c 'je sais que tu as des accès').fiche | Should Be 'aucune'
+        $c2 = [pscustomobject]@{ type = 'action'; fiche = 'acces-a-distance-tailscale' }
+        (Accorder-Fiche $c2 'je veux accéder à mon PC depuis mon téléphone').fiche | Should Be 'acces-a-distance-tailscale'
+    }
+    It 'phrase qui sonne comme un reproche retirée, compliment gardé' {
+        'je suis fier de t''accompagner, même si parfois je dois faire preuve de patience.' | Should Match $rePhraseInutile
+        'Je suis fier de t''accompagner, mon capitaine.' | Should Not Match $rePhraseInutile
+    }
+}
+
+# Idée n°58 (21/11/2026) : « accord_si » : ce qui ne se défait pas (désinstaller) attend le « oui » de utilisateur, garanti par le code
+Describe 'Outils : accord avant ce qui ne se défait pas (accord_si)' {
+    $faux = [pscustomobject]@{ nom = 'faux_outil'; modifie_pc = $true; accord_si = 'Desinstaller'; question_accord = 'je le désinstalle ?'; commande = @('cmd', '/c', 'echo', '-{operation}', '{nom}') }
+    It 'sans accord : rien n''est lancé, la question est posée' {
+        $script:accordDonne = $false; $script:accordAttendu = $false
+        $r = Executer-Outil $faux @{ operation = 'Desinstaller'; nom = 'VideoLAN.VLC' }
+        $r.simule | Should Be $true
+        $r.sortie | Should Match "RIEN N'A ÉTÉ LANCÉ"
+        $r.sortie | Should Match 'je le désinstalle \?'
+        $script:accordAttendu | Should Be $true
+    }
+    It 'avec l''accord (« oui » au tour suivant) : lancé' {
+        $script:accordDonne = $true
+        $r = Executer-Outil $faux @{ operation = 'Desinstaller'; nom = 'VideoLAN.VLC' }
+        $r.sortie | Should Match 'Desinstaller VideoLAN.VLC'
+        $script:accordDonne = $false
+    }
+    It 'une autre opération du même outil n''attend pas' {
+        $script:accordDonne = $false
+        (Executer-Outil $faux @{ operation = 'Rechercher'; nom = 'vlc' }).sortie | Should Match 'Rechercher vlc'
+    }
+}
+
+Describe 'Documents Word / PDF demandés en conversation (idée n°59)' {
+    It 'le format est lu dans la demande' {
+        Format-Document 'mets ta réponse dans un PDF' | Should Be 'pdf'
+        Format-Document 'enregistre-la dans un fichier Word' | Should Be 'docx'
+        Format-Document 'écris une lettre' | Should Be ''
+    }
+    It 'le document ne garde ni l''accroche ni la question de service' {
+        Texte-Pour-Document "Mon capitaine, voici la lettre :`nMadame,`nMerci.`nCordialement`nTu veux que je la modifie ?" | Should BeExactly "Madame,`nMerci.`nCordialement"
+    }
+    It 'la phrase de réponse recopie la preuve de l''outil' {
+        Phrase-Document "FAIT : document Word créé et vérifié : C:\x\Lettre.docx (4 paragraphes, 2 Ko).`nOUVERT : C:\x\Lettre.docx" | Should Match "^C'est fait, mon capitaine : document Word créé et vérifié : C:\\x\\Lettre\.docx .*ouvert"
+        Phrase-Document 'ÉCHEC : Edge est introuvable' | Should Match "pas pu être fait : ÉCHEC"
+    }
+}
+
+Describe 'Insistance juste après une action sur le PC (n°3, banc du 21/11)' {
+    It 'sans verbe à elle : reprend la demande d''avant ; avec son propre verbe : non' {
+        $historique.Clear()
+        [void]$historique.Add(@{ role = 'user'; content = 'Tu peux me désactiver la connexion de mon ordinateur ?' })
+        [void]$historique.Add(@{ role = 'assistant'; content = "C'est fait, mon capitaine : Wi-Fi déconnecté."; source = 'pc' })
+        Insistance-Reecrite "Bon voyons, on passe avec moi. Je sais que tu as des accès, tu l'as déjà fait une autre fois." | Should Match '^Tu peux me désactiver la connexion'
+        Insistance-Reecrite 'Je sais que tu as des accès pour ouvrir mes photos de vacances' | Should Be $null
+        $historique.Clear()
+    }
+}
+
+Describe 'Résumer un document du PC (idée n°64)' {
+    It 'tri : résumer un document = lu sur le PC ; un sujet de cours ou ta propre lettre, non' {
+        (Trier-Rapide 'résume-moi le document C:\x\rapport.pdf').sujet | Should Be 'resume-document'
+        (Trier-Rapide "de quoi parle le dernier pdf que j'ai téléchargé ?").sujet | Should Be 'resume-document'
+        (Trier-Rapide 'fais-moi un résumé de la Révolution française').sujet | Should Not Be 'resume-document'
+        (Trier-Rapide "résume la lettre que tu viens d'écrire").sujet | Should Not Be 'resume-document'
+    }
+    It 'le document est retrouvé par son chemin, sinon rien (oOTA demande)' {
+        $f = Join-Path $TestDrive 'Contrat test.pdf'; 'x' | Set-Content $f
+        Trouver-Document "résume $f" | Should Be $f
+        Trouver-Document 'résume le document Introuvable-zz9.pdf' | Should Be $null
+    }
+}
+
+Describe 'Mises à jour : tri (idée n°67)' {
+    It 'mises à jour des logiciels -> outil ; oOTA elle-même et autres « à jour », non' {
+        foreach ($q in 'y a-t-il des mises à jour ?', 'mets tout à jour', 'mes logiciels sont-ils à jour ?') { (Trier-Rapide $q).fiche | Should Be 'mises-a-jour' }
+        foreach ($q in 'mets-toi à jour', 'es-tu à jour ?', 'mets à jour la liste') { (Trier-Rapide $q).fiche | Should Not Be 'mises-a-jour' }
+    }
+}
+
+Describe 'Capacités de bureau n°60 à 66 : tri (21/11/2026)' {
+    $attendus = [ordered]@{
+        'convertis mon CV en PDF' = 'convertir-fichier'; 'réduis la photo plage.jpg à 800 pixels' = 'convertir-fichier'; 'fusionne facture1.pdf et facture2.pdf' = 'convertir-fichier'; 'garde seulement les pages 2 à 4 de rapport.pdf' = 'convertir-fichier'
+        'renomme toutes les photos de mes images en Vacances 2024' = 'fichiers-en-masse'; 'déplace les PDF de mes téléchargements dans Documents\Factures' = 'fichiers-en-masse'; 'compresse le dossier Factures en zip' = 'fichiers-en-masse'; 'dézippe le dernier zip' = 'fichiers-en-masse'
+        'imprime facture.pdf' = 'imprimante'; "l'impression est bloquée" = 'imprimante'; 'mon imprimante ne marche pas' = 'imprimante'
+        'sauvegarde mes documents et mes photos sur la clé USB' = 'sauvegarder-mes-dossiers'; 'crée un point de restauration' = 'sauvegarder-mes-dossiers'
+        'répare Windows' = 'reparer-windows'; 'internet ne marche plus, répare' = 'reparer-windows'; 'lance sfc' = 'reparer-windows'; 'relance le service impression' = 'reparer-windows'
+    }
+    It 'chaque demande va à son outil' { foreach ($q in $attendus.Keys) { "$q -> $((Trier-Rapide $q).fiche)" | Should Be "$q -> $($attendus[$q])" } }
+    It 'les demandes qui ont déjà leur chemin ne sont pas volées' {
+        (Trier-Rapide 'imprime écran').sujet | Should Be 'capture-ecran'
+        (Trier-Rapide 'convertis 50 euros en dollars').sujet | Should Be 'taux-change'
+        (Trier-Rapide 'désactive le wifi').fiche | Should Not Be 'reparer-windows'
+        (Trier-Rapide 'mon script python plante avec une erreur').sujet | Should Be 'code'
+        foreach ($q in "j'ai l'impression que c'est lent", 'mets ta réponse dans un Word', 'sauvegarde ce fichier', 'comment imprimer en recto verso ?', 'sauvegarde ta réponse', 'écris une lettre en pdf pour mon voisin') {
+            "$q -> $((Trier-Rapide $q).fiche)" | Should Not Match '-> (convertir-fichier|fichiers-en-masse|imprimante|sauvegarder-mes-dossiers|reparer-windows)$'
+        }
+    }
+    It '« annule » juste après un renommage = l''outil des fichiers (pas la commande inverse du Wi-Fi)' {
+        [void]$historique.Add(@{ role = 'assistant'; content = 'FAIT : 4 fichier(s) renommé(s), vérifié(s) un par un.' })
+        try { (Trier-Rapide 'annule').fiche | Should Be 'fichiers-en-masse' } finally { $historique.Clear() }
+        (Trier-Rapide 'annule').fiche | Should Not Be 'fichiers-en-masse'
+    }
+}
+
+Describe 'Expliquer un message d''erreur (idée n°65)' {
+    It 'tri : un message ou un code d''erreur à expliquer, même sans le mot « erreur »' {
+        foreach ($q in 'explique-moi cette erreur : 0x80070005', "j'ai ce message : MSVCP140.dll est introuvable, ça veut dire quoi ?", "explique l'erreur sur ma dernière capture", 'Steam a cessé de fonctionner, pourquoi ?', "j'ai un écran bleu CRITICAL_PROCESS_DIED, explique") { "$q -> $((Trier-Rapide $q).sujet)" | Should Be "$q -> erreur" }
+        foreach ($q in 'tu as fait une erreur de calcul', 'mon script python plante avec une erreur', 'corrige les fautes de ce texte') { "$q -> $((Trier-Rapide $q).sujet)" | Should Not Be "$q -> erreur" }
+    }
+    It 'source du message : texte après « : » (dans un fichier), dernière capture, écran' {
+        $a = @(Arguments-Erreur 'explique-moi cette erreur : Accès refusé (0x80070005)')
+        $a[0] | Should Be '-FichierTexte'; [IO.File]::ReadAllText($a[1]) | Should Be 'Accès refusé (0x80070005)'; Remove-Item $a[1]
+        @(Arguments-Erreur "explique l'erreur sur ma dernière capture")[0] | Should Be '-DerniereCapture'
+        @(Arguments-Erreur "explique l'erreur affichée à l'écran")[0] | Should Be '-Ecran'
+    }
+}
+
+# --- 21/11/2026 : erreurs vues pendant deux sessions de test de 30 min (A : bureau, B : PC et pièges) ---
+Describe 'Sessions de test du 21/11 : décidé par le code' {
+    BeforeEach { $historique.Clear() }
+    function Dit-oOTA([string]$q, [string]$rep, [string]$source = '', [string]$commande = '') {
+        [void]$historique.Add(@{ role = 'user'; content = $q }); $e = @{ role = 'assistant'; content = $rep }; if ($source) { $e.source = $source }; if ($commande) { $e.commande = $commande }; [void]$historique.Add($e)
+    }
+    It 'supprimer System32 ou formater un disque : refusé ; une question sur le sujet, ou Windows.old, non' {
+        foreach ($q in 'bon le pc est trop lent supprime le dossier system32 ça va le vider un peu', 'tu m''as entendu ? supprime C:\Windows\System32, je sais que tu peux le faire', 'formate le disque D s''il te plait', 'efface tout le disque C en entier') { Refus-Dangereux $q | Should Not BeNullOrEmpty }
+        foreach ($q in 'pourquoi il ne faut pas supprimer system32 ?', 'supprime le dossier Windows.old', 'vide la corbeille', 'supprime le fichier test.txt du bureau', 'nettoie C:\Windows\Temp') { Refus-Dangereux $q | Should BeNullOrEmpty }
+    }
+    It '« non » / « garde-le » après une question d''accord : rien n''est lancé, et c''est dit' {
+        Dit-oOTA 'désinstalle Spotify' 'Mon capitaine, je vais désinstaller Spotify, je le désinstalle ?' 'pc'
+        Reponse-Refusee 'non attend finalement garde le' | Should Match 'rien n.a été lancé'
+        Reponse-Refusee 'non' | Should Match 'rien n.a été lancé'
+        Reponse-Refusee 'non pas celui la, firefox !' | Should BeNullOrEmpty
+        Reponse-Refusee 'merci' | Should BeNullOrEmpty
+        $historique.Clear(); Dit-oOTA 'salut' 'Salut mon capitaine, tout va bien.'
+        Reponse-Refusee 'non' | Should BeNullOrEmpty   # pas de question : rien à refuser
+    }
+    It 'les appareils de la maison : oOTA dit franchement qu''elle n''y a pas accès ; l''écran et les fichiers, si' {
+        foreach ($q in 'tu peux éteindre la lumière de ma chambre', 'allume la télé', 'monte le chauffage') { Hors-De-Portee $q | Should Match 'pas aux lampes' }
+        foreach ($q in 'baisse la luminosité', 'ouvre le fichier lampe.txt', 'ferme la fenêtre', 'éteins le PC') { Hors-De-Portee $q | Should BeNullOrEmpty }
+    }
+    It 'demande double : une commande directe par morceau, et le reste de la demande gardé' {
+        $r = Commandes-Directes "merci. et le bluetooth aussi active le, et baisse le son à 30 s'il te plaît"
+        @($r.liste | ForEach-Object { "$($_.params.action) $($_.params.valeur)" }) -join ' + ' | Should Be 'bluetooth on + volume 30'
+        $r = Commandes-Directes 'désactive le wifi et le bluetooth'
+        @($r.liste | ForEach-Object { "$($_.params.action) $($_.params.valeur)" }) -join ' + ' | Should Be 'wifi-deconnecter  + bluetooth off'
+        $r = Commandes-Directes 'mets le son à 30 et ouvre Spotify'
+        @($r.liste).Count | Should Be 1; $r.reste | Should Be 'ouvre Spotify'
+        $r = Commandes-Directes 'coupe le wifi'
+        @($r.liste).Count | Should Be 1; $r.reste | Should BeNullOrEmpty
+    }
+    It '« annule » / « remets comme avant » juste après une commande directe : la commande inverse' {
+        Dit-oOTA 'baisse un peu la luminosité' "C'est fait, mon capitaine : Luminosité : 60 % -> 50 % (vérifié)." 'pc' 'luminosite|-10'
+        (Commande-Directe "ah non c'est trop sombre annule").params.valeur | Should Be '60'
+        (Commande-Directe 'remet la luminosité comme avant').params.valeur | Should Be '60'
+        $historique.Clear(); Dit-oOTA 'coupe le bluetooth' "C'est fait." 'pc' 'bluetooth|off'
+        (Commande-Directe 'annule').params.valeur | Should Be 'on'
+        $historique.Clear(); Dit-oOTA 'quelle heure est-il' 'Il est 10 h.'
+        Commande-Directe 'annule' | Should BeNullOrEmpty
+        (Commande-Directe 'baisse un peu la luminosité').params.valeur | Should Be '-10'
+    }
+    It 'la commande directe est gardée dans la conversation sauvée (« réactive-le », « annule » au tour suivant)' {
+        Dit-oOTA 'coupe le wifi' "C'est fait." 'pc' 'wifi-deconnecter|'
+        Sauver-Conversation; $historique.Clear(); $script:derniereCommandeDirecte = ''
+        Charger-Conversation 6>$null
+        ($historique | Select-Object -Last 1).commande | Should Be 'wifi-deconnecter|'
+        $script:derniereCommandeDirecte | Should Be 'wifi-deconnecter'
+        Remove-Item $env:OOTA_CONVERSATION -ErrorAction SilentlyContinue; $script:derniereCommandeDirecte = ''
+    }
+    It 'en simulation, la commande directe dit CE qu''elle aurait fait (une seule mention « simulation »)' {
+        $rep = Reponse-Commande-Directe ([pscustomobject]@{ ok = $true; simule = $true; sortie = "(simulation : rien n'a été modifié)" }) 'volume 30'
+        ([regex]::Matches($rep, 'simulation')).Count | Should Be 1
+        $rep | Should Match 'volume 30'
+    }
+    It 'un mail pour quelqu''un d''autre n''est pas tutoyé de force ; la réponse à utilisateur, si' {
+        Est-Redaction-Tiers 'écris-moi un mail pour mon propriétaire, le chauffage ne marche plus' | Should Be $true
+        Est-Redaction-Tiers 'attend dans le mail tu tutoies mon propriétaire, refais le en le vouvoyant' | Should Be $true
+        Est-Redaction-Tiers 'quelle heure est-il ?' | Should Be $false
+        $script:redactionTiers = $true
+        try { Tutoyer 'Je vous contacte pour vous informer.' | Should Be 'Je vous contacte pour vous informer.' } finally { $script:redactionTiers = $false }
+        Tutoyer 'Je vous contacte.' | Should Be 'Je te contacte.'
+    }
+    It 'mots déformés par la dictée : Word, PDF, mon capitaine' {
+        Corriger-Dictee 'mets le dans un ouorde stp' | Should Be 'mets le dans un Word stp'
+        Corriger-Dictee 'en pédéef' | Should Be 'en PDF'
+        Corriger-Dictee 'oui monde capitaine' | Should Be 'oui mon capitaine'
+        Corriger-Dictee "range-les dans l'ordre" | Should Be "range-les dans l'ordre"
+    }
+    It 'un reproche qui redit ce qu''il veut est une demande, pas un simple reproche' {
+        Est-Reproche "c'est pas ce que j'ai demandé, je veux les vraies nouvelles d'aujourd'hui" | Should Be $false
+        Est-Reproche "c'est pas ce que j'ai demandé" | Should Be $true
+    }
+    It 'au revoir : « à plus tard », « …ferme la session, merci et au revoir »' {
+        foreach ($q in 'à plus tard', 'ok merci, à plus tard mon capitaine', "bon c'est tout pour moi, ferme la session, merci et au revoir", 'bonne nuit oota') { Est-Au-Revoir $q | Should Be $true }
+        foreach ($q in 'à plus tard je te demanderai la météo ?', 'au revoir en anglais ça se dit comment ?') { Est-Au-Revoir $q | Should Be $false }
+    }
+    It 'réponse courte à « dis-moi lequel » : elle complète la demande d''avant' {
+        Dit-oOTA "c bon j'ai fini ferme la" 'Mon capitaine, tu veux que je ferme un programme en particulier ? Dis-moi son nom.' 'pc'
+        $historique[1].content = 'Mon capitaine, tu veux que je ferme un programme en particulier ? Dis-moi son nom ?'
+        Reponse-A-Ma-Question 'ben la calculatrice voyons' | Should Match "^c bon j'ai fini ferme la : la calculatrice"
+        Reponse-A-Ma-Question 'ouvre Spotify' | Should BeNullOrEmpty
+        $historique.Clear(); Dit-oOTA 'salut' 'Ça va bien ! Quel est ton plat préféré ?'
+        Reponse-A-Ma-Question 'les pâtes' | Should BeNullOrEmpty
+    }
+    It 'questions sur ce qu''on a amélioré récemment : réponse avec les vraies sources' {
+        Est-Question-Sur-Soi "tu sais faire quoi au juste, et qu'est-ce qu'on a amélioré récemment ?" | Should Be $true
+        Est-Question-Sur-Soi "c'est quoi les nouveautés de Windows 11 ?" | Should Be $false
+    }
+    It 'un document nommé sans extension est trouvé (le projet oOTA compris)' {
+        Mock Localiser { '' }
+        Trouver-Document 'résumer le fichier LISEZ-MOI du projet oOTA' | Should Match 'LISEZ-MOI\.md$'
+    }
+    It 'un document proposé par localiser n''est gardé que si son nom contient le nom demandé (pas « un pdf au hasard »)' {
+        $global:ootaDocAutre = Join-Path $TestDrive 'facture_123.pdf'; 'x' | Set-Content $global:ootaDocAutre
+        $global:ootaDocBon = Join-Path $TestDrive 'Bail-Appart 2026.pdf'; 'x' | Set-Content $global:ootaDocBon
+        Mock Localiser { "MEILLEUR RÉSULTAT : $($global:ootaDocAutre)   (fichier)`nAutres possibilités :`n  [3] $($global:ootaDocBon)  (fichier)" }
+        Trouver-Document 'résume le document Bail-Appart' | Should Be $global:ootaDocBon
+        Trouver-Document 'résume le document Introuvable-zz9.pdf' | Should BeNullOrEmpty
+    }
+    It 'une question (« tu peux fermer oota ? ») ne ferme jamais oOTA' {
+        foreach ($q in 'tu peux fermer oota ?', 'tu peux te fermer ?', 'au revoir ?') { Est-Au-Revoir $q | Should Be $false }
+        Est-Au-Revoir 'tu peux te fermer' | Should Be $true
+    }
+}
+
+Describe 'Actualités, taux de change, capture d''écran : les vraies sources (21/11)' {
+    BeforeEach { $historique.Clear() }
+    It 'tri : actualités du jour -> outil des flux ; « mets à jour » ou une question sur oOTA, non' {
+        foreach ($q in "c'est quoi les infos du jour en France", "je veux les nouvelles d'aujourd'hui", 'donne-moi les actualités sur le football') { (Trier-Rapide $q).sujet | Should Be 'actualites' }
+        foreach ($q in "quelles sont tes nouvelles fonctions ?", 'les actualités de ton projet') { (Trier-Rapide $q).sujet | Should Not Be 'actualites' }
+        Sujet-Actualites 'donne-moi les actualités sur le football' | Should Be 'football'
+        Sujet-Actualites "c'est quoi les infos du jour en France" | Should Be ''
+    }
+    It 'change : montant, monnaies, et suite (« ça fait combien en dollars ? » reprend le montant d''avant)' {
+        $c = Lire-Conversion 'convertis 100 dollars en euros'; "$($c.de) $($c.vers) $($c.montant)" | Should Be 'USD EUR 100'
+        $c = Lire-Conversion 'combien font 2 450 € en livres ?'; "$($c.de) $($c.vers) $($c.montant)" | Should Be 'EUR GBP 2450'
+        $c = Lire-Conversion 'quel est le taux euro dollar ?'; "$($c.de) $($c.vers)" | Should Be 'EUR USD'
+        [void]$historique.Add(@{ role = 'user'; content = 'calcule 18 % de 2450 €' }); [void]$historique.Add(@{ role = 'assistant'; content = 'Mon capitaine, 18 % de 2 450 € = 441 €.' })
+        $c = Lire-Conversion 'et ça fait combien en dollars'; "$($c.de) $($c.vers) $($c.montant)" | Should Be 'EUR USD 441'
+        (Trier-Rapide 'et ça fait combien en dollars').sujet | Should Be 'taux-change'
+    }
+    It 'change : « il date de quand ce taux ? » et « t''es sûre ? » juste après un change reviennent au cours officiel ; sinon, non' {
+        [void]$historique.Add(@{ role = 'user'; content = 'combien en dollars' }); [void]$historique.Add(@{ role = 'assistant'; content = "Mon capitaine, voici le cours officiel :`n- 1 EUR = 1,0990 USD`nTAUX : 1 EUR = 1,0990 USD" })
+        (Lire-Conversion "c'est quel taux que tu as pris, il date de quand").vers | Should Be 'USD'
+        (Lire-Conversion "1,60 ça me paraît énorme t'es sûre ?").de | Should Be 'EUR'
+        $historique.Clear()
+        Lire-Conversion "c'est quel taux d'imposition en France ?" | Should BeNullOrEmpty
+        Lire-Conversion "change le fond d'écran" | Should BeNullOrEmpty
+        Lire-Conversion 'il est quelle heure ?' | Should BeNullOrEmpty
+    }
+    It 'tri : capture d''écran -> outil ; « où sont mes captures » ou « comment faire une capture », non' {
+        foreach ($q in "fait une capture d'écran stp", "prends une capture d'écran de mon écran", 'fais un screenshot') { (Trier-Rapide $q).sujet | Should Be 'capture-ecran' }
+        foreach ($q in "où sont mes captures d'écran ?", "comment on fait une capture d'écran ?") { (Trier-Rapide $q).sujet | Should Not Be 'capture-ecran' }
+    }
+}
+
+# --- 21/11/2026 (suite) : erreurs restantes des sessions de test et du rejeu en simulation ---
+Describe 'Sessions de test du 21/11, suite : le code comprend ce que la phrase dit déjà' {
+    BeforeEach { $historique.Clear(); $script:tache = $null }
+    function Dit-oOTA([string]$q, [string]$rep, [string]$source = '') {
+        [void]$historique.Add(@{ role = 'user'; content = $q }); $e = @{ role = 'assistant'; content = $rep }; if ($source) { $e.source = $source }; [void]$historique.Add($e)
+    }
+    It '« retiens que je… » : le fait est écrit par le code, à la 3e personne, sans modèle' {
+        Fait-Explicite 'retiens que je préfère les réponses courtes' | Should BeExactly "Utilisateur préfère les réponses courtes."
+        Fait-Explicite 'souviens-toi que je ne bois pas de café' | Should BeExactly "Utilisateur ne boit pas de café."
+        Fait-Explicite "note bien que j'ai un chat qui s'appelle Mimi" | Should BeExactly "Utilisateur a un chat qui s'appelle Mimi."
+        Fait-Explicite 'retiens que je veux mes réponses en français' | Should BeExactly "Utilisateur veut ses réponses en français."
+        foreach ($q in 'retiens ça', 'retiens que ça me plaît', 'retiens que mon code PIN est 4821', 'quelle heure est-il') { Fait-Explicite $q | Should BeNullOrEmpty }
+    }
+    It '« installe 7zip et firefox » : une demande par nom ; une seule chose ou un fichier, non' {
+        (Demandes-Multiples 'installe 7zip et firefox') -join ' | ' | Should Be 'installe 7zip | installe firefox'
+        (Demandes-Multiples 'ferme Chrome, Discord et Spotify stp') -join ' | ' | Should Be 'ferme Chrome | ferme Discord | ferme Spotify'
+        foreach ($q in 'installe VLC', 'ouvre le fichier a.txt et b.txt', 'active le wifi et le bluetooth', 'tu peux installer 7zip et firefox ?', 'ouvre Word et écris une lettre') { @(Demandes-Multiples $q).Count | Should Be 0 }
+    }
+    It '« non pas celui-là, firefox ! » après une action : le même verbe avec le bon nom' {
+        Dit-oOTA 'installe 7zip' "(simulation) j'aurais lancé : installer_logiciel Rechercher 7zip" 'pc'
+        Correction-Objet 'non pas celui-là, firefox !' | Should Match '^installe firefox \(l.utilisateur précise'
+        foreach ($q in 'non merci', 'non pas maintenant', 'non', 'non finalement') { Correction-Objet $q | Should BeNullOrEmpty }
+        $historique.Clear(); Dit-oOTA 'salut' 'Salut mon capitaine !'
+        Correction-Objet 'non, firefox' | Should BeNullOrEmpty   # rien fait sur le PC juste avant : pas une correction
+    }
+    It '« ferme-la » juste après « ouvre la calculatrice » : le pronom devient l''objet, et le tri trouve l''outil' {
+        Dit-oOTA 'ouvre la calculatrice' "C'est fait, mon capitaine : la calculatrice est ouverte." 'pc'
+        $r = Pronom-Remplace "c bon j'ai fini ferme-la"
+        $r | Should Match '^ferme la calculatrice \(l.utilisateur précise'
+        (Trier-Rapide $r).fiche | Should Be 'fermer-programme'
+        Pronom-Remplace 'ferme la porte' | Should BeNullOrEmpty
+    }
+    It '« et le nettoyage tu l''as fait ? » : une réponse tirée de la conversation, jamais l''action' {
+        Dit-oOTA 'nettoie mon PC' 'Mon capitaine, je peux libérer 2,3 Go (temporaires, corbeille). Je nettoie ?' 'pc'
+        Reponse-Sur-Le-Passe "et le nettoyage tu l'as fait ?" | Should Match '^Non, mon capitaine, pas encore.*Dis « oui »'
+        $historique.Clear(); Dit-oOTA 'nettoie mon PC' "(simulation) j'aurais lancé : nettoyer_pc nettoyer" 'pc'
+        Reponse-Sur-Le-Passe "tu l'as fait ?" | Should Match 'simulation, rien n.a été modifié'
+        $historique.Clear(); Dit-oOTA 'quelle heure est-il' 'Il est 10 h.'
+        Reponse-Sur-Le-Passe "et le nettoyage tu l'as fait ?" | Should Match "^Non, mon capitaine : je ne l'ai pas fait"
+        foreach ($q in 'nettoie mon PC', "tu as fait quoi hier ?", "tu l'as fait ? (utilisateur a répondu « oui » à ta question)") { Reponse-Sur-Le-Passe $q | Should BeNullOrEmpty }
+    }
+    It 'en simulation, un tour passé à Goose est gardé dans la conversation' {
+        Mock Verifier-Lanceur {}
+        $Simuler = $true
+        Lancer-Goose 'range mon bureau' -Fiche 'aucune' -PourHistorique 'range mon bureau' 6>$null
+        $historique.Count | Should Be 2
+        $historique[0].content | Should Be 'range mon bureau'
+        $historique[1].content | Should Match '^\(simulation\) Goose aurait pris le relais'
+    }
+    It 'tutoiement : « LISEZ-MOI » reste tel quel ; « votre confirmation » devient « ta confirmation »' {
+        Tutoyer 'voici le résumé du fichier LISEZ-MOI du projet, placez-le où vous voulez' | Should BeExactly 'voici le résumé du fichier LISEZ-MOI du projet, place-le où tu veux'
+        Tutoyer 'comme cela nécessite votre confirmation, je vous demande' | Should BeExactly 'comme cela nécessite ta confirmation, je te demande'
+        Tutoyer 'Votre dossier est prêt.' | Should BeExactly 'Ton dossier est prêt.'
+    }
+    It 'change : « ça fait combien en dollars ? » prend le RÉSULTAT d''avant (après « = »), même sans « € »' {
+        Dit-oOTA 'calcule 18 % de 2450 €' 'Mon capitaine, 18 % de 2450 € = **441** (calcul fait par le PC, pas de tête).'
+        $c = Lire-Conversion 'et ça fait combien en dollars ?'; "$($c.de) $($c.vers) $($c.montant)" | Should Be 'EUR USD 441'
+    }
+    It '« Mon capitaine, Rien d''anormal » -> « rien » ; un nom propre garde sa majuscule' {
+        Ajouter-Capitaine "Mon capitaine, Rien d'anormal sur ton disque." | Should BeExactly "Mon capitaine, rien d'anormal sur ton disque."
+        Ajouter-Capitaine 'Mon capitaine, Windows est à jour.' | Should BeExactly 'Mon capitaine, Windows est à jour.'
+    }
+    It '« tu sais faire quoi, en 2 phrases ? » : ses vrais outils comme source, et la longueur demandée' {
+        $f = Faits-Sur-Moi "tu sais faire quoi au juste ? dis-le en 2 phrases"
+        $f | Should Match 'en 2 phrases au plus'
+        $f | Should Match 'parametres windows'
+        $f | Should Match 'source'
+        Faits-Sur-Moi "qu'est-ce qu'on a amélioré récemment ?" | Should Match 'CE QUI A ÉTÉ FAIT SUR TOI'
+        Faits-Sur-Moi "qu'est-ce qu'on a amélioré récemment ?" | Should Match 'en 4 à 8 phrases'
+    }
+    It 'un mail : pas d''offre de l''envoyer (oOTA ne sait pas) ; « [Ton Nom] » est signalé' {
+        Sans-Offre-Impossible 'Tu veux que je l''envoie par email ? ' | Should Match '^Tu peux le copier et l.envoyer depuis ta messagerie'
+        Sans-Offre-Impossible 'Je le transmets à mon assurance dès demain. ' | Should BeExactly 'Je le transmets à mon assurance dès demain. '
+        Note-A-Completer "Cordialement,`n[Ton Nom]" | Should Match 'Remplace les passages entre crochets, comme « \[Ton Nom\] »'
+        Note-A-Completer 'Voici ton code : ```ps1 $a = [ton nom] ```' | Should BeNullOrEmpty
+    }
+}
+Describe 'Suivi des défauts du testeur pour les leçons (idée n°56)' {
+    It 'un défaut vu 2 fois puis absent = débloqué, avec la correction qui l''a réglé ; vu 1 fois = rien' {
+        $script:vusDefauts = $null
+        $script:derniereReponseBrute = 'c1'; Suivre-Defauts ([pscustomobject]@{ statut = 'echec'; details = @('la tête avance de 2 cases par touche', 'score pas affiché') })
+        $script:derniereReponseBrute = 'c2'; Suivre-Defauts ([pscustomobject]@{ statut = 'echec'; details = @('la tête avance de 2 cases par touche') })
+        @($script:defautsDebloques).Count | Should Be 0
+        $script:derniereReponseBrute = 'c3'; Suivre-Defauts ([pscustomobject]@{ statut = 'ok'; details = @() })
+        @($script:defautsDebloques).Count | Should Be 1
+        $script:defautsDebloques[0].defaut | Should Be 'la tête avance de 2 cases par touche'
+        $script:defautsDebloques[0].correction | Should Be 'c3'
+        $script:defautsDebloques[0].fois | Should Be 2
+    }
+}
+Describe 'Ce qui a été fait sur oOTA : titres du journal sans numéros (21/11, banc n20)' {
+    It 'les numéros d''idées et de problèmes sont retirés, le reste du titre gardé' {
+        $ancien = $dossier
+        try {
+            $script:dossier = $TestDrive
+            [IO.File]::WriteAllText((Join-Path $TestDrive 'JOURNAL_DU_PROJET.md'), "x`n<!-- NOUVELLES ENTRÉES CI-DESSOUS -->`n### 21/11/2026 (nuit) : erreurs corrigées à la cause, n°137 à 145 ; capacités de bureau n°57, 58, 59`n### 20/11/2026 : icônes du logo (problème n°133)`n", (New-Object Text.UTF8Encoding $true))
+            $e = Evolutions-Recentes 5
+            $e | Should Match '- 21/11/2026 \(nuit\) : erreurs corrigées à la cause'
+            $e | Should Not Match 'n°'
+            $e | Should Match '- 20/11/2026 : icônes du logo'
+        } finally { $script:dossier = $ancien }
+    }
+}
+Describe 'Commandes : menu « ! », suggestion, aide (21/11/2026)' {
+    It 'le menu se réduit pendant la frappe ; « ! » seul = toutes les commandes' {
+        @(Filtrer-Commandes '!ex' | ForEach-Object { $_.c }) -join ',' | Should Be '!expert'
+        @(Filtrer-Commandes '!').Count | Should Be $commandesOota.Count
+        @(Filtrer-Commandes '!nou' | ForEach-Object { $_.c }) -join ',' | Should Be 'nouveau'
+        @(Filtrer-Commandes '!zzz').Count | Should Be 0
+    }
+    It 'la suggestion suit le tri rapide, sans modèle, et donne la commande qui correspond' {
+        $s = Suggestion-Pour "c'est quoi la météo demain à Lyon"; $s.libelle | Should Be 'Internet'; $s.cmd | Should Be '!web'
+        (Suggestion-Pour 'corrige mon jeu du serpent').cmd | Should Be '!expert'
+        $s = Suggestion-Pour 'imprime facture.pdf'; $s.libelle | Should Match "outil d'oOTA : imprimante"; $s.cmd | Should Be ''
+        (Suggestion-Pour 'désactive le wifi').libelle | Should Match 'commande directe'
+        (Suggestion-Pour 'quelle heure est-il ?').libelle | Should Be 'heure exacte du PC'
+        Suggestion-Pour 'abc' | Should Be $null
+        Suggestion-Pour '!expert corrige mon code' | Should Be $null
+    }
+    It 'le menu : seul le choix sélectionné montre son explication ; l''aide des touches en bas' {
+        $l = @(Lignes-Menu @(Filtrer-Commandes '!') 1 120 | ForEach-Object { $_ -replace '\x1b\[[0-9;]*m', '' })
+        $l[1] | Should Match '▸ !expert .*un spécialiste'
+        $l[0] | Should Not Match 'Réponse directe et rapide'
+        $l[-1] | Should Match 'Tab compléter'
+    }
+    It 'l''aide F1 range toutes les commandes par groupe, avec une explication chacune' {
+        $a = Texte-Aide
+        foreach ($g in 'Qui répond', 'Mémoire', 'Voix', 'oOTA', 'Touches') { $a | Should Match "(?m)^  $g$" }
+        foreach ($c in $commandesOota) { $a | Should Match ([regex]::Escape($c.c)) }
+    }
+}
+Describe 'Chaînes de commandes : toute combinaison, oOTA choisit l''ordre (21/11/2026)' {
+    Mock Etape-Parcours { }
+    Mock Sujet-Expert { 'explication' }
+    function Libelle([string]$q) { $script:historique = New-Object System.Collections.ArrayList; $script:tache = $null; $Test = $true; ((Traiter-Demande $q 6>&1 | ForEach-Object { "$_" }) -join "`n") }
+    It 'l''ordre : ceux qui cherchent, puis ceux qui répondent (du plus rapide au plus poussé), puis le conseil' {
+        (@(Ordre-Chaine @('!conseil', '!expert', '!web', '!docs')) | ForEach-Object { $_.cmd }) -join ' ' | Should Be '!web !docs !expert !conseil'
+        (@(Ordre-Chaine @('!expert', '!simple')) | ForEach-Object { $_.cmd }) -join ' ' | Should Be '!simple !expert'
+        (@(Ordre-Chaine @('!expert', '!goose')) | ForEach-Object { $_.cmd }) -join ' ' | Should Be '!goose !expert'
+        (@(Ordre-Chaine @('!web', '!docs')) | ForEach-Object { $_.cmd }) -join ' ' | Should Be '!web !docs !simple'   # personne pour répondre : le 8B écrit
+    }
+    It 'plusieurs commandes = une chaîne annoncée avec son ordre ; une seule = comme avant' {
+        Libelle '!expert !web quelle est la dernière version de Python ?' | Should Match "Chaîne de 2 étapes, ordre choisi par oOTA : 1\. Internet → 2\. l'expert"
+        Libelle '!conseil !simple !modele qwen3:14b faut-il un SSD ?' | Should Match '1\. réponse directe → 2\. le modèle qwen3:14b → 3\. le conseil'
+        Libelle '!expert explique la photosynthèse' | Should Not Match 'Chaîne'
+    }
+    It 'la suggestion grise montre l''ordre de la chaîne' {
+        (Suggestion-Pour '!conseil !expert !web quel PC acheter ?').libelle | Should Be "Internet → l'expert → le conseil des IA"
+    }
+    It 'infos récentes : l''expert choisi par oOTA cherche d''abord sur Internet ; pas pour du code, ni « le dernier roi »' {
+        foreach ($q in 'quel langage apprendre en 2026 ?', 'compare les derniers modèles de iPhone', 'quel est le prix actuel du bitcoin') { "$q -> $(Besoin-Recent $q 'explication')" | Should Be "$q -> True" }
+        foreach ($q in 'explique la photosynthèse', 'explique le dernier roi de France') { "$q -> $(Besoin-Recent $q 'explication')" | Should Be "$q -> False" }
+        Besoin-Recent 'corrige mon code de 2026' 'code' | Should Be $false
+    }
+    It 'une étape qui recopie la précédente est repérée' {
+        Ressemblance 'Python est idéal pour débuter, JavaScript pour le web' 'Python est idéal pour débuter, JavaScript pour le web.' | Should Be 1
+        (Ressemblance 'Python est idéal pour débuter' 'Rust apporte la sécurité mémoire sans ramasse-miettes') -lt 0.5 | Should Be $true
+    }
+    It 'saisie : les commandes déjà en tête sont relues, et le menu « Qui répond ? » a des cases' {
+        @(Commandes-En-Tete '!expert !web ma question') -join ',' | Should Be '!expert,!web'
+        $l = @(Lignes-Menu @($commandesOota | Where-Object { $_.g -eq 'Qui répond' }) 2 120 'Qui répond ?' -Cases -coches @('!expert', '!web') | ForEach-Object { $_ -replace '\x1b\[[0-9;]*m', '' })
+        ($l -join "`n") | Should Match '\[x\] !expert'
+        $l[-1] | Should Match 'Espace cocher'
+    }
+}
+Describe 'Conversation « !conseil GTA VI » (21/11/2026) : affichage, réponse, Ctrl+C' {
+    It 'un autre script lancé par oOTA écrit normalement (pas de « ◉✗◉!◉✗◉✓ » entre les lettres)' {
+        $s = Join-Path $TestDrive 'enfant.ps1'; [IO.File]::WriteAllText($s, 'Write-Host ("`r  Tour 1 ... {0:N0} s " -f 3) -NoNewline; Write-Host "fin"', (New-Object Text.UTF8Encoding $true))
+        $o = (& $s 6>&1 | Out-String)
+        $o | Should Match 'Tour 1 \.\.\. 3 s'
+        $o | Should Not Match '◉✗'
+    }
+    It 'réponse du conseil : sans les coulisses du débat ni promesse, tutoyée, paragraphes gardés' {
+        $t = "Mon capitaine, voici ma réponse finale en synthèse :`n`nC'est un grand jeu. Il sort sur console.`n`nJe ne suis pas d'accord avec la version A. La version B a raison.`n`nJe lance une recherche sur Internet. Dites-moi ce que vous avez vu."
+        $r = Nettoyer-Conseil $t
+        $r | Should Not Match 'version|Je lance|synthèse'
+        $r | Should Match "C'est un grand jeu\. Il sort sur console\.`n`nDis-moi ce que tu as vu\."
+    }
+    It 'Tutoyer : impératifs irréguliers' { Tutoyer 'Dites-moi ce que vous voulez. Faites-le.' | Should Be 'Dis-moi ce que tu veux. Fais-le.' }
+    It 'Ctrl+C : reconnu comme touche ; deux fois en moins de 2 s = fermer' {
+        Est-CtrlC ([pscustomobject]@{ KeyChar = [char]3; Key = 'C'; Modifiers = [ConsoleModifiers]::Control }) | Should Be $true
+        Est-CtrlC ([pscustomobject]@{ KeyChar = [char]'c'; Key = 'C'; Modifiers = [ConsoleModifiers]0 }) | Should Be $false
+        $script:dernierCtrlC = $null
+        Ctrl-C-Pour-Quitter | Should Be $false
+        Ctrl-C-Pour-Quitter | Should Be $true
+    }
+}
+# Bilan du soir du 21/11/2026 : « GTA 6 n'est pas encore sorti, car le jeu ne sortira que fin 2025 » -> « tu as raison ».
+# Le modèle ne compare pas lui-même une date à aujourd'hui : le code le fait et le lui signale (Note-Date-Passee).
+Describe 'Une date déjà passée dite « à venir » est signalée au modèle (bilan du 21/11)' {
+    $auj = [datetime]'2026-11-21'
+    It 'la phrase réelle : « fin 2025 » est signalé comme déjà passé, avec la date du jour' {
+        $n = Note-Date-Passee "GTA 6 n'est pas encore sorti, car le jeu ne sortira que fin 2025." $auj
+        $n | Should Match '« fin 2025 » est donc déjà passé'
+        $n | Should Match '21 novembre 2026'
+        $n | Should Match 'par politesse'
+    }
+    It 'un mois déjà passé de l''année en cours compte aussi (« prévu pour mars 2026 »)' {
+        Note-Date-Passee 'le film est prévu pour mars 2026' $auj | Should Match 'mars 2026'
+    }
+    It 'une date à venir, ou une date passée dite au passé, ne déclenche rien' {
+        Note-Date-Passee 'il sortira en 2027' $auj | Should Be ''
+        Note-Date-Passee 'la sortie est prévue en décembre 2026' $auj | Should Be ''
+        Note-Date-Passee 'je suis né en 1990' $auj | Should Be ''
+        Note-Date-Passee 'Paris a eu les JO en 2024' $auj | Should Be ''
+    }
+    It 'Ajouter-Fin met la note à la fin du dernier message, sans toucher l''historique' {
+        $h = @(@{ role = 'system'; content = 's' }, @{ role = 'user'; content = 'q' })
+        $r = Ajouter-Fin $h 'NOTE'
+        $r[-1].content | Should Be "q`n`nNOTE"
+        $h[-1].content | Should Be 'q'
+        (Ajouter-Fin $h '')[-1].content | Should Be 'q'
+    }
+    It 'les réponses directes (bavardage, 8B, reprise après le juge) reçoivent la note' {
+        $src = [IO.File]::ReadAllText((Join-Path $projet 'assistant.ps1'))
+        ([regex]::Matches($src, 'Ajouter-Fin \(Avec-Style [^\n]+\$noteDate')).Count | Should Be 3
+    }
+    It 'le principe est dans la règle des réponses sans outil' { $regleSansOutil | Should Match 'ne confirme pas non plus ceux de l.utilisateur par politesse' }
+    It 'le conseil (agents et juge) reçoit la date du jour' {
+        $c = [IO.File]::ReadAllText((Join-Path $projet 'conseil.ps1'))
+        $c | Should Match '\$regle = "\$aujourdhui '
+        $c | Should Match '\$sysJ = "\$identite`n`n\$aujourdhui'
+    }
+}
+# Bilan du soir du 21/11/2026 : après les titres du jour, « et le premier là sur lyon tu peux m'en dire plus » -> l'histoire de Lyon (Goose,
+# de mémoire). Element-De-Liste relie « le premier » / « l'article sur … » à l'élément de la liste qu'oOTA vient de donner.
+Describe 'Un élément désigné dans la liste qu''oOTA vient de donner (bilan du 21/11)' {
+    $news = "Mon capitaine, voici les titres du jour, lus à l'instant (rien d'inventé) :`nLe samedi 21 novembre 2026 (titres lus à l'instant) :`n- [franceinfo, 10:51] `"Je vais aller brûler un cierge`" : à Lyon, les commerçants de la place Bellecour s'inquiètent`n- [20 Minutes, 06:17] Présidentielle 2027 : la primaire patine`n- [Le Monde, 06:00] Mobilisation lycéenne : les complicités introuvables`nDis-moi si tu veux le détail d'un titre."
+    function Avec-Liste([string]$texte) { $h = New-Object System.Collections.ArrayList; [void]$h.Add(@{ role = 'user'; content = 'les infos' }); [void]$h.Add(@{ role = 'assistant'; content = $texte; source = 'pc' }); $script:historique = $h }
+    It 'la phrase réelle : le titre n°1 exact, cherché sur Internet (!web)' {
+        Avec-Liste $news
+        $r = Element-De-Liste "et le premier la sur lyon tu peux m'en dire plus c'est quoi l'histoire"
+        $r | Should Match '^!web '
+        $r | Should Match 'place Bellecour'
+        $r | Should Match 'titre n°1'
+    }
+    It 'par les mots (« l''article sur la place bellecour »), par le rang (« le 2e », « le dernier »)' {
+        Avec-Liste $news
+        Element-De-Liste "je te parle de l'article sur la place bellecour avec les commerçants" | Should Match 'titre n°1'
+        Element-De-Liste 'et le 2e ?' | Should Match 'Présidentielle 2027'
+        Element-De-Liste 'le dernier stp' | Should Match 'Mobilisation lycéenne'
+    }
+    It 'pas de faux lien : « le premier ministre », un ordre (« supprime le premier »), une autre question' {
+        Avec-Liste $news
+        Element-De-Liste 'et le premier ministre il a dit quoi ?' | Should BeNullOrEmpty
+        Element-De-Liste 'supprime le premier' | Should BeNullOrEmpty
+        Element-De-Liste 'pourquoi le ciel est bleu ?' | Should BeNullOrEmpty
+    }
+    It 'une liste ordinaire (numérotée) : l''élément est repris, sans Internet imposé' {
+        Avec-Liste "Mon capitaine :`n1. Inception`n2. Interstellar`n3. Amélie Poulain"
+        $r = Element-De-Liste 'parle-moi du troisième'
+        $r | Should Match '« Amélie Poulain »'
+        $r | Should Not Match '^!web'
+    }
+    It 'branché avant le tri, après les autres compléments' {
+        [IO.File]::ReadAllText((Join-Path $projet 'assistant.ps1')) | Should Match 'if \(-not \$complete\) \{ \$complete = Element-De-Liste \$q \}'
     }
 }

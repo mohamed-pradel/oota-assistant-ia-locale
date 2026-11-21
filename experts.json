@@ -4,7 +4,7 @@
   "experts": {
     "code":        { "libelle": "Code, script, programmation",           "modele": "phi4:14b",        "remplacant": "qwen3:14b", "modif": "qwen3:8b-q3", "_modif": "13/11/2026 : pour CORRIGER une page qui existe (mode modification), le 8B compressé fait les 3 premières réponses, puis phi4 (modele) reprend. Banc de code (6 pages cassées réelles) : équipe 5/6 en 50 min ; phi4 seul 3/6 en 76 min ; 8B compressé seul 3/6 en 11 min ; qwen2.5-coder 1/6 en 43 min.", "think": false, "num_predict": 2800, "_mesure": "12/11/2026 : 1100 coupait les pages HTML (jeu du serpent tronqué au milieu du script) ; 11/11/2026 : phi4 2/2 codes testés réussis (≈225 s), qwen3:14b 1/2 (≈160 s)" },
     "maths":       { "libelle": "Maths, logique, raisonnement pas à pas", "modele": "deepseek-r1:14b", "think": false, "num_predict": 1400, "_mesure": "11/11/2026 : problème des trains juste (16 h 10) en ≈300 s sans réflexion ; avec réflexion bien plus long" },
-    "redaction":   { "libelle": "Rédaction, résumé, texte long",          "modele": "gemma4:12b",      "think": false, "num_predict": 900 },
+    "redaction":   { "libelle": "Rédaction, résumé, texte long",          "modele": "gemma4:12b",      "think": false, "num_predict": 900, "attente": "10 s à 1 min", "_mesure": "21/11/2026 (banc-specialistes) : reformuler / corriger les fautes : gemma4 mieux que le 8B 2 fois sur 2, en 9 à 22 s (+19 s de chargement la 1re fois) ; traduction : égalité" },
     "explication": { "libelle": "Explication approfondie, avis argumenté","modele": "qwen3:14b",       "think": false, "num_predict": 800, "_mesure": "11/11/2026 : 1 400 tokens = 489 s, trop long ; limité à ~300 mots" }
   }
 }

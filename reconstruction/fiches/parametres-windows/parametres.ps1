@@ -110,6 +110,16 @@ function Radios {
     [void](& $script:attendre ([Windows.Devices.Radios.Radio]::RequestAccessAsync()) ([Windows.Devices.Radios.RadioAccessStatus]))
     & $script:attendre ([Windows.Devices.Radios.Radio]::GetRadiosAsync()) ([System.Collections.Generic.IReadOnlyList[Windows.Devices.Radios.Radio]])
 }
+# --- Wi-Fi : état réel de la connexion (netsh, sans droits admin ; Windows en français ou en anglais)
+$dernierWifi = Join-Path $env:LOCALAPPDATA 'oOTA\dernier-wifi.txt'
+function Wifi-Etat {
+    $l = @(netsh wlan show interfaces)
+    $etat = (@($l | Where-Object { $_ -match '^\s*(État|Etat|State)\s*:' }) | Select-Object -First 1) -replace '^[^:]*:\s*', ''
+    $ssid = (@($l | Where-Object { $_ -match '^\s*SSID\s*:' }) | Select-Object -First 1) -replace '^[^:]*:\s*', ''
+    [pscustomobject]@{ connecte = ("$etat".Trim() -match '^(connecté|connecte|connected)$'); etat = "$etat".Trim(); ssid = "$ssid".Trim() }
+}
+function Wifi-Profils { @(netsh wlan show profiles | Where-Object { $_ -match '^\s*(Profil|All User Profile|User Profile).*:\s*\S' } | ForEach-Object { ($_ -replace '^[^:]*:\s*', '').Trim() }) }
+function Wifi-Visibles { @(netsh wlan show networks | Where-Object { $_ -match '^\s*SSID\s+\d+\s*:' } | ForEach-Object { ($_ -replace '^[^:]*:\s*', '').Trim() } | Where-Object { $_ }) }
 function Radio($genre, $valeur) {
     $liste = @(Radios) | Where-Object { "$($_.Kind)" -eq $genre }
     if (-not $liste) { throw "Aucune radio $genre trouvée sur ce PC." }
@@ -270,17 +280,48 @@ switch -regex ($Action.ToLower()) {
   '^redemarrer-explorateur$' { Stop-Process -Name explorer -Force; Start-Sleep 2; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }; "OK : Explorateur Windows redémarré." }
 
   '^bluetooth$'  { Radio 'Bluetooth' $Valeur }
-  '^wifi$'       { Radio 'WiFi' $Valeur }
+  '^wifi$'       {   # carte Wi-Fi allumée / éteinte ; l'état dit AUSSI si le PC est connecté (19:39 : « WiFi : On » laissait croire que tout allait bien)
+    Radio 'WiFi' $Valeur
+    $e = Wifi-Etat; "Connexion : $(if ($e.connecte) { "connecté à « $($e.ssid) »" } else { 'pas connecté à un réseau (pour se reconnecter : wifi-connecter)' })"
+  }
   '^(point-acces|point-d-acces|hotspot|partage-connexion)$' { PointAcces $Valeur }
   '^mode-avion$' {
     if (-not $Valeur -or $Valeur -eq 'etat') { @(Radios) | ForEach-Object { "$($_.Kind) : $($_.State)" }; break }
     $cible = if (OnOff $Valeur) { 'Off' } else { 'On' }   # mode avion ON = radios OFF
     foreach ($r in @(Radios)) { [void](& $script:attendre ($r.SetStateAsync($cible)) ([Windows.Devices.Radios.RadioAccessStatus])) }
-    Start-Sleep -Milliseconds 800; "Mode avion $(if ($cible -eq 'Off') { 'activé' } else { 'désactivé' }) :"; @(Radios) | ForEach-Object { "  $($_.Kind) : $($_.State)" }
+    Start-Sleep -Milliseconds 800; $etats = @(Radios) | ForEach-Object { "$($_.Kind) : $($_.State)" }
+    if (@(Radios | Where-Object { "$($_.State)" -ne $cible }).Count) { throw "mode avion pas appliqué à toutes les radios ($($etats -join ', '))" }
+    "Mode avion : -> $(if ($cible -eq 'Off') { 'activé' } else { 'désactivé' }) ($($etats -join ', '))"; "OK : vérifié sur toutes les radios."
   }
-  '^wifi-reseaux$'     { netsh wlan show profiles | Select-String ':\s' | ForEach-Object { $_.Line.Trim() } }
-  '^wifi-connecter$'   { netsh wlan connect name="$Valeur"; Start-Sleep 4; (netsh wlan show interfaces | Select-String 'SSID|État|State' | Select-Object -First 2 | ForEach-Object { $_.Line.Trim() }) }
-  '^wifi-deconnecter$' { netsh wlan disconnect; Start-Sleep 2; (netsh wlan show interfaces | Select-String 'État|State' | Select-Object -First 1).Line.Trim() }
+  '^wifi-reseaux$'     { "Réseaux Wi-Fi enregistrés : $((Wifi-Profils) -join ', ')"; $e = Wifi-Etat; "Maintenant : $(if ($e.connecte) { "connecté à « $($e.ssid) »" } else { 'pas connecté' })" }
+  # 20/11/2026 (l'utilisateur : « réactive la connexion » -> « Il n'existe aucun profil «  » », puis « le Wi-Fi est réactivé, c'est réussi », faux) :
+  # sans nom, l'outil ne savait pas où se reconnecter et ne vérifiait rien. Maintenant : on retient le réseau qu'on coupe, on accepte
+  # un bout de nom (« D8C6 »), on allume la carte Wi-Fi si besoin, on attend la connexion et on dit l'état RÉEL (ÉCHEC sinon).
+  '^wifi-connecter$' {
+    $avant = Wifi-Etat
+    if ($avant.connecte -and (-not $Valeur -or $avant.ssid -like "*$Valeur*")) { "Wi-Fi : déjà connecté à « $($avant.ssid) »"; "OK : vérifié, le PC est connecté."; break }
+    $profils = @(Wifi-Profils)
+    $nom = if ($Valeur) { @($profils | Where-Object { $_ -eq $Valeur }) + @($profils | Where-Object { $_ -like "*$Valeur*" }) | Select-Object -First 1 }
+           elseif ((Test-Path $dernierWifi) -and ((Get-Content $dernierWifi -Raw -Encoding UTF8).Trim() -in $profils)) { (Get-Content $dernierWifi -Raw -Encoding UTF8).Trim() }
+           else { @(Wifi-Visibles) | Where-Object { $_ -in $profils } | Select-Object -First 1 }
+    if (-not $nom) { throw "aucun réseau Wi-Fi enregistré ne correspond$(if ($Valeur) { " à « $Valeur »" }) (réseaux enregistrés : $($profils -join ', '))" }
+    try { if (@(Radios | Where-Object { "$($_.Kind)" -eq 'WiFi' -and "$($_.State)" -ne 'On' }).Count) { [void](Radio 'WiFi' 'on'); Start-Sleep 2 } } catch {}
+    netsh wlan connect name="$nom" | Out-Null
+    $apres = Wifi-Etat; for ($i = 0; $i -lt 15 -and -not ($apres.connecte -and $apres.ssid -eq $nom); $i++) { Start-Sleep 1; $apres = Wifi-Etat }
+    if (-not $apres.connecte) { throw "toujours pas connecté après 15 s (réseau essayé : « $nom », état : $($apres.etat)). Le réseau est peut-être hors de portée." }
+    "Wi-Fi : $(if ($avant.connecte) { "connecté à « $($avant.ssid) »" } else { 'déconnecté' }) -> connecté à « $($apres.ssid) »"
+    "OK : vérifié, le PC est connecté à « $($apres.ssid) »."
+  }
+  '^wifi-deconnecter$' {
+    $avant = Wifi-Etat
+    if (-not $avant.connecte) { "Wi-Fi : déjà déconnecté"; "OK : vérifié, le PC n'est connecté à aucun réseau Wi-Fi."; break }
+    try { New-Item -ItemType Directory -Force (Split-Path $dernierWifi) | Out-Null; [IO.File]::WriteAllText($dernierWifi, $avant.ssid, (New-Object Text.UTF8Encoding $false)) } catch {}
+    netsh wlan disconnect | Out-Null
+    $apres = Wifi-Etat; for ($i = 0; $i -lt 5 -and $apres.connecte; $i++) { Start-Sleep 1; $apres = Wifi-Etat }
+    if ($apres.connecte) { throw "toujours connecté à « $($apres.ssid) » après 5 s" }
+    "Wi-Fi : connecté à « $($avant.ssid) » -> déconnecté"
+    "OK : vérifié, le PC n'est plus connecté (je me reconnecterai à « $($avant.ssid) » quand tu me le demanderas)."
+  }
 
   '^souris-vitesse$' {
     $sp = 0; [void][NativeW]::SystemParametersInfo(0x70, 0, [ref]$sp, 0); $avant = $sp

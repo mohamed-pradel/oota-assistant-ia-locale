@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+    <!-- Fenêtre oOTA : feuille du logo + les deux bulles (anneau + point) en barre de titre -->
+    <defs>
+        <linearGradient id="l" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#ffefd2"/><stop offset=".55" stop-color="#ffe2b8"/><stop offset="1" stop-color="#00ffe7"/>
+        </linearGradient>
+    </defs>
+    <path d="M6 4H21A8 8 0 0 1 29 12V26A2 2 0 0 1 27 28H11A8 8 0 0 1 3 20V6A2 2 0 0 1 6 4Z" fill="url(#l)" stroke="#1c1a2e" stroke-width="2.2" stroke-linejoin="round"/>
+    <circle cx="8.2" cy="8.6" r="1.6" fill="none" stroke="#1c1a2e" stroke-width="1.5"/>
+    <circle cx="12.4" cy="7.4" r="1.1" fill="#1c1a2e"/>
+    <path d="M9 15l4 3-4 3M16 21.5h6" fill="none" stroke="#1c1a2e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

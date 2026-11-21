@@ -48,8 +48,18 @@ header h1 { margin: 0; font-family: var(--font-display); font-size: 1.6rem; font
 header h1 small { font-weight: 400; color: var(--ink-2); font-size: 1rem; }
 header p { margin: 0; color: var(--ink-2); font-size: 0.9rem; }
 header nav { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
-.lien, button.lien { font: inherit; font-size: 0.85rem; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; text-decoration: none; }
-.lien:hover { border-color: var(--accent); }
+.lien, button.lien { display: inline-flex; align-items: center; gap: 7px; font: inherit; font-size: 0.85rem; font-weight: 700; color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: 999px; padding: 5px 13px 5px 6px; cursor: pointer; text-decoration: none; transition: border-radius .5s cubic-bezier(0.47, -0.45, 0.52, 1.45); }
+.lien:hover { border-color: var(--accent); border-radius: .5rem 1.4rem; }
+/* Icônes dans le style du logo (image\icones\*.svg), sur une pastille crème pour rester lisibles en thème sombre */
+.pastille { display: inline-grid; place-items: center; width: 1.6em; height: 1.6em; border-radius: .3rem .8rem; background: #fffaf1; }
+.pastille img { width: 1.2em; height: 1.2em; }
+.vide img { display: block; width: 72px; height: 72px; margin: 0 auto 12px; animation: flotte 4s ease-in-out infinite; }
+@keyframes flotte { 50% { transform: translateY(-5px) rotate(-4deg); } }
+.pict { width: 1.3em; height: 1.3em; vertical-align: -0.3em; }
+.msg.moi .pict { filter: drop-shadow(0 0 1px #fffaf1); }
+.msg-oota { align-self: flex-start; display: flex; gap: 10px; align-items: flex-start; max-width: 88%; }
+.msg-oota > img { flex: none; width: 30px; height: 30px; margin-top: 4px; }
+.msg-oota .msg { max-width: 100%; }
 #fil { flex: 1; display: flex; flex-direction: column; gap: 14px; padding: 22px 0 12px; }
 .vide { color: var(--ink-3); text-align: center; margin: 40px 0; }
 .vide b { display: block; font-family: var(--font-display); font-size: 1.3rem; color: var(--ink-2); font-weight: 500; margin-bottom: 6px; }
@@ -60,8 +70,9 @@ header nav { margin-left: auto; display: flex; gap: 8px; flex-wrap: wrap; }
 .msg code { font-family: Consolas, monospace; font-size: 0.9em; background: var(--surface-2); padding: 1px 5px; border-radius: 4px; }
 .travail { align-self: flex-start; max-width: 82%; background: var(--surface-2); border: 1px dashed var(--line); border-radius: var(--leaf); padding: 10px 14px; color: var(--ink-2); font-size: 0.9rem; }
 .travail .etat { display: flex; align-items: center; gap: 8px; }
-.point { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); animation: pulse 1.2s infinite; }
-@keyframes pulse { 50% { opacity: 0.25; } }
+/* « oOTA travaille » : le logo cligne de l'œil au lieu d'un simple point */
+.point { width: 22px; height: 22px; animation: cligne 2.4s infinite; }
+@keyframes cligne { 0%, 86%, 100% { transform: scaleY(1); } 92% { transform: scaleY(.15); } }
 details { margin-top: 8px; }
 details summary { cursor: pointer; color: var(--ink-3); font-size: 0.82rem; }
 details pre { max-height: 260px; overflow: auto; font-size: 0.78rem; white-space: pre-wrap; background: var(--surface); padding: 8px; border-radius: 8px; border: 1px solid var(--line); }
@@ -72,7 +83,7 @@ button.envoyer { font: inherit; font-weight: 700; background: var(--accent); col
 button.envoyer:disabled { opacity: 0.45; cursor: wait; }
 .erreur { color: var(--danger); font-size: 0.88rem; text-align: center; }
 @media (max-width: 560px) { header { flex-wrap: wrap; } header nav { margin-left: 0; } .msg, .travail { max-width: 100%; } }
-@media (prefers-reduced-motion: reduce) { .point { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .point, .vide img { animation: none; } }
 </style>
 </head>
 <body>
@@ -84,8 +95,8 @@ button.envoyer:disabled { opacity: 0.45; cursor: wait; }
       <p>Écris à oOTA comme dans sa fenêtre : elle choisit ses outils et agit avec ses garde-fous.</p>
     </div>
     <nav>
-      <a class="lien" href="/">Tableau de bord</a>
-      <button class="lien" id="oublier" type="button" title="Commencer une nouvelle conversation (oOTA oublie cette discussion-ci)">Nouvelle discussion</button>
+      <a class="lien" href="/"><span class="pastille"><img src="/icones/tableau.svg" alt=""></span>Tableau de bord</a>
+      <button class="lien" id="oublier" type="button" title="Commencer une nouvelle conversation (oOTA oublie cette discussion-ci)"><span class="pastille"><img src="/icones/nouveau.svg" alt=""></span>Nouvelle discussion</button>
     </nav>
   </header>
   <main id="fil" aria-live="polite"></main>
@@ -100,8 +111,11 @@ const fil = document.getElementById('fil'), texte = document.getElementById('tex
 let dernierRendu = '';
 
 function echapper(t) { return t.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c])); }
+// Les émojis courants des réponses deviennent les icônes d'oOTA (même style que le logo)
+const ICONES = [[/✅|✔️?|☑️?/g, 'ok'], [/⚠️?/g, 'attention'], [/❌|✖️?|✘/g, 'erreur'], [/💬/g, 'discussion'], [/📊|📈/g, 'tableau'], [/🔧|🛠️?/g, 'goose'], [/🧠|🤖|👁️?/g, 'modeles']];
+function iconiser(h) { for (const [re, nom] of ICONES) h = h.replace(re, `<img class="pict" src="/icones/${nom}.svg" alt="">`); return h; }
 function miseEnForme(t) {   // un peu de Markdown : **gras** et `code`
-  return echapper(t).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`\n]+)`/g, '<code>$1</code>');
+  return iconiser(echapper(t).replace(/\*\*([^*\n]+)\*\*/g, '<strong>$1</strong>').replace(/`([^`\n]+)`/g, '<code>$1</code>'));
 }
 // Lignes de travail d'oOTA (sortie de sa fenêtre) : on garde celles qui disent ce qu'elle fait
 function etapes(sortie) {
@@ -112,14 +126,16 @@ function rendre(etat) {
   const cle = JSON.stringify([messages.length, t && t.id, t && t.fini, t && t.secondes, t && t.sortie.length]);
   if (cle === dernierRendu) return; dernierRendu = cle;
   let html = '';
-  if (!messages.length && !t) html = '<div class="vide"><b>Bonjour, mon capitaine.</b>Pose une question ou demande une action sur le PC.</div>';
-  for (const m of messages) html += `<div class="msg ${m.role === 'user' ? 'moi' : 'oota'}">${miseEnForme(m.texte || '')}</div>`;
+  if (!messages.length && !t) html = '<div class="vide"><img src="/logo.svg" alt=""><b>Bonjour, mon capitaine.</b>Pose une question ou demande une action sur le PC.</div>';
+  for (const m of messages) html += m.role === 'user'
+    ? `<div class="msg moi">${miseEnForme(m.texte || '')}</div>`
+    : `<div class="msg-oota"><img src="/logo.svg" alt=""><div class="msg oota">${miseEnForme(m.texte || '')}</div></div>`;
   if (t && !t.fini) {
     const derniereQ = messages.filter(m => m.role === 'user').slice(-1)[0];
     if (!derniereQ || derniereQ.texte !== t.texte) html += `<div class="msg moi">${miseEnForme(t.texte)}</div>`;
     const ets = etapes(t.sortie);
-    html += `<div class="travail"><div class="etat"><span class="point"></span>oOTA travaille… ${t.secondes} s</div>` +
-            (ets.length ? `<div>${ets.map(echapper).join('<br>')}</div>` : '') +
+    html += `<div class="travail"><div class="etat"><img class="point" src="/logo.svg" alt="" style="animation-delay:-${((Date.now() / 1000) % 2.4).toFixed(2)}s">oOTA travaille… ${t.secondes} s</div>` +
+            (ets.length ? `<div>${ets.map(l => iconiser(echapper(l))).join('<br>')}</div>` : '') +
             `<details><summary>tout voir</summary><pre>${echapper(t.sortie.slice(-6000))}</pre></details></div>`;
   }
   fil.innerHTML = html;
