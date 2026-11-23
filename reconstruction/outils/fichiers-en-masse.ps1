@@ -20,12 +20,15 @@ New-Item -ItemType Directory -Force $etat | Out-Null
 $fPlan = Join-Path $etat 'plan.json'; $fDernier = Join-Path $etat 'derniere-operation.json'
 $racine = Split-Path $PSScriptRoot
 $u = $env:USERPROFILE
-$Action = $Action.ToLower().Trim(); $Operation = ($Operation.ToLower().Trim() -replace 'é', 'e')
+# Téléchargements : l'emplacement choisi dans Windows (il peut être sur un autre disque, ex. D:\Téléchargements depuis le 22/11/2026)
+$dl = try { [Environment]::ExpandEnvironmentVariables((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction Stop).'{374DE290-123F-4565-9164-39C4925E467B}') } catch { '' }
+if (-not $dl -or -not (Test-Path -LiteralPath $dl)) { $dl = "$u\Downloads" }
+$Action =$Action.ToLower().Trim(); $Operation = ($Operation.ToLower().Trim() -replace 'é', 'e')
 function Ecrire-Json($obj, $f) { [IO.File]::WriteAllText($f, ($obj | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $false)) }
 function Lire-Json($f) { if (Test-Path -LiteralPath $f) { [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json } }
 
 # Dossier : noms courants (Images, Téléchargements…), chemin complet, chemin relatif à un nom courant (« Documents\Factures »), puis localiser.ps1
-$connus = [ordered]@{ '^(telechargements?|downloads?)$' = "$u\Downloads"; '^(images?|photos?|pictures?)$' = "$u\Pictures"; '^(bureau|desktop)$' = "$u\Desktop"
+$connus = [ordered]@{ '^(telechargements?|downloads?)$' = $dl; '^(images?|photos?|pictures?)$' = "$u\Pictures"; '^(bureau|desktop)$' = "$u\Desktop"
     '^(documents?)$' = "$u\Documents"; '^(videos?)$' = "$u\Videos"; '^(musiques?|music)$' = "$u\Music"; '^((projet )?oota)$' = $racine }
 function Sans-Accents([string]$s) { ($s.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '').ToLower() }
 function Chemin-Connu([string]$d) {
@@ -39,7 +42,7 @@ function Trouver-Dossier([string]$d) {
     if (-not $d) { return $null }
     $c = Chemin-Connu $d; if ($c -and (Test-Path -LiteralPath $c -PathType Container)) { return $c }
     if (Test-Path -LiteralPath $d -PathType Container) { return (Resolve-Path -LiteralPath $d).Path }
-    $loc = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'localiser.ps1') -Quoi $d 2>$null | Out-String)
+    $loc = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'localiser.ps1') -Quoi $d -Rapide 2>$null | Out-String)
     if ($loc -match 'MEILLEUR RÉSULTAT : (.+?)\s+\(dossier') { return $Matches[1].Trim() }
     return $null
 }
@@ -112,7 +115,7 @@ if ($Operation -eq 'compresser') {
 if ($Operation -eq 'decompresser') {
     $zipF = if (Test-Path -LiteralPath $p.source -PathType Leaf) { (Resolve-Path -LiteralPath $p.source).Path } else { $null }
     if (-not $zipF) {
-        $cand = @(foreach ($d in "$u\Downloads", "$u\Desktop", "$u\Documents") { Get-ChildItem -LiteralPath $d -Filter *.zip -File -Recurse -Depth 2 -ErrorAction SilentlyContinue })
+        $cand = @(foreach ($d in $dl, "$u\Desktop", "$u\Documents") { Get-ChildItem -LiteralPath $d -Filter *.zip -File -Recurse -Depth 2 -ErrorAction SilentlyContinue })
         $nom = (Sans-Accents ($p.source -replace '\.zip$', '')).Trim()
         $cand = @($cand | Where-Object { -not $nom -or $nom -match '^(le |mon )?(dernier|zip)' -or (Sans-Accents $_.BaseName) -like "*$nom*" } | Sort-Object LastWriteTime -Descending)
         if (-not $cand.Count) { "ÉCHEC : je ne trouve pas le zip « $($p.source) » (Téléchargements, Bureau, Documents). Donne son nom exact ou son chemin complet."; exit 1 }
@@ -200,12 +203,15 @@ $etapes = @(); $pris = New-Object 'System.Collections.Generic.HashSet[string]'
 if ($Operation -eq 'renommer') {
     $m = $p.cible
     if (-not $m) { "ÉCHEC : dis comment les renommer (ex. « Vacances 2024 », « remplacer:IMG_=>Photo_ », « date », « prefixe:2024 »)."; exit 1 }
+    # 23/11/2026 (n°214) : « remplacer:2026-11-22 = » (le 4B oublie le « > ») veut dire « remplacer:2026-11-22 => » (enlever ce morceau)
+    $m = $m -replace '^\s*(renommer|deplacer|déplacer|cible)\s*[:=]\s*', ''   # n°215 : « renommer:remplacer:… » (le 4B répète l'opération) -> « remplacer:… »
+    if ($m -match '^remplacer:([^=]+?)\s*=(?!>)\s*(.*)$') { $m = "remplacer:$($Matches[1])=>$($Matches[2])" }
     $largeur = [math]::Max(3, "$($fichiers.Count)".Length); $i = 0
     $liberes = New-Object 'System.Collections.Generic.HashSet[string]'; foreach ($f in $fichiers) { [void]$liberes.Add($f.FullName.ToLower()) }
     foreach ($f in $fichiers) {
         $i++; $b = $f.BaseName; $e = $f.Extension
         $nouveau = switch -Regex ($m) {
-            '^(remplacer:)?(.+?)\s*=>\s*(.*)$' { ($b.Replace($Matches[2], $Matches[3])) + $e; break }
+            '^(remplacer:)?(.+?)\s*=>\s*(.*)$' { (($b.Replace($Matches[2], $Matches[3])).Trim() -replace '\s{2,}', ' ') + $e; break }   # n°214 : « 2026-11-22 note 1 » sans la date = « note 1 », pas « ␣note 1 »
             '^prefixe:(.+)$' { "$($Matches[1].Trim()) $b$e"; break }
             '^suffixe:(.+)$' { "$b $($Matches[1].Trim())$e"; break }
             '^date$' { "$($f.LastWriteTime.ToString('yyyy-MM-dd')) $b$e"; break }

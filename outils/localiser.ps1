@@ -17,7 +17,7 @@
 #   localiser.ps1 -Apprendre "texte avec C:\chemins et https://liens"          -> retient tous les chemins / liens qui existent
 #   localiser.ps1 -Liste                                  -> affiche le carnet
 param([string]$Quoi, [switch]$Web, [switch]$Retenir, [string]$Chemin, [string]$Nom, [string]$Apprendre, [switch]$Liste,
-      [int]$Max = 8, [switch]$SansRetenir, [switch]$Indexer, [switch]$Ouvrir, [string]$Action = 'trouver')
+      [int]$Max = 8, [switch]$SansRetenir, [switch]$Indexer, [switch]$Ouvrir, [string]$Action = 'trouver', [switch]$Rapide)
 if ($Action -eq 'ouvrir') { $Ouvrir = $true }
 
 $ErrorActionPreference = 'Stop'
@@ -119,6 +119,9 @@ function Ajouter-Lieu([string]$chemin, [string]$nom, [string]$source, [string[]]
     # 21/11/2026 : un fichier d'essai du dossier temporaire avait été retenu « pour toujours » ; ce qui est DANS %TEMP% disparaît au
     # prochain nettoyage : on ne le retient pas (le dossier temporaire lui-même, oui)
     if ($env:TEMP -and $chemin.StartsWith($env:TEMP.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase)) { return $null }
+    # 22/11/2026 : une recherche ratée a retenu « C:\Users\<utilisateur> » avec les mots « ancien, pc… » : ensuite, « mon ancien pc » menait au
+    # dossier utilisateur. Un lieu trop général (racine d'un disque, dossier de l'utilisateur, C:\Users) ne s'apprend pas tout seul.
+    if ($source -notlike 'donné*' -and ($chemin -match '^[A-Za-z]:\\?$' -or $chemin -ieq $env:USERPROFILE.TrimEnd('\') -or $chemin -ieq (Split-Path $env:USERPROFILE))) { return $null }
     $type = Type-De $chemin
     if ($type -eq 'inconnu') { return $null }
     if (-not $nom) { $nom = if ($type -eq 'site') { ([uri]$chemin).Host } else { Split-Path $chemin -Leaf } }
@@ -201,18 +204,56 @@ $cherche = @()
 # 1. carnet des lieux
 # 20/11/2026 : sur un PC neuf (installation depuis GitHub, carnet vide), « projet oOTA » menait à un dossier de Claude : oOTA ne
 # connaissait son propre dossier que si le carnet l'avait retenu. Ses lieux à elle sont maintenant toujours connus, où qu'elle soit installée.
+# 22/11/2026 : Téléchargements, <ancien-PC> et des dossiers du Bureau sont passés de C: à D: ; le carnet gardait les anciens chemins et les
+# ignorait (« déplacé ou supprimé »), donc oOTA ne retrouvait plus des lieux qu'elle connaissait. Un lieu disparu est maintenant cherché
+# au même chemin sur les autres disques (et Téléchargements à son emplacement Windows), puis le carnet est corrigé tout seul.
+$dlWin = try { [Environment]::ExpandEnvironmentVariables((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction Stop).'{374DE290-123F-4565-9164-39C4925E467B}') } catch { '' }
+if (-not $dlWin -or -not (Test-Path -LiteralPath $dlWin)) { $dlWin = Join-Path $env:USERPROFILE 'Downloads' }
+function Retrouver-Deplace([string]$c) {
+    $cands = @()
+    $dlAncien = Join-Path $env:USERPROFILE 'Downloads'
+    if ($c.StartsWith($dlAncien, [StringComparison]::OrdinalIgnoreCase) -and $dlWin -ne $dlAncien) { $cands += $dlWin + $c.Substring($dlAncien.Length) }
+    if ($c -match '^[A-Za-z]:\\(.+)$') { $reste = $Matches[1]; foreach ($d in @(Get-PSDrive -PSProvider FileSystem -ErrorAction SilentlyContinue | Where-Object { $_.Free -ne $null })) { $cands += (Join-Path $d.Root $reste) } }
+    foreach ($x in $cands) { if ($x -and $x -ne $c -and (Test-Path -LiteralPath $x)) { return $x } }
+    return $null
+}
 $lieuxPropres = @(
+    [pscustomobject]@{ nom = "Téléchargements (dossier des téléchargements)"; chemin = $dlWin; type = 'dossier'; mots = @(Mots 'telechargements downloads'); proprietaire = 'utilisateur' },
     [pscustomobject]@{ nom = "oOTA / projet oOTA / dossier d'oOTA / Assistant oOTA"; chemin = $projet; type = 'dossier'; mots = @(Mots 'oota projet assistant dossier'); proprietaire = 'oota' },
     [pscustomobject]@{ nom = "fiches d'oOTA (skills, procédures)"; chemin = (Join-Path $env:USERPROFILE '.agents\skills'); type = 'dossier'; mots = @(Mots 'fiches skills procedures oota'); proprietaire = 'oota' }
 )
-$carnet = @(Lire-Carnet); $cherche += "carnet des lieux ($($carnet.Count))"
-$carnet = @($carnet) + @($lieuxPropres | Where-Object { $c = $_.chemin; -not ($carnet | Where-Object { $_.chemin -eq $c }) })
+$carnetLu = @(Lire-Carnet); $cherche += "carnet des lieux ($($carnetLu.Count))"
+$repares = 0
+foreach ($l in $carnetLu) {
+    # le dossier Téléchargements lui-même a changé d'emplacement dans Windows : le carnet suit (l'ancien peut encore exister)
+    if ($l.chemin -and $l.chemin.TrimEnd('\') -eq (Join-Path $env:USERPROFILE 'Downloads') -and $dlWin -ne (Join-Path $env:USERPROFILE 'Downloads')) { Write-Output "(Téléchargements a changé de place, carnet corrigé : $($l.chemin) -> $dlWin)"; $l.chemin = $dlWin; $repares++; continue }
+    if ($l.type -ne 'site' -and $l.chemin -and -not (Test-Path -LiteralPath $l.chemin)) {
+        $neuf = Retrouver-Deplace $l.chemin
+        if ($neuf) { Write-Output "(lieu déplacé, carnet corrigé : $($l.chemin) -> $neuf)"; $l.chemin = $neuf; $repares++ }
+    }
+}
+if ($repares -and -not $env:OOTA_CARNET_LECTURE_SEULE) { try { Ecrire-Carnet $carnetLu } catch {} }
+$carnet = @($carnetLu) + @($lieuxPropres | Where-Object { $c = $_.chemin; -not ($carnetLu | Where-Object { $_.chemin -eq $c }) })
 foreach ($l in $carnet) {
     $n = Note "$($l.nom) $(@($l.mots) -join ' ') $(Split-Path ([string]$l.chemin) -Leaf)" '' $mots
     if ($n -le 0) { continue }
-    if ($l.type -ne 'site' -and -not (Test-Path -LiteralPath $l.chemin)) { continue }   # déplacé ou supprimé : ignoré
+    if ($l.type -ne 'site' -and -not (Test-Path -LiteralPath $l.chemin)) { continue }   # supprimé (et pas retrouvé ailleurs) : ignoré
     Ajouter-Resultat $l.chemin $l.type ($n + 1.5) 'carnet'                            # déjà trouvé une fois = bonus
+    # 22/11/2026 (test en vrai) : « le dossier <utilisateur> » -> D:\<ancien-PC>\programation (« programmation de <utilisateur> » dans le carnet), pas
+    # D:\<ancien-PC>. Un dossier au-dessus dont le NOM est exactement un mot demandé passe devant.
+    if ($l.type -ne 'site' -and $mots.Count) {
+        $anc = Split-Path ([string]$l.chemin)
+        while ($anc -and $anc.Length -gt 3) {
+            $na = Note (Split-Path $anc -Leaf) '' $mots   # le nom du dossier au-dessus couvre-t-il TOUS les mots demandés ?
+            if ($mots -contains (Ecrase (Split-Path $anc -Leaf)) -and $na -ge $n) { Ajouter-Resultat $anc 'dossier' ($na + 2) 'carnet' }
+            $anc = Split-Path $anc
+        }
+    }
 }
+# 22/11/2026 : « ya quoi dans mon ancien pc » : mesurer-fichiers demandait le lieu et attendait ~70 s (index du disque, carte du PC),
+# alors que le carnet le connaissait (tous les mots trouvés). -Rapide (appel par un autre outil) : un lieu sûr du carnet suffit.
+$carnetSur = $Rapide -and @($resultats | Where-Object { $_.source -eq 'carnet' -and $_.note -ge 11.5 }).Count
+if ($carnetSur) { $cherche += '(lieu sûr dans le carnet : recherche arrêtée là)'; $mots = @() }
 
 # 2. index de recherche Windows (fichiers et dossiers indexés : Bureau, Documents, Téléchargements… ; < 1 s)
 if ($mots.Count) {
@@ -285,7 +326,7 @@ if ($mots.Count) {
 
 # 5. Internet : si on parle d'un site / lien, ou si rien de bon n'a été trouvé sur le PC
 $meilleurLocal = ($resultats | Measure-Object note -Maximum).Maximum
-if ($veutWeb -or -not $meilleurLocal -or $meilleurLocal -lt 4) {
+if (-not $carnetSur -and ($veutWeb -or -not $meilleurLocal -or $meilleurLocal -lt 4)) {
     try {
         $req = if ($veutWeb) { ($Quoi -replace '(?i)\b(va|aller|ouvre|trouve|cherche|donne[- ]moi|le lien( de| du| vers)?|l.adresse( de| du)?)\b', ' ').Trim() } else { $Quoi }
         $w = (& powershell -NoProfile -ExecutionPolicy Bypass -File $rech -Requete $req -Max 5 2>$null | Out-String)
@@ -308,7 +349,14 @@ $veutA = Proprietaire-Texte $Quoi
 foreach ($r in $resultats) {
     $p = if ($r.type -eq 'site') { '' } else { Proprietaire-De $r.chemin $carnet }
     $r | Add-Member -NotePropertyName proprietaire -NotePropertyValue $p -Force
-    if ($veutA -and $p) { if ($p -eq $veutA) { $r.note += 1.5 } else { $r.note -= 5 } }
+    # 22/11/2026 : « mon ancien pc » -> D:\<ancien-PC>\programation (marqué « à l'utilisateur ») passait devant D:\<ancien-PC> (sans
+    # propriétaire noté). Ce qui est sur le PC et n'est pas à oOTA est à l'utilisateur : même bonus pour les deux.
+    $pBonus = if (-not $p -and $r.type -ne 'site' -and $veutA -eq 'utilisateur' -and -not $r.chemin.StartsWith($projet, [StringComparison]::OrdinalIgnoreCase)) { 'utilisateur' } else { $p }
+    if ($veutA -and $pBonus) { if ($pBonus -eq $veutA) { $r.note += 1.5 } else { $r.note -= 5 } }
+}
+# à note égale, le dossier qui CONTIENT l'autre passe devant (« l'ancien PC » plutôt qu'un de ses sous-dossiers qui reprend ces mots)
+foreach ($r in $resultats) {
+    if (@($resultats | Where-Object { $_ -ne $r -and $_.type -eq 'dossier' -and $_.note -ge $r.note -and $r.chemin.StartsWith($_.chemin.TrimEnd('\') + '\', [StringComparison]::OrdinalIgnoreCase) }).Count) { $r.note -= 0.01 }
 }
 function Qui($r) { if ($r.proprietaire -eq 'utilisateur') { ", à l'utilisateur" } elseif ($r.proprietaire -eq 'oota') { ', fait par oOTA' } else { '' } }
 # à note égale : la version la plus RÉCENTE d'abord (13/11 : « ton jeu » ouvrait la version du 12/11, nom plus court, au lieu de la dernière)

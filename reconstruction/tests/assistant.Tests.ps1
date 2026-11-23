@@ -137,7 +137,7 @@ Describe 'Commandes directes : une tâche simple en quelques secondes, sans mod�
         @("Ce n'est pas vrai, tu n'as pas réactivé le Wi-Fi. Merci de bien faire votre travail.", 'wifi-connecter', ''),
         @('En fait, quand je te dis « réactive la connexion », ça veut dire « reconnecte-toi » au wifi qui a le numéro de D8C6.', 'wifi-connecter', 'D8C6'),
         @('reconnecte toi au wifi Bayte_2', 'wifi-connecter', 'Bayte_2'),
-        @('est-ce que je suis connecté ?', 'wifi-reseaux', ''),
+        @('est-ce que je suis connecté ?', 'wifi', 'etat'), @('je suis bien connecté a internet ?', 'wifi', 'etat'),   # n°228 : l'état, pas la liste des réseaux
         @('coupe le son', 'muet', 'on'), @('remets le son', 'muet', 'off'), @('monte le son', 'volume', '+10'), @('mets le son à 30', 'volume', '30'),
         @('active le bluetooth', 'bluetooth', 'on'), @('luminosité à 40', 'luminosite', '40'), @('mets le mode sombre', 'theme', 'sombre')
     )
@@ -322,6 +322,12 @@ Describe 'Question-Autonome (réponse du modèle imposée)' {
         $historique = Nouvel-Historique @(@('user', 'est ce que mon site oota-v2 marche en ce moment ?'), @('assistant', 'Ton site oota-v2 marche, code HTTP 200.'))
         Mock Envoyer { [pscustomobject]@{ message = @{ content = 'lance le site oota-v2' } } }
         Question-Autonome 'ok vas-y lance le' | Should Be 'lance le site oota-v2'
+    }
+    It '22/11 (en vrai) : « et dans mon ancien pc ya quoi comme dossiers ? » n''est pas remplacé par la demande d''avant' {
+        $historique = Nouvel-Historique @(@('user', "c'est quoi les 3 plus gros fichiers dans mes téléchargements ?"), @('assistant', 'Voici les 3 plus gros fichiers dans tes téléchargements : …'))
+        Mock Envoyer { [pscustomobject]@{ message = @{ content = "c'est quoi les 3 plus gros fichiers dans mes téléchargements ?" } } }
+        Question-Autonome 'et dans mon ancien pc ya quoi comme dossiers ?' | Should Be 'et dans mon ancien pc ya quoi comme dossiers ?'
+        Question-Autonome 'et dans mon ancien pc ?' | Should Be 'et dans mon ancien pc ?'   # réécriture qui a perdu le lieu : refusée
     }
     It 'sans conversation, la question reste telle quelle (pas d''appel au modèle)' {
         $historique = Nouvel-Historique @()

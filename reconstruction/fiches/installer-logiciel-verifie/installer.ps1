@@ -14,6 +14,27 @@ $journal = Join-Path $env:LOCALAPPDATA 'oota_installations'
 New-Item -ItemType Directory -Force $journal | Out-Null
 $commun = @('--accept-source-agreements', '--disable-interactivity')
 
+# 22/11/2026 (test en vrai) : WinDirStat demandait « Autoriser cette application ? » (contrôle de compte Windows) : l'installation
+# attendait un clic que personne ne voyait, « -Etat » répondait « EN COURS » pendant des heures, et la désinstallation suivante restait
+# bloquée derrière (Windows fait une installation à la fois). La fenêtre d'autorisation (consent.exe) se voit : on le dit.
+function Attente-Autorisation {
+    $c = @(Get-Process consent -ErrorAction SilentlyContinue)
+    if (-not $c.Count) { return '' }
+    $t = ($c | Where-Object { $_.MainWindowTitle } | Select-Object -First 1).MainWindowTitle
+    if ($t) { "« $t »" } else { "« Contrôle de compte d'utilisateur »" }
+}
+# tableau de « winget list » -> { Nom ; Id } (colonnes lues sur la ligne d'en-tête : « Nom  ID  Version »)
+function Ids-Installes($lignes) {
+    $l = @($lignes | ForEach-Object { "$_" }); $h = @($l | Where-Object { $_ -match '^\s*(Nom|Name)\s+ID\s+Version' })[0]
+    if (-not $h) { return }
+    $cId = $h.IndexOf('ID'); $cV = $h.IndexOf('Version'); $vu = $false
+    foreach ($x in $l) {
+        if ($x -eq $h) { $vu = $true; continue }
+        if (-not $vu -or $x -match '^[\s\-]+$' -or $x.Length -le $cId) { continue }
+        $id = $x.Substring($cId, [math]::Min($cV, $x.Length) - $cId).Trim() -replace '\s.*$', ''
+        if ($id) { [pscustomobject]@{ Nom = $x.Substring(0, $cId).Trim(); Id = $id } }
+    }
+}
 function Nettoyer($lignes) { $lignes | ForEach-Object { "$_" } | Where-Object { $_ -match '\w' -and $_ -notmatch '^[\s\-\\|/█▒■]+$' } }
 
 if ($Rechercher) {
@@ -47,6 +68,12 @@ if ($Installer) {
             exit 1
         }
     }
+    # 23/11/2026 (test en vrai, n°208) : « installe obsidian » alors qu'il l'était déjà : winget répondait « aucune version plus récente »
+    # (code -1978335189), compté comme un échec, puis Goose 4 min. Un logiciel déjà installé n'est pas réinstallé : on le dit.
+    $deja = @(Nettoyer (winget list --id $id --exact @commun 2>&1))
+    if (($deja -join ' ') -match [regex]::Escape($id) -and ($deja -join ' ') -notmatch 'Aucun package|No installed package') {
+        "DÉJÀ INSTALLÉ : $id est déjà sur le PC (rien à faire) :"; $deja | Select-Object -Last 1; exit 0
+    }
     $infos = Nettoyer (winget show --id $id --exact @commun 2>&1)
     if (($infos -join ' ') -match 'Aucun package|No package') { "ÉCHEC : identifiant '$id' introuvable. Utilise -Rechercher d'abord."; exit 1 }
     $infos | Where-Object { $_ -match '^(Trouvé|Found|Version|Publisher|Éditeur|URL du programme|Installer Url|SHA256)' } | ForEach-Object { "  $_" }
@@ -56,10 +83,11 @@ if ($Installer) {
     $script = @"
 Add-Type -Namespace W -Name P -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
 [void][W.P]::SetThreadExecutionState([uint32]2147483649)
+try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 "DEBUT `$(Get-Date)" | Out-File '$log' -Encoding utf8
-winget install --id '$id' --exact $portee --silent --accept-package-agreements --accept-source-agreements --disable-interactivity *>> '$log'
+winget install --id '$id' --exact $portee --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-File '$log' -Append -Encoding utf8
 if (`$LASTEXITCODE -ne 0 -and '$portee' -ne '') { "Nouvel essai sans --scope user (peut afficher une demande d'autorisation Windows)" | Out-File '$log' -Append -Encoding utf8
-  winget install --id '$id' --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity *>> '$log' }
+  winget install --id '$id' --exact --silent --accept-package-agreements --accept-source-agreements --disable-interactivity 2>&1 | Out-File '$log' -Append -Encoding utf8 }
 "FIN code=`$LASTEXITCODE `$(Get-Date)" | Out-File '$log' -Append -Encoding utf8
 [void][W.P]::SetThreadExecutionState([uint32]2147483648)
 "@
@@ -73,11 +101,18 @@ if (`$LASTEXITCODE -ne 0 -and '$portee' -ne '') { "Nouvel essai sans --scope use
 if ($Etat) {
     $dernier = Get-ChildItem $journal -Filter *.log -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
     if (-not $dernier) { "Aucune installation lancée."; exit 0 }
-    $c = Get-Content $dernier.FullName -Encoding UTF8 -ErrorAction SilentlyContinue
+    # 22/11/2026 : « *>> » ajoutait la sortie de winget en UTF-16 dans un journal UTF-8 : « FIN code=… » commençait par un octet nul,
+    # n'était jamais reconnu, et -Etat disait « EN COURS » pour toujours. Les vieux journaux sont lus en enlevant ces octets.
+    $c = @(Get-Content $dernier.FullName -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object { ($_ -replace "[\x00﻿]", '').Trim() } | Where-Object { $_ })
     $prog = ($c | Select-String '(\d+(,\d+)?\s*[MG]o\s*/\s*\d+(,\d+)?\s*[MG]o|\d+\s*%)' -AllMatches | Select-Object -Last 1).Matches | Select-Object -Last 1
     "Installation : $($dernier.BaseName)"
     if ($c -match '^FIN code=0') { "TERMINÉ : installé avec succès." }
+    elseif ($c -match '^FIN code=-1978335189') { "TERMINÉ : déjà installé, et c'est la dernière version (winget : aucune version plus récente)." }   # n°208
     elseif ($c -match '^FIN code=') { "TERMINÉ AVEC ERREUR :"; Nettoyer ($c | Select-Object -Last 8) }
+    elseif (($a = Attente-Autorisation) -and (($c -match 'Nouvel essai sans --scope') -or @(($dernier.BaseName -replace '_\d{8}_\d{6}$', '') -split '[.\-_ ]+' | Where-Object { $_.Length -ge 4 -and $a -match [regex]::Escape($_) }).Count)) {
+        # la fenêtre nomme CE logiciel (ou cette installation a dû redemander les droits) : sinon, c'est celle d'une autre installation
+        "EN ATTENTE DE L'UTILISATEUR : Windows affiche la fenêtre $a. L'installation ne continue que s'il clique Oui (Non = annuler). Dis-le-lui, et dis-lui de te redemander « c'est installé ? » après son clic : tu ne peux pas le voir toute seule, ne promets pas de suivre."
+    }
     else { "EN COURS... $(if ($prog) { "progression : $($prog.Value)" })"; Nettoyer ($c | Select-Object -Last 3) | Where-Object { $_ -notmatch '^\s*\d' } }
     exit 0
 }
@@ -92,9 +127,26 @@ if ($Verifier) {
 }
 
 if ($Desinstaller) {
+    # pas un ÉCHEC de l'outil (rien à corriger, Goose n'y peut rien) : c'est à l'utilisateur de cliquer
+    if ($a = Attente-Autorisation) { "EN ATTENTE DE L'UTILISATEUR : rien n'a été désinstallé, car Windows affiche déjà la fenêtre $a (une autre installation attend un clic). Dis-lui de cliquer Oui ou Non dans cette fenêtre, puis de te redemander la désinstallation."; exit 0 }
+    # 23/11/2026 (test en vrai, n°193) : « -Desinstaller obsidian » (un NOM, pas l'identifiant) : winget ne trouvait rien à
+    # désinstaller, puis rien non plus à la vérification, et l'outil disait « désinstallé, vérifié » alors qu'Obsidian était toujours
+    # là. Une preuve « il n'y est plus » ne vaut que s'il y était AVANT : on retrouve d'abord le logiciel installé et son identifiant.
+    $avant = @(Nettoyer (winget list --id $Desinstaller --exact @commun 2>&1))
+    if (-not (($avant -join ' ') -match [regex]::Escape($Desinstaller))) {
+        $ids = @(Ids-Installes (winget list --name $Desinstaller @commun 2>&1))
+        if (-not $ids.Count) { $ids = @(Ids-Installes (winget list $Desinstaller @commun 2>&1)) }
+        if ($ids.Count -eq 0) { "PAS INSTALLÉ : aucun logiciel installé ne correspond à « $Desinstaller » : rien n'a été désinstallé. Vérifie le nom avec -Verifier."; exit 1 }
+        if ($ids.Count -gt 1) { "PLUSIEURS LOGICIELS correspondent à « $Desinstaller » : $(($ids | ForEach-Object { "$($_.Nom) ($($_.Id))" }) -join ' ; '). Rien n'a été désinstallé : demande lequel."; exit 1 }
+        "(« $Desinstaller » = $($ids[0].Nom), identifiant $($ids[0].Id))"
+        $Desinstaller = $ids[0].Id
+    }
     Nettoyer (winget uninstall --id $Desinstaller --exact --silent @commun 2>&1) | Select-Object -Last 4
     # 20/11/2026 (point 1 : l'outil dit lui-même si c'est fait) : on vérifie que le logiciel n'est vraiment plus là
     $reste = Nettoyer (winget list --id $Desinstaller --exact @commun 2>&1)
+    # 23/11/2026 (test en vrai, n°209) : « Désinstallé avec succès », puis aussitôt « ÉCHEC : toujours installé » : le désinstalleur
+    # d'Obsidian finit en arrière-plan quelques secondes après winget. On revérifie pendant 40 s avant de conclure à un échec.
+    for ($k = 0; $k -lt 8 -and (($reste -join ' ') -match [regex]::Escape($Desinstaller)); $k++) { Start-Sleep 5; $reste = Nettoyer (winget list --id $Desinstaller --exact @commun 2>&1) }
     if (($reste -join ' ') -match [regex]::Escape($Desinstaller)) { "ÉCHEC : $Desinstaller est toujours installé (il faut peut-être les droits administrateur ou fermer le programme)."; exit 1 }
     "OK : $Desinstaller désinstallé, vérifié (winget ne le trouve plus)."
     exit 0

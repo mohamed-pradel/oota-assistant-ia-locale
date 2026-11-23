@@ -27,7 +27,20 @@ except Exception:
 OLLAMA = "http://localhost:11434"
 MODELE = "nomic-embed-text"
 PROFIL = os.environ.get("USERPROFILE", os.path.expanduser("~"))
-DOSSIERS = [os.path.join(PROFIL, d) for d in ("Documents", "Desktop", "Downloads", "OneDrive")]
+def _telechargements():
+    """Dossier Téléchargements choisi dans Windows (peut être sur un autre disque depuis le 22/11/2026)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+            d = os.path.expandvars(winreg.QueryValueEx(k, "{374DE290-123F-4565-9164-39C4925E467B}")[0])
+        if os.path.isdir(d):
+            return d
+    except Exception:
+        pass
+    return os.path.join(PROFIL, "Downloads")
+
+
+DOSSIERS = [os.path.join(PROFIL, d) for d in ("Documents", "Desktop")] + [_telechargements(), os.path.join(PROFIL, "OneDrive")]
 EXTENSIONS = {".txt", ".md", ".csv", ".docx", ".pdf"}
 EXCLURE = re.compile(r"[\\/](node_modules|\.git|venv|\.venv|__pycache__|site-packages|__MACOSX|reconstruction|conseil_logs|amelioration|vendor)[\\/]", re.I)
 TAILLE_MAX_FICHIER = 25 * 1024 * 1024

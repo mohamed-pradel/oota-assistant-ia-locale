@@ -20,7 +20,7 @@ Sans nom précis, décris l'usage en 2 à 4 mots (ex. `-Rechercher "lecteur vid�
 powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.agents\skills\installer-logiciel-verifie\installer.ps1" -Verifier "Id"
 ```
 S'il est installé, dis-le à l'utilisateur (et la version) au lieu de réinstaller.
-`-Verifier` accepte aussi un nom (« VLC ») : il cherche alors par nom. Pour « est-ce que X est installé ? », n'utilise JAMAIS `-Etat` (qui sert seulement à suivre une installation lancée).
+`-Verifier` accepte aussi un nom (« VLC ») : il cherche alors par nom. Une question sans nom (« c'est installé ? », « les deux sont installés ? ») parle des logiciels de la demande d'avant ; les noms de cette fiche ne sont que des exemples. Pour « est-ce que X est installé ? », n'utilise JAMAIS `-Etat` (qui sert seulement à suivre une installation lancée).
 
 ## Étape 3 — Lancer l'installation (en arrière-plan, pas de délai dépassé)
 ```powershell
@@ -40,4 +40,4 @@ Refais l'étape 2 pour confirmer, puis dis : nom, version installée, source (wi
 - Ne télécharge PAS le fichier toi-même avec curl ou Invoke-WebRequest : un gros fichier dépasse le délai de 120 s.
 - « TERMINÉ AVEC ERREUR » : recopie l'erreur. Si elle parle d'administrateur, dis à l'utilisateur de relancer avec le raccourci « Lancer Goose (administrateur) ».
 - Une fenêtre Windows peut demander « Autoriser cette application ? » : dis à l'utilisateur de cliquer Oui.
-- Désinstaller : d'abord `-Rechercher` pour l'identifiant exact, puis demande « je le désinstalle ? » et attends le oui (un logiciel enlevé ne revient pas avec ses réglages). Ensuite `installer.ps1 -Desinstaller "Id"` : `OK : … désinstallé, vérifié` est la preuve ; `ÉCHEC : … toujours installé` = ferme le programme ou il faut les droits administrateur.
+- Désinstaller : d'abord `-Rechercher` pour l'identifiant exact, puis demande « je le désinstalle ? » et attends le oui (un logiciel enlevé ne revient pas avec ses réglages). Ensuite `installer.ps1 -Desinstaller "Id"` : `OK : … désinstallé, vérifié` est la preuve ; `ÉCHEC : … toujours installé` = ferme le programme ou il faut les droits administrateur ; `PAS INSTALLÉ` = rien à désinstaller (dis-le, ne cherche pas ailleurs). Le nom seul (« Joplin ») est accepté : l'outil retrouve l'identifiant. `DÉJÀ INSTALLÉ` après `-Installer` = rien à faire, c'est une réussite.

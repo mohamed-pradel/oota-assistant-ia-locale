@@ -13,8 +13,11 @@ $Action = $Action.ToLower().Trim() -replace 'é', 'e'
 $p = @{ dossiers = ''; vers = ''; sources = '' }   # sources = chemins complets séparés par « ; » (tests)
 foreach ($a in @($Reste)) { if ($a -match '^(dossiers|vers|sources)=(.*)$') { $p[$Matches[1]] = $Matches[2].Trim().Trim('"', "'") } elseif ($a -and -not $p.vers -and $a -match '^[A-Za-z]:') { $p.vers = $a } }
 $u = $env:USERPROFILE
+# Téléchargements : l'emplacement choisi dans Windows (il peut être sur un autre disque, ex. D:\Téléchargements depuis le 22/11/2026)
+$dl = try { [Environment]::ExpandEnvironmentVariables((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction Stop).'{374DE290-123F-4565-9164-39C4925E467B}') } catch { '' }
+if (-not $dl -or -not (Test-Path -LiteralPath $dl)) { $dl = "$u\Downloads" }
 function Taille([double]$o) { if ($o -ge 1GB) { '{0:N1} Go' -f ($o / 1GB) } elseif ($o -ge 1MB) { '{0:N0} Mo' -f ($o / 1MB) } else { '{0:N0} Ko' -f [math]::Max(1, $o / 1KB) } }
-$connus = [ordered]@{ 'documents' = "$u\Documents"; 'images' = "$u\Pictures"; 'bureau' = "$u\Desktop"; 'videos' = "$u\Videos"; 'musique' = "$u\Music"; 'telechargements' = "$u\Downloads" }
+$connus = [ordered]@{ 'documents' = "$u\Documents"; 'images' = "$u\Pictures"; 'bureau' = "$u\Desktop"; 'videos' = "$u\Videos"; 'musique' = "$u\Music"; 'telechargements' = $dl }
 $alias = @{ 'photos' = 'images'; 'pictures' = 'images'; 'desktop' = 'bureau'; 'vidéos' = 'videos'; 'musiques' = 'musique'; 'music' = 'musique'; 'téléchargements' = 'telechargements'; 'downloads' = 'telechargements'; 'document' = 'documents'; 'image' = 'images' }
 
 # ---------------- point de restauration (admin) ----------------

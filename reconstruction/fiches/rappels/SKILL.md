@@ -25,6 +25,7 @@ Ajoute `demande` à la fin ; le 1er texte est la question à poser à oOTA :
 & "C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\outils\rappels.ps1" liste
 & "C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\outils\rappels.ps1" supprimer 2
 ```
+Sans numéro : `supprimer dernier` (« annule ce rappel » juste après l'avoir créé) ou `supprimer linge` (les mots du rappel). `À PRÉCISER` = plusieurs rappels correspondent : demande lequel.
 
 ## Vérifier
 La réponse « C'est noté (vérifié dans le Planificateur de tâches) : [n] … — le JJ/MM/AAAA à HH h MM » est la preuve. Recopie la date qu'elle donne.

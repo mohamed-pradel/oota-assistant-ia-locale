@@ -392,6 +392,21 @@ Describe 'Fin du travail de Goose, en simulation (faux Goose)' {
         Consigne-Goose 1 | Should Match 'oOTA a déjà cherché où c.est'
         $script:tache = $null
     }
+    # 23/11/2026 (test en vrai, n°206) : étape relancée sans commande, qui s'appuie sur le comptage de l'étape d'avant -> boucle
+    It 'n°206 : pendant une tâche, « c''est terminé, j''ai déjà le résultat » s''appuie sur les commandes des étapes d''avant (pas de relance)' {
+        Jouer @(, @(, (Ev-Texte "Mon capitaine, la tâche est terminée : il y a 6 fichiers texte (résultat de la commande précédente).")))
+        $script:tache = [ordered]@{ objectif = 'combien de fichiers texte dans essai'; fiche = 'aucune'; debut = (Get-Date).AddMinutes(-2).ToString('o'); maj = (Get-Date).ToString('o')
+            feuVert = $true; derniere = ''; dossier = ''; etapes = 1; fini = $false; indexHisto = 0; actions = @('pc__mesurer_fichiers|compter|RÉSULTAT : 6 fichier(s)') }
+        Lancer-Goose (Message-Tache 'continue') -Fiche 'aucune' -PourHistorique 'continue' 6>$null
+        $script:nbGoose | Should Be 1
+        $script:tache = $null
+    }
+    # 23/11/2026 (test en vrai, n°202) : « The model returned an empty response. Please resend your message » donné comme réponse
+    It 'n°202 : réponse vide de Goose (message technique en anglais) -> jamais montrée telle quelle' {
+        Jouer @(@((Ev-Commande 'Rename-Item "C:\x\note 1.txt" "2026 note 1.txt"' ''), (Ev-Texte 'The model returned an empty response. Please resend your message to continue.')), @((Ev-Texte 'The model returned an empty response. Please resend your message to continue.')))
+        Lancer-Goose 'renomme les fichiers note' 6>$null
+        ($historique | Select-Object -Last 1).content | Should Not Match 'empty response|resend'
+    }
 }
 
 Describe 'Aide après une commande ratée (idée n°31, mesurée le 19/11 sur 116 erreurs réelles : 40 -> 17 sans aide)' {
@@ -418,7 +433,17 @@ Describe 'Aide après une commande ratée (idée n°31, mesurée le 19/11 sur 11
 # « je le désinstalle ? » n'arrivait jamais à l'utilisateur, même dans la vraie fenêtre.
 Describe 'Lancer-Outil : la question d''accord arrive jusqu''à l''utilisateur (21/11)' {
     Mock Envoyer { $script:nbAppelsModele++; $script:reponses[$script:nbAppelsModele - 1] }
-    It 'désinstaller sans accord : rien lancé, le modèle reçoit la consigne et sa question est rendue' {
+    It 'désinstaller sans accord : rien lancé, la question écrite par le code (phrase_accord) est rendue, sans modèle (n°198)' {
+        Mock Repondre { 'phrase confuse du 4B' }
+        $o = [pscustomobject]@{ nom = 'installer_logiciel'; description = 'installe'; requis = @('operation', 'nom'); modifie_pc = $true; accord_si = '^-Desinstaller'; question_accord = 'je le désinstalle ?'; phrase_accord = 'désinstaller {nom} (ses réglages ne reviendront pas)'
+            commande = @('powershell', '-NoProfile', '-File', 'installer.ps1', '-{operation}', '{nom}')
+            parametres = [pscustomobject]@{ operation = [pscustomobject]@{ enum = @('Installer', 'Desinstaller') }; nom = [pscustomobject]@{ type = 'string' } } }
+        Simuler-Modele @((Reponse-Modele '' @(, @('installer_logiciel', @{ operation = 'Desinstaller'; nom = 'Obsidian.Obsidian' }))))
+        $r = Lancer-Outil $o 'désinstalle obsidian' 6>$null
+        $r.reponse | Should Be "Mon capitaine, je vais désinstaller Obsidian.Obsidian (ses réglages ne reviendront pas). Ça ne se défait pas facilement : je le désinstalle ?"
+        Assert-MockCalled Repondre -Times 0 -Exactly -Scope It
+    }
+    It 'désinstaller sans accord (outil sans phrase_accord) : rien lancé, le modèle reçoit la consigne et sa question est rendue' {
         Mock Repondre { 'Mon capitaine, je vais désinstaller VLC, je le désinstalle ?' }
         $o = [pscustomobject]@{ nom = 'installer_logiciel'; description = 'installe'; requis = @('operation', 'nom'); modifie_pc = $true; accord_si = '^-Desinstaller'; question_accord = 'je le désinstalle ?'; commande = @('cmd', '/c', 'echo', 'DESINSTALLE {nom}', '-{operation}')
             parametres = [pscustomobject]@{ operation = [pscustomobject]@{ enum = @('Installer', 'Desinstaller') }; nom = [pscustomobject]@{ type = 'string' } } }
@@ -430,5 +455,38 @@ Describe 'Lancer-Outil : la question d''accord arrive jusqu''à l''utilisateur (
         $r.reponse | Should Match 'je le désinstalle \?'
         $r.reponse | Should Not Match '^\(simulation\)'
         Assert-MockCalled Repondre -Times 1 -Exactly -Scope It -ParameterFilter { ($Messages | Select-Object -Last 1).content -match "RIEN N'A ÉTÉ LANCÉ" }
+    }
+}
+# 23/11/2026 (n°192, test en vrai) : après un Échap pendant Goose, OOTA_DANS_GOOSE et l'ancienne demande restaient : l'installeur,
+# lancé par oOTA elle-même, refusait « Obsidian.Obsidian » (« pas dans la demande »)
+Describe 'Executer-Outil : un outil d''oOTA ne voit jamais les marques d''un Goose arrêté' {
+    It 'marques restées (Échap) -> l''outil tourne sans elles, et elles sont effacées à la demande suivante' {
+        $o = [pscustomobject]@{ nom = 'repeter'; description = 'x'; requis = @(); modifie_pc = $false; commande = @('cmd', '/c', 'echo', 'G=%OOTA_DANS_GOOSE%;D=%OOTA_DEMANDE%')
+            parametres = [pscustomobject]@{} }
+        $script:dansGoose = $false; $env:OOTA_DANS_GOOSE = '1'; $env:OOTA_DEMANDE = 'combien de fichiers texte'
+        try {
+            $r = Executer-Outil $o @{} 6>$null
+            $r.sortie | Should Match 'G=%OOTA_DANS_GOOSE%;D=%OOTA_DEMANDE%'   # (cmd laisse %X% tel quel quand X n'existe pas)
+            Effacer-Marques-Goose
+            $env:OOTA_DANS_GOOSE | Should BeNullOrEmpty; $env:OOTA_DEMANDE | Should BeNullOrEmpty
+        } finally { $env:OOTA_DANS_GOOSE = $null; $env:OOTA_DEMANDE = $null }
+    }
+    It 'pendant un vrai travail de Goose (dansGoose) -> les marques restent' {
+        $o = [pscustomobject]@{ nom = 'repeter'; description = 'x'; requis = @(); modifie_pc = $false; commande = @('cmd', '/c', 'echo', 'G=%OOTA_DANS_GOOSE%')
+            parametres = [pscustomobject]@{} }
+        $script:dansGoose = $true; $env:OOTA_DANS_GOOSE = '1'
+        try { (Executer-Outil $o @{} 6>$null).sortie | Should Match 'G=1' } finally { $script:dansGoose = $false; $env:OOTA_DANS_GOOSE = $null }
+    }
+}
+# 23/11/2026 (n°204, test en vrai) : délai de 30 s dépassé pendant le rechargement du 4B (chassé par le 8B ou un expert)
+Describe 'Envoyer : un délai court laisse au modèle le temps de se charger' {
+    It 'modèle pas chargé -> délai allongé ; modèle chargé -> délai inchangé' {
+        $script:delais = @()
+        Mock Invoke-RestMethod { if ($Uri -like '*/api/ps') { [pscustomobject]@{ models = @([pscustomobject]@{ name = $script:charge }) } } else { $script:delais += $TimeoutSec; [pscustomobject]@{ message = [pscustomobject]@{ content = 'ok' } } } }
+        $script:charge = 'qwen3:8b'
+        [void](Envoyer @{ model = 'qwen3.5:4b-32k'; stream = $false; messages = @(@{ role = 'user'; content = 'x' }) } 30)
+        $script:charge = 'qwen3.5:4b-32k'
+        [void](Envoyer @{ model = 'qwen3.5:4b-32k'; stream = $false; messages = @(@{ role = 'user'; content = 'x' }) } 30)
+        $script:delais[0] | Should Be 180; $script:delais[1] | Should Be 30
     }
 }
