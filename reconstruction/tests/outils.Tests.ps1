@@ -477,6 +477,11 @@ Describe 'fichiers-en-masse.ps1 : plan, faire, annuler, zip' {
         & $m annuler | Should Match 'FAIT : annulation vérifiée : 4'
         (Get-Content "$d\Vacances - 001.jpg") | Should Be 'deja'; (Get-Content "$d\IMG_003.jpg") | Should Be 'x3'
     }
+    It 'n°214 : « remplacer:2026-11-22 = » (sans >) enlève le morceau, sans espace en trop' {
+        $d2 = Join-Path $TestDrive 'masse2'; New-Item -ItemType Directory -Force $d2 | Out-Null; 'a' | Set-Content "$d2\2026-11-22 note 1.txt"
+        & $m plan renommer "source=$d2" filtre=txt "cible=remplacer:2026-11-22 =" | Should Match '2026-11-22 note 1\.txt -> note 1\.txt'
+        & $m plan renommer "source=$d2" filtre=txt "cible=renommer:remplacer:2026-11-22 =" | Should Match '2026-11-22 note 1\.txt -> note 1\.txt'   # n°215
+    }
     It 'déplacer : nouveau dossier créé, fichier déplacé et vérifié' {
         & $m plan deplacer "source=$d" filtre=pdf "cible=Factures" | Should Match 'nouveau dossier'
         & $m faire deplacer "source=$d" | Should Match 'FAIT : 1 fichier\(s\) déplacé'
@@ -563,6 +568,107 @@ Describe 'localiser.ps1 : ce qui est DANS le dossier temporaire n''est pas reten
     }
 }
 
+# 22/11/2026 (test en vrai) : « ya quoi comme dossiers dans mon ancien pc ? » : aucun outil ne listait des dossiers (Goose, 5 min)
+Describe 'mesurer-fichiers.ps1 -Operation dossiers : les sous-dossiers directs, comptés par le programme' {
+    It '2 sous-dossiers et 1 fichier' {
+        $r = Join-Path $TestDrive 'racine'; New-Item -ItemType Directory -Force "$r\alpha", "$r\beta" | Out-Null; 'x' | Set-Content "$r\a.txt"; 'y' | Set-Content "$r\alpha\b.txt"
+        $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'mesurer-fichiers.ps1') -Dossier $r -Filtre tout -Operation dossiers -SousDossiers non 2>&1 | Out-String)
+        $s | Should Match 'RÉSULTAT : 2 sous-dossier\(s\) et 1 fichier\(s\)'
+        $s | Should Match '- alpha  \(1 élément'
+    }
+}
+Describe 'localiser.ps1 : un lieu trop général ne s''apprend pas tout seul (22/11)' {
+    It 'chercher le nom du dossier utilisateur ne le retient pas dans le carnet' {
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux-general.json'
+        try { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi (Split-Path $env:USERPROFILE -Leaf) 2>&1 | Out-Null
+              $t = if (Test-Path $env:OOTA_CARNET) { [IO.File]::ReadAllText($env:OOTA_CARNET) } else { '' } } finally { Remove-Item Env:\OOTA_CARNET }
+        $t | Should Not Match ('"chemin":\s*"' + [regex]::Escape(($env:USERPROFILE -replace '\\', '\\')) + '"')
+    }
+}
+Describe 'localiser.ps1 : à note égale, le dossier parent passe devant son sous-dossier' {
+    It '« mon ancien pc » -> le dossier de l''ancien PC, pas un sous-dossier qui reprend ces mots' {
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux-parent.json'
+        $p = Join-Path $TestDrive 'Vieux PC'; New-Item -ItemType Directory -Force "$p\code" | Out-Null
+        $carnet = [ordered]@{ lieux = @([ordered]@{ nom = 'ancien PC zorglub'; chemin = $p; type = 'dossier'; mots = @('ancien', 'zorglub') },
+                                       [ordered]@{ nom = 'code de ancien PC zorglub'; chemin = "$p\code"; type = 'dossier'; mots = @('ancien', 'zorglub'); proprietaire = 'utilisateur' }) }
+        [IO.File]::WriteAllText($env:OOTA_CARNET, ($carnet | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $true))
+        try { $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'mon ancien pc zorglub' -SansRetenir -Rapide 2>&1 | Out-String) } finally { Remove-Item Env:\OOTA_CARNET }
+        $s | Should Match ([regex]::Escape("MEILLEUR RÉSULTAT : $p ") )
+    }
+    It '« le dossier zorglub » -> le dossier au nom exact, au-dessus d''un lieu du carnet « code de zorglub » (22/11)' {
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux-nom-exact.json'
+        $p = Join-Path $TestDrive 'zorglub'; New-Item -ItemType Directory -Force "$p\code" | Out-Null
+        $carnet = [ordered]@{ lieux = @([ordered]@{ nom = 'code de zorglub'; chemin = "$p\code"; type = 'dossier'; mots = @('code', 'zorglub') }) }
+        [IO.File]::WriteAllText($env:OOTA_CARNET, ($carnet | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $true))
+        try {
+            $s1 = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'le dossier zorglub' -SansRetenir -Rapide 2>&1 | Out-String)
+            $s2 = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'code de zorglub' -SansRetenir -Rapide 2>&1 | Out-String)
+        } finally { Remove-Item Env:\OOTA_CARNET }
+        $s1 | Should Match ([regex]::Escape("MEILLEUR RÉSULTAT : $p "))
+        $s2 | Should Match ([regex]::Escape("MEILLEUR RÉSULTAT : $p\code "))
+    }
+}
+
+# 22/11/2026 (test en vrai) : le journal mélangeait UTF-16 (winget) et UTF-8 : « FIN code=… » jamais reconnu, « EN COURS » pour toujours
+Describe 'installer.ps1 -Etat : la fin d''une installation est reconnue même dans un journal mal encodé' {
+    It 'octet nul devant « FIN code=0 » -> TERMINÉ' {
+        $loc = Join-Path $TestDrive 'local'; $j = Join-Path $loc 'oota_installations'; New-Item -ItemType Directory -Force $j | Out-Null
+        $octets = [Text.Encoding]::UTF8.GetBytes("DEBUT`r`n") + [Text.Encoding]::Unicode.GetBytes("Installé correctement`r`n") + [byte[]](0) + [Text.Encoding]::UTF8.GetBytes("FIN code=0 22/11/2026`r`n")
+        [IO.File]::WriteAllBytes((Join-Path $j 'Essai.Logiciel_20261122_010000.log'), $octets)
+        $ancien = $env:LOCALAPPDATA; $env:LOCALAPPDATA = $loc
+        try { $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File "$env:USERPROFILE\.agents\skills\installer-logiciel-verifie\installer.ps1" -Etat 2>&1 | Out-String) } finally { $env:LOCALAPPDATA = $ancien }
+        $s | Should Match 'TERMINÉ : installé avec succès'
+    }
+}
+
+# 23/11/2026 (n°218, test en vrai) : « mode nuit » -> page ouverte, puis Goose a inventé une clé de registre et dit « activé »
+Describe 'parametres.ps1 ouvrir : dit que le réglage reste à faire par l''utilisateur' {
+    It 'la sortie contient « À FAIRE PAR L''UTILISATEUR »' {
+        $src = [IO.File]::ReadAllText("$env:USERPROFILE\.agents\skills\parametres-windows\parametres.ps1", [Text.Encoding]::UTF8)
+        $i = $src.IndexOf('OK : page Paramètres ouverte'); $i | Should BeGreaterThan 0
+        $src.Substring($i, 900) | Should Match "À FAIRE PAR L'UTILISATEUR"
+    }
+}
+
+# 23/11/2026 (n°193, test en vrai) : « -Desinstaller obsidian » (un nom) disait « désinstallé, vérifié » sans rien avoir désinstallé
+Describe 'installer.ps1 -Desinstaller : pas de « désinstallé » pour un logiciel qui n''était pas là' {
+    $inst = "$env:USERPROFILE\.agents\skills\installer-logiciel-verifie\installer.ps1"
+    It 'nom inconnu -> PAS INSTALLÉ, code 1, jamais « OK »' {
+        $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File $inst -Desinstaller 'zorglub-inexistant-oota' 2>&1 | Out-String)
+        $s | Should Match 'PAS INSTALLÉ'; $s | Should Not Match 'OK :'
+    }
+    It 'n°208 : -Installer d''un logiciel déjà là -> DÉJÀ INSTALLÉ, rien de lancé' {
+        $id = 'Microsoft.WindowsTerminal'
+        if ((winget list --id $id --exact --accept-source-agreements --disable-interactivity 2>&1 | Out-String) -notmatch [regex]::Escape($id)) { Set-TestInconclusive "$id absent"; return }
+        $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File $inst -Installer $id 2>&1 | Out-String)
+        $s | Should Match 'DÉJÀ INSTALLÉ'; $s | Should Not Match 'lancée en arrière-plan'
+    }
+    It 'Ids-Installes lit l''identifiant dans le tableau de winget list' {
+        $src = [IO.File]::ReadAllText($inst, [Text.Encoding]::UTF8)
+        . ([scriptblock]::Create([regex]::Match($src, '(?s)function Ids-Installes.*?\n\}\r?\n').Value))
+        $r = @(Ids-Installes @('   - \ ', 'Nom      ID                Version Source', '------------------------------------------', 'Obsidian Obsidian.Obsidian 1.15.1  winget', 'Mon Outil Editeur.MonOutil 2.0'))
+        $r.Count | Should Be 2; $r[0].Id | Should Be 'Obsidian.Obsidian'; $r[0].Nom | Should Be 'Obsidian'; $r[1].Id | Should Be 'Editeur.MonOutil'
+    }
+}
+
+# 22/11/2026 : <ancien-PC>, Téléchargements… passés de C: à D: ; le carnet gardait les anciens chemins et les ignorait
+Describe 'localiser.ps1 : un lieu déplacé sur un autre disque est retrouvé et le carnet corrigé' {
+    It 'C:\X absent, D:\X présent -> trouvé sur D: et carnet corrigé' {
+        $autre = @(Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Free -ne $null -and $_.Name -ne 'C' } | Select-Object -First 1)
+        if (-not $autre.Count) { Set-TestInconclusive 'un seul disque'; return }
+        $nom = "oota-essai-zorglubdeplace-$PID"; $neuf = Join-Path $autre[0].Root $nom
+        New-Item -ItemType Directory -Force $neuf | Out-Null
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux-deplace.json'
+        $carnet = [ordered]@{ lieux = @([ordered]@{ nom = 'dossier zorglubdeplace'; chemin = "C:\$nom"; type = 'dossier'; mots = @('zorglubdeplace'); source = 'essai'; ajoute = '2026-11-22'; vu = '2026-11-22' }) }
+        [IO.File]::WriteAllText($env:OOTA_CARNET, ($carnet | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $true))
+        try {
+            $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'zorglubdeplace' -SansRetenir 2>&1 | Out-String)
+            $s | Should Match ([regex]::Escape("MEILLEUR RÉSULTAT : $neuf"))
+            [IO.File]::ReadAllText($env:OOTA_CARNET) | Should Match ([regex]::Escape(($neuf -replace '\\', '\\')))
+        } finally { Remove-Item $neuf -Recurse -Force -ErrorAction SilentlyContinue; Remove-Item Env:\OOTA_CARNET }
+    }
+}
+
 # 21/11/2026 : mode tour par tour d'essai-comme-utilisateur.ps1 (-Ouvrir / -Dire / -Fermer), pour une vraie conversation lue réponse par
 # réponse. Sans fenêtre : on vérifie la fin du tour (l'invite « Toi » qui revient APRÈS la phrase tapée) et le nettoyage du texte.
 Describe 'essai-comme-utilisateur.ps1 : tour par tour (sans fenêtre)' {
@@ -577,6 +683,10 @@ Describe 'essai-comme-utilisateur.ps1 : tour par tour (sans fenêtre)' {
         $n = Nettoyer-Tour $tour
         $n | Should Match '^Réponse directe \(qwen3\.5\)'; $n | Should Match 'Salut mon capitaine !$'
         $n | Should Not Match ([regex]::Escape([string]$e)); $n | Should Not Match 'micro ouvert'
+    }
+    It '23/11 : les erreurs rattrapées notées par la transcription (pas à l''écran) ne sont pas montrées' {
+        $n = Nettoyer-Tour "Réponse`r`nPS>Erreur de terminaison (Invoke-RestMethod) : « délai expiré »`r`n>> Erreur de terminaison () : « arrêt demandé »`r`nSuite du texte`r`nToi: "
+        $n | Should Not Match 'Erreur de terminaison'; $n | Should Match 'Suite du texte'
     }
     It '-Dire sans fenêtre ouverte : erreur claire qui dit de lancer -Ouvrir' {
         Remove-Item $env:OOTA_ESSAI_ETAT -ErrorAction SilentlyContinue

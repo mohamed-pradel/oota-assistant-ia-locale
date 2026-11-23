@@ -45,6 +45,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.age
 Recopie la ligne « Avant -> Après » à l'utilisateur.
 - `OK : réglage modifié et vérifié.` = réussi.
 - `ÉCHEC : ...` = explique la raison. Si c'est « nécessite admin » ou si l'action n'existe pas : lance `ouvrir "<nom du réglage>"` et dis à l'utilisateur où cliquer.
+- `À FAIRE PAR L'UTILISATEUR` (après `ouvrir`) = ce réglage se clique dans la page ouverte : dis-le franchement. Pas : écrire une clé de registre devinée puis « c'est activé ». Mais : « la page est ouverte, clique sur Activer ».
 
 ## Pièges
 - N'invente pas d'action : lance `liste` si tu as un doute.

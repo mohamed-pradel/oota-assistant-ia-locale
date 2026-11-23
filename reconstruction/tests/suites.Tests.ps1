@@ -48,6 +48,13 @@ Describe 'Ce qui ne doit PAS reprendre la tâche' {
     It 'une nouvelle question pendant une tâche' { Preparer $histoTache; Suite-De-Tache 'Quelle est la capitale du Canada ?' | Should BeNullOrEmpty }
     It '« ok » sans tâche en cours' { Preparer $histoAutre -SansTache; Suite-De-Tache 'ok' | Should BeNullOrEmpty }
     It '« ok » qui répond à une autre question (le dessert)' { Preparer $histoDessert; Suite-De-Tache 'ok' | Should BeNullOrEmpty }
+    # 22/11/2026, test en vrai : « je le désinstalle ? » puis « oui » -> reprenait une vieille tâche (GTA 6)
+    It '« oui » à « je le désinstalle ? » (question d''un outil, sans rapport avec la tâche)' {
+        Preparer ($histoTache + @(@{ role = 'user'; content = 'désinstalle sumatrapdf' }, @{ role = 'assistant'; content = "Mon capitaine, je vais désinstaller SumatraPDF : je le désinstalle ?"; source = 'pc' }))
+        Suite-De-Tache 'oui' | Should BeNullOrEmpty
+        $script:accordAttendu = $true; Preparer $histoTache
+        try { Suite-De-Tache 'oui' | Should BeNullOrEmpty } finally { $script:accordAttendu = $false }
+    }
     It 'une tâche de plus de 12 h ne revient pas' {
         Preparer $histoTache; $script:tache.maj = (Get-Date).AddHours(-13).ToString('o')
         Suite-De-Tache 'continue' | Should BeNullOrEmpty

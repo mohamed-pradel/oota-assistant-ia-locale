@@ -8,7 +8,20 @@
 # Preuve (verdict_ok) : « FAIT : … créé et vérifié » n'est écrit qu'après avoir ROUVERT le fichier produit (pages, taille, texte).
 import sys, os, re, zipfile, html, base64, subprocess, tempfile, shutil, glob, unicodedata
 
-DOSSIERS = [os.path.join(os.path.expanduser('~'), d) for d in ('Desktop', 'Documents', 'Downloads', 'Pictures')]
+def dossier_telechargements():
+    """L'emplacement choisi dans Windows (il peut être sur un autre disque, ex. D:\\Téléchargements depuis le 22/11/2026)."""
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders') as k:
+            d = os.path.expandvars(winreg.QueryValueEx(k, '{374DE290-123F-4565-9164-39C4925E467B}')[0])
+        if os.path.isdir(d):
+            return d
+    except Exception:
+        pass
+    return os.path.join(os.path.expanduser('~'), 'Downloads')
+
+
+DOSSIERS = [os.path.join(os.path.expanduser('~'), d) for d in ('Desktop', 'Documents')] + [dossier_telechargements(), os.path.join(os.path.expanduser('~'), 'Pictures')]
 EXT_IMAGES = ('.jpg', '.jpeg', '.png', '.webp', '.bmp', '.gif', '.tif', '.tiff', '.ico', '.heic')
 FORMATS = {'jpg': 'JPEG', 'jpeg': 'JPEG', 'png': 'PNG', 'webp': 'WEBP', 'bmp': 'BMP', 'gif': 'GIF', 'tiff': 'TIFF', 'tif': 'TIFF', 'ico': 'ICO'}
 

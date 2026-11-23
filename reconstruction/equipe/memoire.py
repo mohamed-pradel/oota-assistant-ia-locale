@@ -251,6 +251,10 @@ def decider(nouveau, existants, modele=None):
         garde = lambda mots: (len(mots & mt) / len(mots)) if mots else 1.0
         if garde(ma) < 0.6 or garde(mn) < 0.6:
             return dict(defaut, raison="la mise à jour aurait effacé une information : ajouté à part")
+        # 22/11/2026 (test en vrai) : « retiens que je préfère les réponses courtes » -> « Mis à jour : » avec la ligne déjà écrite,
+        # mot pour mot. Une « mise à jour » qui ne change rien = déjà connu.
+        if texte.strip().rstrip(".") == ancien.strip().rstrip("."):
+            return {"action": "rien", "id": ident, "texte": ancien, "raison": "la ligne disait déjà ça"}
     if action == "ajouter":
         texte = nouveau   # on garde les mots de l'utilisateur
         # filet : presque les mêmes mots qu'un souvenir (« j'adore le café noir » / « j'aime le café noir ») = doublon

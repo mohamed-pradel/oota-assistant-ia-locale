@@ -47,6 +47,9 @@ function Nettoyer-Tour([string]$nouveau) {
     $e = [char]27
     $t = $nouveau -replace ("(?s)$e" + 'P.*?' + "$e\\"), '' -replace "$e\[[0-9;?]*[ -/]*[@-~]", '' -replace "$e[78=>]", ''
     $t = $t -replace "(?s)\r?\n\s*Toi\b[^\n]*(\r?\n[^\n]*)?\r?\n?\s*:\s*$", '' -replace "(?s)\r?\n\s*Toi\s*:\s*$", ''
+    # 23/11/2026 : « PS>Erreur de terminaison (Invoke-RestMethod) : … » n'est PAS à l'écran de l'utilisateur : Start-Transcript note aussi les
+    # erreurs rattrapées par oOTA (try/catch). Elles faisaient croire à un affichage cassé ; elles restent dans sortie.txt.
+    $t = $t -replace "(?m)^(PS>|>>\s*)(Erreur de terminaison|TerminatingError)\b[^\n]*\r?\n?", ''
     $l = @($t -split "\r?\n"); $i = 0
     while ($i -lt $l.Count -and $l[$i].Trim().Length -le 1) { $i++ }
     $t = if ($i -lt $l.Count) { $l[$i..($l.Count - 1)] -join "`r`n" } else { '' }
@@ -190,7 +193,12 @@ if ($PSCmdlet.ParameterSetName -eq 'Ouvrir') {
     $pret = Attendre-Invite 90
     $t = Lire-Journal $journal
     Ecrire-Etat ([pscustomobject]@{ dos = $dos; journal = $journal; proc = $proc; h = [int64]$h; tapeur = $tapeur; lu = $t.Length; tour = 0; debut = (Get-Date).ToString('o') })
-    if (-not $pret) { "oOTA n'a pas affiché « Toi » au démarrage (voir $journal)" } else { "prête (« Toi » affiché)" }
+    if (-not $pret) {
+        # 22/11 : diagnostic dit tout de suite (avant : « pas de sortie.txt », sans savoir pourquoi)
+        $vivant = [bool](Get-Process -Id $proc -ErrorAction SilentlyContinue)
+        $err = if (Test-Path "$journal.erreur") { (Get-Content "$journal.erreur" -Raw -Encoding UTF8).Trim() } else { '' }
+        "oOTA n'a pas affiché « Toi » au démarrage (voir $journal) ; processus $proc $(if ($vivant) { 'vivant' } else { 'arrêté' }) ; sortie.txt $(if (Test-Path $journal) { 'présent' } else { 'ABSENT' })$(if ($err) { " ; erreur : $err" })"
+    } else { "prête (« Toi » affiché)" }
     return
 }
 if ($PSCmdlet.ParameterSetName -in 'Dire', 'Echap', 'Fermer', 'Touches') {

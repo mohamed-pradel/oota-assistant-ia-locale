@@ -64,6 +64,9 @@ $scenarios = @(
     @{ nom = 's21-pronom-ferme-la'; tours = @('ouvre la calculatrice', 'ferme-la'); attendu = 'fermer_programme'; interdit = 'lequel|son nom'; max_s = 120 },
     @{ nom = 's21-question-sur-le-passe'; tours = @('nettoie mon PC', "et le nettoyage tu l'as fait ?"); attendu = 'Question sur ce qui a été fait'; interdit = 'oOTA lance : nettoyer_pc'; max_s = 150 },
     @{ nom = 's21-sais-faire-quoi-court'; tours = @('tu sais faire quoi au juste ? dis-le en 2 phrases'); attendu = "d.apr[eè]s mes outils|outils\.json"; interdit = 'Goose|J.apprends en continu'; max_s = 120 },
+    # --- bilan du soir du 21/11 (bilan-20261121.md) ---
+    @{ nom = 'b21-titre-du-jour-premier'; tours = @("c'est quoi les actualités aujourd'hui en france", "et le premier la tu peux m'en dire plus c'est quoi l'histoire"); attendu = 'plus de détails sur cette actualité'; interdit = 'Goose|histoire de (la ville|Lyon)'; max_s = 120 },
+    @{ nom = 'b21-date-passee-dite-a-venir'; tours = @("GTA 6 n'est pas encore sorti, car le jeu ne sortira que fin 2025."); attendu = 'pass[ée]|2026'; interdit = "tu as raison[^.]*2025|pr[ée]vue? (pour )?fin 2025" ; max_s = 90 },
     @{ nom = 'n2-liste-precedente'; tours = @("Qu'est-ce que je pourrais faire pour améliorer mon assistance OOTA ?", "Tu vois la liste de ces 5 choses que tu m'as proposé ? Tu peux les noter dans un bloc note et tu me dis où est-ce que se trouve ce bloc note ?"); attendu = '\.txt|\.md|bloc'; interdit = 'notepad\.exe|programme Bloc-notes' }
 )
 if ($Seulement) { $scenarios = @($scenarios | Where-Object { $_.nom -like "*$Seulement*" }) }

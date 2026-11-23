@@ -13,7 +13,7 @@ Les arguments s'écrivent `nom=valeur`. Renommer et déplacer touchent des fichi
 powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\outils\fichiers-en-masse.ps1" plan renommer source=Images filtre=photos "cible=Vacances 2024"
 powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\outils\fichiers-en-masse.ps1" plan deplacer source=Téléchargements filtre=pdf "cible=Documents\Factures"
 ```
-Modèles pour renommer : `Vacances 2024` (numéros dans l'ordre des dates), `remplacer:IMG_=>Photo_`, `date`, `prefixe:X`, `suffixe:X`, `minuscules`.
+Modèles pour renommer : `Vacances 2024` (numéros dans l'ordre des dates), `remplacer:IMG_=>Photo_` (pour ENLEVER un morceau : rien après `=>`, ex. `remplacer:2026-11-22 =>`), `date`, `prefixe:X`, `suffixe:X`, `minuscules`.
 
 ## Étape 2 — Montrer et demander
 Recopie les lignes du plan (nombre de fichiers, exemples « avant -> après ») et demande « je le fais ? ». La suite se fait au tour suivant.

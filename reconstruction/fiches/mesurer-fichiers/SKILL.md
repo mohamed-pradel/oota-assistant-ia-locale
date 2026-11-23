@@ -1,6 +1,6 @@
 ---
 name: mesurer-fichiers
-description: "Questions chiffrées sur des fichiers : combien, le plus gros, le plus récent, taille d'un dossier ou plus gros fichiers de tout l'ordinateur (« combien de photos dans… »)."
+description: "Questions chiffrées sur des fichiers et ce que contient un dossier : combien, le plus gros, le plus récent, taille, quels sous-dossiers il y a (« combien de photos dans… », « qu'est-ce qu'il y a dans mon ancien PC ? »)."
 ---
 
 # Mesurer des fichiers et des dossiers (lecture seule)
@@ -13,7 +13,8 @@ Le script calcule lui-même les chiffres : ne les calcule pas de tête et n'écr
    - `-Dossier` : un nom courant (Téléchargements, Images, Bureau, Documents, Vidéos, Musique, projet oOTA), `ordinateur` pour tout le PC, ou le chemin complet.
      Une question sur tout le PC (« sur mon ordinateur ») = UN appel avec `-Dossier ordinateur`, pas un appel par dossier : le script parcourt lui-même tous les disques (`plus-gros` ou `taille`).
    - `-Filtre` : `*.md`, `*.pdf`… ou une catégorie : `photos`, `videos`, `musiques`, `documents`, `tout`.
-   - `-Operation` : `compter`, `plus-gros`, `plus-recent`, `plus-ancien`, `taille`, `lister`.
+   - `-Operation` : `compter`, `plus-gros`, `plus-recent`, `plus-ancien`, `taille`, `lister` (les fichiers), `dossiers` (les sous-dossiers : « quels dossiers », « qu'est-ce qu'il y a dans »).
+     Un lieu en mots simples (« mon ancien PC ») se met tel quel dans `-Dossier` : le script le retrouve lui-même.
    - `-SousDossiers` : `non` si la question dit « directement dans », sinon `oui`.
 
 2. Lance (exemple) :

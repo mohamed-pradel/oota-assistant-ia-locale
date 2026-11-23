@@ -417,6 +417,16 @@ Describe 'Executer-Outil' {
         $r = Executer-Outil $o @{ dossier = 'C:\x' } 6>$null
         $r.simule | Should Be $false; $r.sortie | Should Match 'simuler C:\\x'
     }
+    # 22/11/2026, test en vrai : « installation lancée en arrière-plan… je vais suivre » et rien ne suivait
+    It 'un travail lancé en fond (suivre_si) est suivi par le code jusqu''à la fin (suivre_avec)' {
+        $s = Join-Path $TestDrive 'install.ps1'
+        [IO.File]::WriteAllText($s, 'if ("$args" -match "Etat") { "TERMINE : installe avec succes." } else { "OK : installation de X lancee en arriere-plan" }', (New-Object Text.UTF8Encoding $true))
+        $o = [pscustomobject]@{ nom = 'inst'; commande = @('powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $s, '-{operation}'); modifie_pc = $false
+            suivre_si = 'lancee en arriere-plan'; suivre_avec = [pscustomobject]@{ operation = 'Etat' }; attendre_tant_que = 'EN COURS'; attente_s = 1; attente_max_s = 30 }
+        $r = Executer-Outil $o @{ operation = 'Installer' } 6>$null
+        $r.sortie | Should Match 'lancee en arriere-plan'
+        $r.sortie | Should Match 'TERMINE : installe avec succes'
+    }
     It 'simulation puis vraie action dans le même tour : la vraie attend l''accord (photos, 17/11)' {
         $Simuler = $false; $script:simulesDuTour = @{}
         $s = Join-Path $TestDrive 'copie.ps1'; [IO.File]::WriteAllText($s, '"fait : $args"', (New-Object Text.UTF8Encoding $true))
@@ -739,6 +749,38 @@ Describe 'Extensions données à Goose selon la demande (idées n°2 et 39)' {
 
 Describe 'Vérification des actions par le code, sans juge IA (idée n°18)' {
     It 'désinstaller demandé, outil a installé -> refus sûr' { (Verifier-Action 'désinstalle VLC' 'installer_logiciel' @(@{ operation = 'Installer'; nom = 'VideoLAN.VLC' })).ok | Should Be $false }
+    It 'désinstaller demandé (après « oui »), outil a cherché puis désinstallé -> accepté sans IA (22/11)' {
+        $r = Verifier-Action "désinstalle sumatrapdf (utilisateur a répondu « oui » à ta question « … je le désinstalle ? » : fais-le maintenant)" 'installer_logiciel' @(@{ operation = 'Rechercher'; nom = 'sumatrapdf' }, @{ operation = 'Desinstaller'; nom = 'SumatraPDF.SumatraPDF' })
+        $r.ok | Should Be $true; $r.auto | Should Be $true
+        (Verifier-Action 'installe windirstat' 'installer_logiciel' @(@{ operation = 'Rechercher'; nom = 'windirstat' }, @{ operation = 'Installer'; nom = 'WinDirStat.WinDirStat' })).ok | Should Be $true
+    }
+    It 'mesurer_fichiers : l''opération qui répond aux mots de la demande est acceptée sans IA (22/11)' {
+        (Verifier-Action 'et dans mon ancien pc ya quoi comme dossiers ?' 'mesurer_fichiers' @(@{ operation = 'dossiers'; dossier = 'mon ancien pc' })).ok | Should Be $true
+        Verifier-Action 'et dans mon ancien pc ya quoi comme dossiers ?' 'mesurer_fichiers' @(@{ operation = 'plus-ancien'; dossier = 'mon ancien pc' }) | Should BeNullOrEmpty
+    }
+    It 'un lieu « recopié depuis la demande » qui n''y est pas (repris de la demande d''avant) est refusé (22/11)' {
+        $o = [pscustomobject]@{ parametres = [pscustomobject]@{ dossier = [pscustomobject]@{ description = 'Nom courant ou chemin complet, recopié depuis la demande' } } }
+        Lieu-Pas-Dans-Demande $o @{ dossier = 'Téléchargements' } 'et dans mon ancien pc ya quoi comme dossiers ?' | Should Match 'pas dans la demande'
+        Lieu-Pas-Dans-Demande $o @{ dossier = 'mon ancien pc' } 'et dans mon ancien pc ya quoi comme dossiers ?' | Should BeNullOrEmpty
+        Lieu-Pas-Dans-Demande $o @{ dossier = 'Téléchargements' } "c'est quoi les 3 plus gros fichiers dans mes téléchargements ?" | Should BeNullOrEmpty
+        Lieu-Pas-Dans-Demande $o @{ dossier = 'ordinateur' } 'les plus gros fichiers sur mon pc' | Should BeNullOrEmpty
+        Lieu-Pas-Dans-Demande $o @{ dossier = 'Téléchargements' } 'les 3 plus gros fichiers' | Should BeNullOrEmpty   # pas de lieu dans la demande
+    }
+    It 'réponse d''une mesure écrite par le code, avec le bon dossier et le nombre demandé (22/11)' {
+        $s = "Dossier : D:\<ancien-PC> (seulement ce qu'il contient directement)`nRÉSULTAT : 3 sous-dossier(s) et 0 fichier(s) directement dedans.`n  - a  (1 élément(s) dedans)`n  - b  (2 élément(s) dedans)`n  - c  (3 élément(s) dedans)"
+        $t = Reponse-Par-Le-Code $s 'ya quoi dans mon ancien pc'
+        $t | Should Match '^Mon capitaine, dans D:\\<ancien-PC>'; $t | Should Not Match 'Téléchargements'; ($t -split "`n").Count | Should Be 4
+        ((Reponse-Par-Le-Code $s 'les 2 plus gros dossiers') -split "`n").Count | Should Be 3
+    }
+    It 'le lieu écrit dans la demande est retrouvé par le code (22/11)' {
+        Lieu-De-La-Demande 'et dans mon ancien pc ya quoi comme dossiers ?' | Should Be 'mon ancien pc'
+        Lieu-De-La-Demande "qu'est-ce qu'il y a dans mes documents ?" | Should Be 'mes documents'
+        Lieu-De-La-Demande 'combien de photos dans le dossier vacances 2024' | Should Be 'le dossier vacances 2024'
+        Lieu-De-La-Demande 'salut ça va' | Should BeNullOrEmpty
+    }
+    It 'Sans-Annexes retire « (oOTA a d''abord essayé l''outil…) » (22/11)' {
+        Sans-Annexes "et dans mon ancien pc ?`n(oOTA a d'abord essayé l'outil mesurer_fichiers : il a fait autre chose.)" | Should Be 'et dans mon ancien pc ?'
+    }
     It 'désinstallation non demandée -> refus sûr' { (Verifier-Action 'installe VLC' 'installer_logiciel' @(@{ operation = 'Desinstaller'; nom = 'VideoLAN.VLC' })).ok | Should Be $false }
     It 'désactiver demandé, réglage mis à on -> refus sûr' { (Verifier-Action 'désactive le bluetooth' 'parametres_windows' @(@{ action = 'bluetooth'; valeur = 'on' })).ok | Should Be $false }
     It 'baisser demandé, volume monté -> refus sûr' { (Verifier-Action 'baisse le son' 'parametres_windows' @(@{ action = 'volume'; valeur = '+10' })).ok | Should Be $false }
@@ -886,6 +928,11 @@ Describe 'Insistance après un refus, fiche Tailscale, ton (bilan du 20/11 au so
         'je suis fier de t''accompagner, même si parfois je dois faire preuve de patience.' | Should Match $rePhraseInutile
         'Je suis fier de t''accompagner, mon capitaine.' | Should Not Match $rePhraseInutile
     }
+    It '« C''est bien ça, mon capitaine ? » à la fin d''une mesure : retirée ; une vraie question gardée (22/11)' {
+        "`n`nC'est bien ça, mon capitaine ?" | Should Match $rePhraseInutile
+        'Est-ce bien ça ?' | Should Match $rePhraseInutile
+        "C'est bien ça que tu voulais supprimer ?" | Should Not Match $rePhraseInutile
+    }
 }
 
 # Idée n°58 (21/11/2026) : « accord_si » : ce qui ne se défait pas (désinstaller) attend le « oui » de utilisateur, garanti par le code
@@ -898,6 +945,13 @@ Describe 'Outils : accord avant ce qui ne se défait pas (accord_si)' {
         $r.sortie | Should Match "RIEN N'A ÉTÉ LANCÉ"
         $r.sortie | Should Match 'je le désinstalle \?'
         $script:accordAttendu | Should Be $true
+    }
+    It 'la question d''accord est écrite par le code (phrase_accord), pas par le modèle (22/11)' {
+        $script:accordDonne = $false; $script:accordAttendu = $false
+        $f2 = [pscustomobject]@{ nom = 'faux_outil'; modifie_pc = $true; accord_si = 'Desinstaller'; question_accord = 'je le désinstalle ?'; phrase_accord = 'désinstaller {nom}'; commande = @('cmd', '/c', 'echo', '-{operation}', '{nom}') }
+        Executer-Outil $f2 @{ operation = 'Desinstaller'; nom = 'SumatraPDF' } 6>$null | Out-Null
+        $script:phraseAccord | Should Be 'Mon capitaine, je vais désinstaller SumatraPDF. Ça ne se défait pas facilement : je le désinstalle ?'
+        $script:accordAttendu = $false; $script:phraseAccord = ''
     }
     It 'avec l''accord (« oui » au tour suivant) : lancé' {
         $script:accordDonne = $true
@@ -1039,6 +1093,20 @@ Describe 'Sessions de test du 21/11 : décidé par le code' {
         Commande-Directe 'annule' | Should BeNullOrEmpty
         (Commande-Directe 'baisse un peu la luminosité').params.valeur | Should Be '-10'
     }
+    # 22/11/2026, test en vrai : « active le bluetooth et mets le son à 30 » puis « annule » -> « c'est arrêté » (pris pour stop)
+    It '« annule » après une demande double : les DEUX commandes inverses, et ce n''est pas un « stop »' {
+        $historique.Clear()
+        Dit-oOTA 'active le bluetooth et mets le son à 30' "C'est fait, mon capitaine : Bluetooth : Off -> On (vérifié)." 'pc' 'bluetooth|on'
+        Dit-oOTA 'active le bluetooth et mets le son à 30' "C'est fait : Volume : 100 % -> 30 % (vérifié)." 'pc' 'volume|30'
+        $r = Commandes-Directes 'annule'
+        @($r.liste).Count | Should Be 2
+        (@($r.liste) | ForEach-Object { "$($_.params.action)=$($_.params.valeur)" }) -join ',' | Should Be 'volume=100,bluetooth=off'
+        Est-Mot-Stop 'annule' | Should Be $false
+        Est-Mot-Stop 'stop' | Should Be $true
+        $historique.Clear(); Dit-oOTA 'quelle heure est-il' 'Il est 10 h.'
+        Est-Mot-Stop 'annule' | Should Be $true      # rien à défaire : « annule » = arrête
+        $historique.Clear()
+    }
     It 'la commande directe est gardée dans la conversation sauvée (« réactive-le », « annule » au tour suivant)' {
         Dit-oOTA 'coupe le wifi' "C'est fait." 'pc' 'wifi-deconnecter|'
         Sauver-Conversation; $historique.Clear(); $script:derniereCommandeDirecte = ''
@@ -1119,6 +1187,152 @@ Describe 'Actualités, taux de change, capture d''écran : les vraies sources (2
         $c = Lire-Conversion 'et ça fait combien en dollars'; "$($c.de) $($c.vers) $($c.montant)" | Should Be 'EUR USD 441'
         (Trier-Rapide 'et ça fait combien en dollars').sujet | Should Be 'taux-change'
     }
+    # 23/11/2026, test en vrai (n°200) : une explication demandée en SMS partait vers les mesures du PC
+    It 'formes SMS remises en mots pour les règles : « c koi la diférence » est une question de cours, pas une mesure' {
+        Sans-SMS "slt tu peu m'expliker c koi la diférence" | Should Be "salut tu peux m'expliquer c'est quoi la différence"
+        Sans-SMS "il n'y a pas de son" | Should Be "il n'y a pas de son"
+        Sans-SMS 'combien ya de fichiers' | Should Be 'combien il y a de fichiers'
+        $historique.Clear()
+        $d = Trier-Rapide "slt tu peu m'expliker c koi la diférence entre la ram et le disque dur"
+        if ($d) { $d.sujet | Should Not Be 'materiel' }
+        (Trier-Rapide 'quelle est ma ram').sujet | Should Be 'materiel'
+    }
+    # 23/11/2026, test en vrai (n°203) : retoucher un mail écrit dans la conversation -> 4 documents Word par Goose
+    It 'retouche d''un mail écrit juste avant : expert en rédaction avec le texte ; un fichier demandé, non' {
+        $historique.Clear()
+        $mail = "Bien reçu, mon capitaine.`nObjet : Problème de chauffage`n`nMadame, Monsieur,`n`nJe vous informe que le chauffage de mon logement ne fonctionne plus depuis trois jours. Merci de faire intervenir un technicien.`n`nCordialement,`n[Ton Prénom et Nom]"
+        [void]$historique.Add(@{ role = 'user'; content = 'écris un mail a mon propriétaire pour le chauffage' }); [void]$historique.Add(@{ role = 'assistant'; content = $mail })
+        Retouche-Redaction 'refais le plus court et moins froid, c un mec sympa' | Should Match '(?s)^refais le plus court.*Le texte à modifier.*Objet : Problème de chauffage'
+        Retouche-Redaction 'mets-le dans un document Word' | Should BeNullOrEmpty
+        $historique[1] = @{ role = 'assistant'; content = "$mail`n`n(Remplace les passages entre crochets par tes informations.)`n`nréponse de l'expert gemma4:12b en 67 s" }
+        Retouche-Redaction 'refais le plus court' | Should Not Match 'Remplace les passages|réponse de l.expert'   # n°211
+        [void]$historique.Add(@{ role = 'user'; content = 'combien font 2+2' }); [void]$historique.Add(@{ role = 'assistant'; content = '4.' })
+        Retouche-Redaction 'pour revenir au mail du chauffage, rajoute que je suis dispo mercredi apres midi' | Should Match 'Objet : Problème de chauffage'
+        Retouche-Redaction 'ajoute que je suis dispo' | Should BeNullOrEmpty   # texte plus ancien, pas nommé : pas sûr
+        $historique.Clear(); Retouche-Redaction 'refais le plus court' | Should BeNullOrEmpty
+    }
+    # 23/11/2026, test en vrai (n°205) : « ajoute un bouton » juste après la page -> Goose a ouvert le jeu du serpent
+    It 'modifier la page qu''oOTA vient d''écrire : ce fichier-là, sans le chercher' {
+        $p = Join-Path $TestDrive 'oota_page_essai.html'; Set-Content $p '<html></html>'
+        $historique.Clear(); [void]$historique.Add(@{ role = 'user'; content = 'fais moi une page web avec un compteur' })
+        [void]$historique.Add(@{ role = 'assistant'; content = "Voici la page.`n(page enregistrée : $p)" })
+        Fichier-A-Modifier 'ajoute un bouton remise a zéro, et que le chiffre devienne rouge au dessus de 10' | Should Be "ajoute un bouton remise a zéro, et que le chiffre devienne rouge au dessus de 10 (fichier à modifier : $p)"
+        Fichier-A-Modifier 'merci beaucoup' | Should BeNullOrEmpty
+        Fichier-A-Modifier 'mets le son à 30' | Should BeNullOrEmpty
+        [void]$historique.Add(@{ role = 'user'; content = 'quelle heure est-il' }); [void]$historique.Add(@{ role = 'assistant'; content = 'Il est 10 h.' })
+        Fichier-A-Modifier 'ajoute un bouton' | Should BeNullOrEmpty   # la page n'est plus la dernière réponse
+        Fichier-A-Modifier "dans $p fais que le chiffre devienne rouge au dessus de 10" | Should Be "dans $p fais que le chiffre devienne rouge au dessus de 10"   # chemin cité
+    }
+    # 23/11/2026, test en vrai (n°210) : les consignes d'oOTA à Goose recopiées dans la réponse montrée à utilisateur
+    It 'une ligne de la consigne recopiée par Goose n''est pas montrée ; la vraie réponse reste' {
+        $cons = "TÂCHE EN COURS : désinstalle obsidian`nNote d'oOTA : Tu demandais la permission : oOTA te répond à la place de utilisateur : oui, continue, sans redemander.`nAvant de dire que c'est prêt, prouve-le par une commande (par exemple la page qui répond).`nRéponds UNIQUEMENT à cette demande de utilisateur, pas aux anciennes."
+        $rep = "Mon capitaine, voici le compte rendu final :`n`n  • Obsidian n'est plus installé.`n`nNote d'oOTA : Tu demandais la permission : oOTA te répond à la place de utilisateur : oui, continue, sans redemander.`n`nAvant de dire que c'est prêt, prouve-le par une commande (par exemple la page qui répond).`n(Mémoire d'oOTA : les pages faites par oOTA sont sur le Bureau)`nRéponds UNIQUEMENT à cette demande de utilisateur, pas aux anciennes."
+        $r = Sans-Consigne-Recopiee $rep $cons
+        $r | Should Match "Obsidian n'est plus installé"
+        $r | Should Not Match "Note d.oOTA|prouve-le|Réponds UNIQUEMENT|Mémoire d.oOTA"
+    }
+    # 23/11/2026, test en vrai (n°214) : dossier nommé sans article -> le 4B mettait « Tous les fichiers »
+    It 'un dossier nommé sans article est le lieu de la demande' {
+        Lieu-De-La-Demande 'renomme les fichiers 2026-11-22 note dans essai oota 22-11 en enlevant la date devant' | Should Be 'essai oota 22-11'
+        Lieu-De-La-Demande 'renomme les fichiers du dossier « jeu de piste » en minuscules' | Should Be 'le dossier jeu de piste'
+        Lieu-De-La-Demande 'et dans mon ancien pc ya quoi comme dossiers ?' | Should Be 'mon ancien pc'
+        $o = [pscustomobject]@{ parametres = [pscustomobject]@{ source = [pscustomobject]@{ description = 'le dossier, recopié depuis la demande' } } }
+        (Lieu-Pas-Dans-Demande $o @{ source = 'Tous les fichiers' } 'renomme les fichiers 2026-11-22 note dans essai oota 22-11 en enlevant la date').param | Should Be 'source'
+    }
+    # 23/11/2026, test en vrai (n°217) : question sur le document résumé juste avant -> partie sur Internet (« Sophie Devis »)
+    It 'une question qui suit un document lu se répond avec ce document ; une autre question, non' {
+        $p = Join-Path $TestDrive 'compte rendu.txt'; Set-Content $p 'Sophie s''occupe des devis.' -Encoding UTF8
+        $historique.Clear(); [void]$historique.Add(@{ role = 'user'; content = 'résume compte rendu.txt' })
+        [void]$historique.Add(@{ role = 'assistant'; content = "Mon capitaine, voici le résumé :`n  • Sophie s'occupe des devis.`n  • Prochaine réunion le 4 décembre.`n`n  (source : $p)" })
+        Question-Sur-Document "et qui s'occupe des devis déjà ?" | Should Be "et qui s'occupe des devis déjà ? (dans le document : $p)"
+        Question-Sur-Document 'il dit quoi sur le budget, le document ?' | Should Match 'dans le document'
+        Question-Sur-Document 'quelle heure est-il ?' | Should BeNullOrEmpty
+        Question-Sur-Document 'supprime le fichier des devis' | Should BeNullOrEmpty
+    }
+    # 23/11/2026, test en vrai (n°215) : plan résumé faussement par le 4B avant un accord
+    It 'le plan montré avant l''accord est celui de l''outil, mot pour mot' {
+        $s = "PLAN (rien n'a été fait) : renommer 2 fichier(s) de C:\x (1 Ko) :`n- 2026 note 1.txt -> renommer-x - 001.txt`n- 2026 note 2.txt -> renommer-x - 002.txt`nRien n'est écrasé ; tout pourra être annulé (« annule »)."
+        $r = Reponse-Plan $s ([pscustomobject]@{ question_accord = 'je lance le renommage ?' })
+        $r | Should Match 'renommer-x - 001\.txt'; $r | Should Match 'rien n.est encore fait'; $r | Should Match 'Je lance le renommage \?$'
+    }
+    # 23/11/2026, test en vrai (n°213) : modification à moitié faite, donnée comme finie
+    It 'l''expert qui avoue n''avoir fait qu''une partie est repéré ; une réponse complète, non' {
+        $t = "<<<<<<< AVANT`nx`n=======`ny`n>>>>>>> APRES`n`nJ'ai ajouté un bouton de réinitialisation.`nLe chiffre reste vert, mais si tu veux qu'il devienne rouge au-dessus de 10, on pourrait ajouter une condition.`nPour l'instant, je me contente de la fonction de réinitialisation."
+        Aveu-Partiel $t | Should Match 'on pourrait ajouter'
+        Aveu-Partiel "<<<<<<< AVANT`nx`n=======`ny`n>>>>>>> APRES`nJ'ai ajouté le bouton et le chiffre devient rouge au-dessus de 10." | Should BeNullOrEmpty
+    }
+    It 'n°213 bis : ce que la demande exige de visible (couleur, seuil, bouton) est cherché dans le code' {
+        $q = 'ajoute un bouton remise a zéro, et que le chiffre devienne rouge au dessus de 10'
+        $sans = "<button id='r'>Remise à zéro</button><script>count++;</script>"
+        $avec = "<button id='r'>Remise à zéro</button><script>count++; el.style.color = count > 10 ? 'red' : 'black';</script>"
+        $m = @(Exigences-Manquantes $q $sans); $m.Count | Should Be 2; ($m -join ' ') | Should Match 'rouge'; ($m -join ' ') | Should Match '10'
+        @(Exigences-Manquantes $q $avec).Count | Should Be 0
+        @(Exigences-Manquantes 'ajoute un bouton pause' '<button>Remise</button>').Count | Should Be 1
+        # (rejeu) « rester noir » = couleur par défaut : pas exigée (sinon l'expert défait sa bonne correction)
+        @(Exigences-Manquantes "il doit rester noir jusqu'a 10 et devenir rouge au dessus de 10" "if (count > 10) { el.classList.add('red-text') } .red-text{color:red}").Count | Should Be 0
+        @(Exigences-Manquantes 'mets un fond noir' 'body{}').Count | Should Be 1
+    }
+    # 23/11/2026, test en vrai (n°220) : chemin inventé par le 4B pour « image 1.png du dossier essai oota 22-11 »
+    It 'le fichier nommé dans la demande est retrouvé par le code (dossier cité d''abord)' {
+        $dos = Join-Path ([Environment]::GetFolderPath('MyDocuments')) "oota-test-fichier-$PID"; New-Item -ItemType Directory -Force $dos | Out-Null
+        try {
+            Set-Content (Join-Path $dos 'photo zorglub 7.png') 'x'
+            Fichier-De-La-Demande "convertis photo zorglub 7.png du dossier oota-test-fichier-$PID en jpg" | Should Be (Join-Path $dos 'photo zorglub 7.png')
+            Fichier-De-La-Demande 'convertis zorglub-absent-99.png en jpg' | Should BeNullOrEmpty
+        } finally { Remove-Item $dos -Recurse -Force }
+    }
+    # 23/11/2026, test en vrai (n°219, n°221)
+    It 'n°219 : « où est le fichier tableau 2.csv » n''est pas une question sur les pages d''oOTA ; n°221 : « fais un zip » = l''outil, et « a été compressé » sans outil est repéré' {
+        $historique.Clear()
+        (Trier-Rapide 'tu peux me trouver ou est le fichier tableau 2.csv').sujet | Should Not Be 'realisations'
+        (Trier-Rapide 'où est le jeu du serpent').sujet | Should Be 'realisations'
+        (Trier-Rapide 'fais un zip du dossier essai oota 22-11').fiche | Should Be 'fichiers-en-masse'
+        "Fait, mon capitaine ! Le dossier essai oOTA 22-11 a été compressé en essai.zip" -match $reAffirmeAction | Should Be $true
+        "Le fichier a déjà été créé et ouvert" -match $reAffirmeAction | Should Be $true
+        "La RAM est une mémoire vive rapide." -match $reAffirmeAction | Should Be $false
+        $reAffirmeAction | Should Not BeNullOrEmpty
+    }
+    # 23/11/2026, test en vrai (n°227) : « quelle heure à New York » -> l'heure de Paris
+    It 'l''heure d''une ville étrangère est calculée avec les fuseaux de Windows' {
+        Heure-Ailleurs 'il est quelle heure a new york la' | Should Match '^à New York, il est \d\d:\d\d.*de moins qu.ici'
+        Heure-Ailleurs 'quelle heure est-il à Tokyo ?' | Should Match 'à Tokyo, il est \d\d:\d\d.*de plus qu.ici'
+        Heure-Ailleurs 'quelle heure est-il ?' | Should BeNullOrEmpty
+        Heure-Ailleurs 'il est quelle heure à Trifouilly ?' | Should BeNullOrEmpty
+    }
+    # 23/11/2026, test en vrai (n°226) : « 19,99 ttc en ht » -> 23,99 € (de tête, faux)
+    It 'HT / TTC calculés par le programme, et la demande va au calcul' {
+        (Calculer 'cmb ca fait 19,99 ttc en ht avec la tva a 20').resultat | Should Be '16,66 € HT'
+        (Calculer '100 € HT ça fait combien en TTC avec une TVA à 5,5 %').resultat | Should Be '105,50 € TTC'
+        (Trier-Rapide 'cmb ca fait 19,99 ttc en ht avec la tva a 20').sujet | Should Be 'calcul'
+        Libelle-Calcul '100 € HT en TTC à 5,5 %' (Calculer '100 € HT en TTC tva 5,5 %') | Should Match '^100,00 € HT avec la TVA de 5,5 %'
+    }
+    # 23/11/2026, test en vrai (n°212)
+    It 'calcul : « au fait c''est combien 15% de 80 ? » affiche « 15% de 80 »' {
+        Libelle-Calcul "au fait c'est combien 15% de 80 ?" $null | Should Be '15% de 80'
+        Libelle-Calcul 'combien font 20 % de 300' $null | Should Be '20 % de 300'
+    }
+    # 23/11/2026, test en vrai (n°207) : « [p. » / « 1] » sur deux lignes : l'abréviation prise pour une fin de phrase
+    It 'une abréviation (p. 3, ex., M.) ne coupe pas la phrase ; un vrai point, si' {
+        foreach ($t in 'réduit de 10 % [p. 1] ensuite', 'par ex. un chat', 'voir M. Dupont demain', 'cf. la page') { [regex]::Match($t, $reFinPhrase).Success | Should Be $false }
+        [regex]::Match('Il fait beau. Demain aussi', $reFinPhrase).Success | Should Be $true
+        [regex]::Match('Fini ! Oui', $reFinPhrase).Success | Should Be $true
+    }
+    # 23/11/2026, test en vrai (n°202) : le nom du dossier (« essai oota 22-11 ») écartait la règle des fichiers en masse
+    It 'le nom d''un dossier cité ne décide pas du type de demande' {
+        Sans-Nom-De-Lieu 'renomme les fichiers note dans essai oota 22-11 en mettant la date' | Should Not Match 'oota'
+        Sans-Nom-De-Lieu 'renomme les fichiers du dossier « jeu de piste » en minuscules' | Should Not Match 'jeu'
+        Sans-Nom-De-Lieu "renomme les fonctions du code d'oota" | Should Match 'oota'
+        (Trier-Rapide 'renomme les fichiers du dossier « jeu de piste » en minuscules').fiche | Should Be 'fichiers-en-masse'
+    }
+    # 23/11/2026, test en vrai (n°199) : « et en dollars ? » après 1 250 GBP en euros -> les euros redonnés
+    It 'change : « et en dollars ? » juste après une conversion = même montant, nouvelle monnaie (aussi après la réécriture du 4B)' {
+        $historique.Clear(); [void]$historique.Add(@{ role = 'user'; content = 'combien font 1250 livres sterling en euros' })
+        [void]$historique.Add(@{ role = 'assistant'; content = "Mon capitaine, voici le cours officiel (je ne l'ai pas deviné) :`n  • 1 GBP = 1,1942 EUR (Banque centrale européenne, cours du 20/11/2026)`n  • 1 250,00 GBP = 1 492,80 EUR (au cours du 20/11/2026)" })
+        $c = Lire-Conversion 'et en dollars ?'; "$($c.de) $($c.vers) $($c.montant)" | Should Be 'GBP USD 1250'
+        $c = Lire-Conversion 'Combien font 1250 livres sterling en euros et en dollars ?'; "$($c.de) $($c.vers) $($c.montant)" | Should Be 'GBP USD 1250'
+        (Trier-Rapide 'et en dollars ?').sujet | Should Be 'taux-change'
+        $historique.Clear(); Lire-Conversion 'et en dollars ?' | Should BeNullOrEmpty   # sans conversion juste avant : rien
+    }
     It 'change : « il date de quand ce taux ? » et « t''es sûre ? » juste après un change reviennent au cours officiel ; sinon, non' {
         [void]$historique.Add(@{ role = 'user'; content = 'combien en dollars' }); [void]$historique.Add(@{ role = 'assistant'; content = "Mon capitaine, voici le cours officiel :`n- 1 EUR = 1,0990 USD`nTAUX : 1 EUR = 1,0990 USD" })
         (Lire-Conversion "c'est quel taux que tu as pris, il date de quand").vers | Should Be 'USD'
@@ -1165,6 +1379,40 @@ Describe 'Sessions de test du 21/11, suite : le code comprend ce que la phrase d
         $r | Should Match '^ferme la calculatrice \(l.utilisateur précise'
         (Trier-Rapide $r).fiche | Should Be 'fermer-programme'
         Pronom-Remplace 'ferme la porte' | Should BeNullOrEmpty
+    }
+    # 23/11/2026, test en vrai (n°194, n°195) : « désinstalle le » -> VLC ; « je parlais d'obsidian » -> Obsidian réinstallé
+    It '« désinstalle le » après « installe moi obsidian, le logiciel de notes » : obsidian ; « je parlais d''obsidian » garde le verbe' {
+        $historique.Clear(); Dit-oOTA 'installe moi obsidian, le logiciel de notes' 'Obsidian est installé.' 'pc'
+        Pronom-Remplace 'ok merci. bon finalement désinstalle le' | Should Match '^désinstalle obsidian \(l.utilisateur précise'
+        Dit-oOTA 'ok merci. bon finalement désinstalle le' 'je vais désinstaller VLC ; je le désinstalle ?' 'pc'
+        Correction-Objet "non surtout pas vlc ! je parlais d'obsidian" | Should Match '^désinstalle obsidian \(l.utilisateur précise'
+        Objet-De-Demande 'ferme la calculatrice stp' | Should Be 'la calculatrice'
+        Objet-De-Demande 'ouvre-moi word, et vite' | Should Be 'word'
+        Correction-Objet 'non je parlais de rien' | Should BeNullOrEmpty
+    }
+    # 23/11/2026, test en vrai (n°196, n°197) : Wi-Fi coupé sans être rallumé ; « blue tousse » et « à quarante » pas compris
+    It '« coupe le wifi et rallume-le » : les deux ; « blue tousse », « à quarante » (dictée) ; « tu l''as pas rallumé ? »' {
+        $f = { param($q) @((Commandes-Directes (Corriger-Dictee $q)).liste | ForEach-Object { "$($_.params.action) $($_.params.valeur)".Trim() }) -join ' + ' }
+        & $f 'coupe le wifi 2 secondes et ralume le' | Should Be 'wifi-deconnecter + wifi-connecter'
+        & $f 'désactive le wifi puis réactive-le' | Should Be 'wifi-deconnecter + wifi-connecter'
+        & $f 'est-ce que tu peux allumer le blue tousse et monter le son à quarante' | Should Be 'bluetooth on + volume 40'
+        & $f 'mets le son à soixante-quinze pour cent' | Should Be 'volume 75'
+        Nombres-En-Chiffres 'mets un peu de son' | Should Be 'mets un peu de son'
+        Corriger-Dictee "c'est bleu tout le temps" | Should Be "c'est bleu tout le temps"
+        $script:derniereCommandeDirecte = 'wifi-deconnecter'
+        & $f "tu l'as pas ralumé ??" | Should Be 'wifi-connecter'
+        $script:derniereCommandeDirecte = ''
+    }
+    # 22/11/2026, test en vrai : « les deux sont installés ? » -> le 4B a vérifié VLC et Firefox (exemples de sa fiche)
+    It '« les deux sont installés ? » après « installe sumatrapdf et windirstat » : les deux noms sont ajoutés' {
+        $historique.Clear()
+        Dit-oOTA 'installe sumatrapdf' 'Installation de SumatraPDF lancée.' 'pc'
+        Dit-oOTA 'installe windirstat' 'Installation de WinDirStat lancée.' 'pc'
+        Reference-Groupe "c'est bon, les deux sont installés ?" | Should Match "parle de : sumatrapdf, windirstat\b"
+        Reference-Groupe "c'est installé ?" | Should BeNullOrEmpty
+        $historique.Clear(); Dit-oOTA 'quelle heure est-il' 'Il est 10 h.'; Dit-oOTA 'installe vlc' 'lancé' 'pc'
+        Reference-Groupe 'les deux sont installés ?' | Should BeNullOrEmpty
+        $historique.Clear()
     }
     It '« et le nettoyage tu l''as fait ? » : une réponse tirée de la conversation, jamais l''action' {
         Dit-oOTA 'nettoie mon PC' 'Mon capitaine, je peux libérer 2,3 Go (temporaires, corbeille). Je nettoie ?' 'pc'
@@ -1279,6 +1527,10 @@ Describe 'Chaînes de commandes : toute combinaison, oOTA choisit l''ordre (21/1
         Libelle '!expert !web quelle est la dernière version de Python ?' | Should Match "Chaîne de 2 étapes, ordre choisi par oOTA : 1\. Internet → 2\. l'expert"
         Libelle '!conseil !simple !modele qwen3:14b faut-il un SSD ?' | Should Match '1\. réponse directe → 2\. le modèle qwen3:14b → 3\. le conseil'
         Libelle '!expert explique la photosynthèse' | Should Not Match 'Chaîne'
+    }
+    It 'n°203 : « !expert » suivi d''un texte sur plusieurs lignes reste chez l''expert' {
+        $l = Libelle "!expert refais le plus court`n(Le texte à modifier :`nObjet : Chauffage`nMadame, Monsieur,)"
+        $l | Should Match 'Expert'; $l | Should Not Match 'Goose'
     }
     It 'la suggestion grise montre l''ordre de la chaîne' {
         (Suggestion-Pour '!conseil !expert !web quel PC acheter ?').libelle | Should Be "Internet → l'expert → le conseil des IA"

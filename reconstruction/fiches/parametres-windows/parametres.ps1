@@ -372,6 +372,9 @@ switch -regex ($Action.ToLower()) {
     foreach ($k in $pages.Keys) { if ($Valeur -match "(?i)($k)") { $page = $pages[$k]; break } }
     if (-not $page) { $page = ''; "Page non reconnue : ouverture de l'accueil des Paramètres." }
     explorer.exe "ms-settings:$page"; "OK : page Paramètres ouverte (ms-settings:$page)."
+    # 23/11/2026 (test en vrai, n°218) : « mets l'écran en mode nuit » -> la page ouverte, puis Goose a écrit une clé de registre
+    # inventée et a dit « activé ». Ce que cet outil ne sait pas régler lui-même, il le dit : c'est à l'utilisateur de cliquer.
+    "À FAIRE PAR L'UTILISATEUR : le réglage lui-même se fait d'un clic dans cette page ; cet outil ne sait pas le changer seul. Dis-le-lui franchement (pas « c'est activé »)."
   }
 
   default {

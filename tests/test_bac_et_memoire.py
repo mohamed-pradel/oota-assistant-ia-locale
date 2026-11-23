@@ -134,6 +134,15 @@ class Memoire(unittest.TestCase):
         memoire.supprimer("projets", ident)
         self.assertEqual([l for l in memoire.lister("projets") if l["id"] == ident], [])
 
+    def test_mise_a_jour_identique_est_deja_connu(self):
+        # 22/11/2026 : « Mis à jour : » avec la ligne déjà écrite mot pour mot -> « rien » (modèle simulé)
+        import io, json as _json, unittest.mock as _mock
+        ligne = "L'utilisateur préfère des réponses courtes et que ses commandes soient enregistrées."
+        rep = {"message": {"content": _json.dumps({"action": "mettre_a_jour", "id": 1, "texte": ligne, "raison": "x"})}}
+        with _mock.patch("urllib.request.urlopen", return_value=io.BytesIO(_json.dumps(rep).encode("utf-8"))):
+            d = memoire.decider("L'utilisateur préfère des réponses courtes.", [(1, ligne)])
+        self.assertEqual(d["action"], "rien")
+
 
 if __name__ == "__main__":
     unittest.main()

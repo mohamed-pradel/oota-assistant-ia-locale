@@ -16,7 +16,7 @@ param([Parameter(Position = 0)][ValidateSet('ajouter', 'liste', 'supprimer', 'an
       [Parameter(Position = 1)][string]$Texte = '', [Parameter(Position = 2)][string]$Quand = '', [Parameter(Position = 3)][string]$Type = 'rappel',
       [string]$Id = '', [switch]$Simuler, [string]$Maintenant = '')
 if ($Type -notin 'rappel', 'demande') { $Type = 'rappel' }
-if ($Action -eq 'supprimer' -and -not $Id) { $Id = ($Texte -replace '\D', '') }
+if ($Action -eq 'supprimer' -and -not $Id -and $Texte -match '^\D*(\d+)\D*$') { $Id = $Matches[1] }   # un numéro ; sinon des mots ou « dernier » (n°224, plus bas)
 
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
@@ -146,7 +146,21 @@ switch ($Action) {
         "C'est noté (vérifié dans le Planificateur de tâches) : $(Afficher $r)."
     }
     'supprimer' {
-        $l = @(Lire-Rappels); $r = $l | Where-Object { $_.id -eq $Id }
+        $l = @(Lire-Rappels)
+        # 23/11/2026 (test en vrai, n°224) : « en fait annule ce rappel » juste après l'avoir créé -> « Quel numéro veux-tu annuler ? »,
+        # puis Goose 4 min qui a conclu à tort « il n'a jamais été créé ». Sans numéro : « dernier » (ou « ce rappel ») = le dernier
+        # créé ; sinon les mots du rappel (« sortir le linge »). Plusieurs possibles : on le dit, rien n'est supprimé.
+        if (-not $Id -and $l.Count) {
+            $t = Sans-Accents $Texte
+            if (-not $t.Trim() -or $t -match '\b(dernier|derniere|ce|cet|celui|celui-la|ca)\b') { $Id = [string](@($l | Sort-Object { [int]$_.id }) | Select-Object -Last 1).id }
+            else {
+                $mots = @([regex]::Matches($t, '[a-z0-9]{3,}') | ForEach-Object { $_.Value } | Where-Object { $_ -notin 'rappel', 'les', 'des', 'une', 'pour', 'mon', 'mes' })
+                $c = @($l | Where-Object { $tx = Sans-Accents $_.texte; @($mots | Where-Object { $tx -match "\b$([regex]::Escape($_))" }).Count -eq $mots.Count -and $mots.Count })
+                if ($c.Count -eq 1) { $Id = [string]$c[0].id }
+                elseif ($c.Count -gt 1) { "À PRÉCISER : plusieurs rappels correspondent à « $Texte » : $(($c | ForEach-Object { Afficher $_ }) -join ' ; '). Rien n'a été supprimé."; exit 1 }
+            }
+        }
+        $r = $l | Where-Object { $_.id -eq $Id }
         if (-not $r) { "ÉCHEC : pas de rappel n° $Id. $(if ($l.Count) { 'Rappels : ' + (($l | ForEach-Object { Afficher $_ }) -join ' ; ') } else { 'Aucun rappel.' })"; exit 1 }
         if ($Simuler) { "(simulation) Je supprimerais : $(Afficher $r)"; break }
         Unregister-ScheduledTask -TaskName "$prefixe$Id" -Confirm:$false -ErrorAction SilentlyContinue

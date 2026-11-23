@@ -13,12 +13,15 @@ param([Parameter(Mandatory = $true)][string]$Dossier, [string]$Filtre = 'tout', 
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $racine = Split-Path $PSScriptRoot
 $u = $env:USERPROFILE
+# Téléchargements : l'emplacement choisi dans Windows (il peut être sur un autre disque, ex. D:\Téléchargements depuis le 22/11/2026)
+$dl = try { [Environment]::ExpandEnvironmentVariables((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction Stop).'{374DE290-123F-4565-9164-39C4925E467B}') } catch { '' }
+if (-not $dl -or -not (Test-Path -LiteralPath $dl)) { $dl = "$u\Downloads" }
 
 # 1) le dossier : noms courants, puis chemin complet, puis localiser.ps1 (carnet des lieux, disque)
 $d = $Dossier.Trim().Trim('"', "'")
 $norm = ($d.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '').ToLower() -replace '^(mon|ma|mes|le|la|les|dossier|repertoire)\s+', '' -replace '^(mon|ma|mes|le|la|les|dossier|repertoire)\s+', ''
 $connus = [ordered]@{
-    '^(telechargements?|downloads?)$' = "$u\Downloads"; '^(images?|photos?|pictures?)$' = "$u\Pictures"; '^(bureau|desktop)$' = "$u\Desktop"
+    '^(telechargements?|downloads?)$' = $dl; '^(images?|photos?|pictures?)$' = "$u\Pictures"; '^(bureau|desktop)$' = "$u\Desktop"
     '^(documents?)$' = "$u\Documents"; '^(videos?)$' = "$u\Videos"; '^(musiques?|music)$' = "$u\Music"
     '^((projet )?oota|assistant oota|(le )?projet)$' = $racine; '^(onedrive)$' = "$u\OneDrive"
 }
@@ -80,13 +83,26 @@ $chemin = $null
 foreach ($k in $connus.Keys) { if ($norm -match $k) { $chemin = $connus[$k]; break } }
 if (-not $chemin -and (Test-Path -LiteralPath $d -PathType Container)) { $chemin = (Resolve-Path -LiteralPath $d).Path }
 if (-not $chemin) {
-    $loc = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'localiser.ps1') -Quoi $d 2>$null | Out-String)
+    $loc = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'localiser.ps1') -Quoi $d -Rapide 2>$null | Out-String)
     if ($loc -match 'MEILLEUR RÉSULTAT : (.+?)\s+\(dossier') { $chemin = $Matches[1].Trim() }
 }
 if (-not $chemin -or -not (Test-Path -LiteralPath $chemin -PathType Container)) { Write-Output "ÉCHEC : dossier « $Dossier » introuvable. Donne son chemin complet, ou un nom comme Téléchargements, Images, Bureau, Documents, projet oOTA."; exit 1 }
 
+# 1 bis) 22/11/2026 (test en vrai) : « et dans mon ancien pc ya quoi comme dossiers ? » -> aucun outil ne listait des DOSSIERS
+# (« lister » donne des fichiers) : Goose a tourné plus de 5 min, et le juge a refusé sa liste. Les sous-dossiers directs, avec le
+# nombre d'éléments de chacun, sont donnés par le programme en quelques secondes (sans parcourir tout l'arbre).
+if ($Operation -match '^(sous-)?dossiers?$') {
+    $sous = @(Get-ChildItem -LiteralPath $chemin -Directory -Force -ErrorAction SilentlyContinue | Where-Object { -not ($_.Attributes -band [IO.FileAttributes]::Hidden) } | Sort-Object Name)
+    $nbFich = @(Get-ChildItem -LiteralPath $chemin -File -Force -ErrorAction SilentlyContinue | Where-Object { $_.Name -ne 'desktop.ini' }).Count
+    Write-Output "Dossier : $chemin (seulement ce qu'il contient directement)"
+    Write-Output "RÉSULTAT : $($sous.Count) sous-dossier(s) et $nbFich fichier(s) directement dedans."
+    foreach ($s in ($sous | Select-Object -First 40)) { $n = @(Get-ChildItem -LiteralPath $s.FullName -Force -ErrorAction SilentlyContinue).Count; Write-Output "  - $($s.Name)  ($n élément(s) dedans)" }
+    if ($sous.Count -gt 40) { Write-Output "  … et $($sous.Count - 40) autre(s)." }
+    exit 0
+}
+
 # 2) les fichiers
-$recurse = $SousDossiers -match '^(oui|true|1|yes|o)$'
+$recurse =$SousDossiers -match '^(oui|true|1|yes|o)$'
 $fichiers = Filtrer @(Get-ChildItem -LiteralPath $chemin -File -Force -Recurse:$recurse -ErrorAction SilentlyContinue)
 
 $portee = if ($recurse) { 'avec les sous-dossiers' } else { 'directement dans le dossier (sans les sous-dossiers)' }
@@ -100,6 +116,6 @@ switch -Regex ($Operation.ToLower()) {
     'ancien|vieux' { $x = $fichiers | Sort-Object LastWriteTime | Select-Object -First $Nombre; if (-not $x) { Write-Output 'RÉSULTAT : aucun fichier.' } else { Write-Output "RÉSULTAT : le plus ancien est $($x[0].Name) (modifié le $($x[0].LastWriteTime.ToString('dd/MM/yyyy HH:mm')))."; $x | ForEach-Object { Write-Output "  - $($_.Name) : $($_.LastWriteTime.ToString('dd/MM/yyyy HH:mm'))" } } }
     'taille|poids|place' { $s = ($fichiers | Measure-Object Length -Sum).Sum; Write-Output "RÉSULTAT : $(Taille ([double]$s)) au total, pour $($fichiers.Count) fichier(s)." ; if (-not $recurse) { $t = (Get-ChildItem -LiteralPath $chemin -File -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum; Write-Output "(Avec les sous-dossiers : $(Taille ([double]$t)).)" } }
     'liste|lister' { Write-Output "RÉSULTAT : $($fichiers.Count) fichier(s)."; $fichiers | Sort-Object Name | Select-Object -First ([math]::Max($Nombre, 20)) | ForEach-Object { Write-Output "  - $($_.Name) ($(Taille $_.Length))" } }
-    default { Write-Output "ÉCHEC : opération « $Operation » inconnue (compter, plus-gros, plus-recent, plus-ancien, taille, lister)."; exit 1 }
+    default { Write-Output "ÉCHEC : opération « $Operation » inconnue (compter, plus-gros, plus-recent, plus-ancien, taille, lister, dossiers)."; exit 1 }
 }
 exit 0
