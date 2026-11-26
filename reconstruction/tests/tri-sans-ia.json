@@ -115,7 +115,7 @@
     },
     {
         "q":  "Quel temps fera-t-il demain à Lyon ?",
-        "type":  "recent"
+        "type":  "mesure"
     },
     {
         "q":  "Quel est le prix du bitcoin aujourd\u0027hui ?",

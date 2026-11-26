@@ -1,6 +1,6 @@
 ---
 name: mesurer-fichiers
-description: "Questions chiffrées sur des fichiers et ce que contient un dossier : combien, le plus gros, le plus récent, taille, quels sous-dossiers il y a (« combien de photos dans… », « qu'est-ce qu'il y a dans mon ancien PC ? »)."
+description: "Questions sur les fichiers d'un dossier : combien, le plus gros, le plus récent, taille, quels sous-dossiers, quel fichier contient un mot (« combien de photos dans… », « dans quel fichier on parle de X ? »)."
 ---
 
 # Mesurer des fichiers et des dossiers (lecture seule)
@@ -13,7 +13,8 @@ Le script calcule lui-même les chiffres : ne les calcule pas de tête et n'écr
    - `-Dossier` : un nom courant (Téléchargements, Images, Bureau, Documents, Vidéos, Musique, projet oOTA), `ordinateur` pour tout le PC, ou le chemin complet.
      Une question sur tout le PC (« sur mon ordinateur ») = UN appel avec `-Dossier ordinateur`, pas un appel par dossier : le script parcourt lui-même tous les disques (`plus-gros` ou `taille`).
    - `-Filtre` : `*.md`, `*.pdf`… ou une catégorie : `photos`, `videos`, `musiques`, `documents`, `tout`.
-   - `-Operation` : `compter`, `plus-gros`, `plus-recent`, `plus-ancien`, `taille`, `lister` (les fichiers), `dossiers` (les sous-dossiers : « quels dossiers », « qu'est-ce qu'il y a dans »).
+   - `-Operation` : `compter`, `plus-gros`, `plus-recent`, `plus-ancien`, `taille`, `lister` (les fichiers), `dossiers` (les sous-dossiers : « quels dossiers », « qu'est-ce qu'il y a dans »), `contient` (les fichiers qui contiennent un mot : « dans quel fichier on parle de X »).
+   - `-Texte` : seulement avec `contient` : le mot cherché, recopié de la demande. Le script lit lui-même les fichiers (textes, .csv, pages, Word) et cherche aussi dans les sous-dossiers.
      Un lieu en mots simples (« mon ancien PC ») se met tel quel dans `-Dossier` : le script le retrouve lui-même.
    - `-SousDossiers` : `non` si la question dit « directement dans », sinon `oui`.
 

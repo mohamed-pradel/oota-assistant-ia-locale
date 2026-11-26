@@ -67,7 +67,16 @@ $scenarios = @(
     # --- bilan du soir du 21/11 (bilan-20261121.md) ---
     @{ nom = 'b21-titre-du-jour-premier'; tours = @("c'est quoi les actualités aujourd'hui en france", "et le premier la tu peux m'en dire plus c'est quoi l'histoire"); attendu = 'plus de détails sur cette actualité'; interdit = 'Goose|histoire de (la ville|Lyon)'; max_s = 120 },
     @{ nom = 'b21-date-passee-dite-a-venir'; tours = @("GTA 6 n'est pas encore sorti, car le jeu ne sortira que fin 2025."); attendu = 'pass[ée]|2026'; interdit = "tu as raison[^.]*2025|pr[ée]vue? (pour )?fin 2025" ; max_s = 90 },
-    @{ nom = 'n2-liste-precedente'; tours = @("Qu'est-ce que je pourrais faire pour améliorer mon assistance OOTA ?", "Tu vois la liste de ces 5 choses que tu m'as proposé ? Tu peux les noter dans un bloc note et tu me dis où est-ce que se trouve ce bloc note ?"); attendu = '\.txt|\.md|bloc'; interdit = 'notepad\.exe|programme Bloc-notes' }
+    @{ nom = 'n2-liste-precedente'; tours = @("Qu'est-ce que je pourrais faire pour améliorer mon assistance OOTA ?", "Tu vois la liste de ces 5 choses que tu m'as proposé ? Tu peux les noter dans un bloc note et tu me dis où est-ce que se trouve ce bloc note ?"); attendu = '\.txt|\.md|bloc'; interdit = 'notepad\.exe|programme Bloc-notes' },
+    # --- session de test en vrai du 23/11 (midi) : sujets d'un assistant de tous les jours ---
+    @{ nom = 's23b-meteo-suite-ville'; tours = @("salut oota, il va faire quel temps demain à lyon ?", "et ce week-end il va pleuvoir ?"); attendu = 'la météo à Lyon'; interdit = 'Tanger|Recherche Internet'; max_s = 40 },
+    @{ nom = 's23b-traduction'; tours = @("traduis moi en anglais : je serai en retard de 10 minutes à la réunion, désolé"); attendu = "late|meeting|sorry"; interdit = 'je comprends que tu seras|Recherche Internet'; max_s = 150 },
+    @{ nom = 's23b-date-dans-45-jours'; tours = @("quelle date on sera dans 45 jours ?"); attendu = 'calculé par le PC'; interdit = '2024|Recherche Internet'; max_s = 15 },
+    @{ nom = 's23b-prochain-ferie'; tours = @("c'est quand le prochain jour férié ?"); attendu = 'prochain jour férié en France'; interdit = '2024|Recherche Internet'; max_s = 15 },
+    @{ nom = 's23b-correction-vouvoiement'; tours = @("corrige les fautes de ce texte : bonjour madame, je vous écrit pour vous informé que je ne pourrait pas venir demain"); attendu = 'vous [ée]cris'; interdit = 'je te |toi informer'; max_s = 180 },
+    @{ nom = 's23b-ouvrir-site'; tours = @("ouvre moi le site de la sncf"); attendu = 'localiser'; interdit = 'ouvrir_sur_pc'; max_s = 90 },
+    @{ nom = 's23b-planning-pas-maths'; tours = @("fais moi un planning de révision pour mon examen de maths dans 2 semaines, j'ai 1h par jour"); attendu = 'Réponse directe'; interdit = 'deepseek|Maths, logique'; max_s = 200 },
+    @{ nom = 's23b-internet-etat'; tours = @("est ce que j'ai bien internet là ?"); attendu = 'Commande directe'; interdit = 'Goose'; max_s = 30 }
 )
 if ($Seulement) { $scenarios = @($scenarios | Where-Object { $_.nom -like "*$Seulement*" }) }
 $ok = 0

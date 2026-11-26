@@ -24,7 +24,7 @@ S'il est installé, dis-le à l'utilisateur (et la version) au lieu de réinstal
 
 ## Étape 3 — Lancer l'installation (en arrière-plan, pas de délai dépassé)
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.agents\skills\installer-logiciel-verifie\installer.ps1" -Installer "Id"
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.agents\skills\installer-logiciel-verifie\installer.ps1" -Installer "Id" -NoProfile
 ```
 
 ## Étape 4 — Suivre jusqu'à la fin

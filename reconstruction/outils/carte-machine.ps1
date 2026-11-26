@@ -262,9 +262,19 @@ $carte.lecteurs = @(Get-CimInstance Win32_LogicalDisk | ForEach-Object {
 
 # ------------------------------------------------------------------ 8. Démarrage, imprimantes, périphériques, réseau
 Etape 'démarrage, imprimantes, périphériques, réseau'
+# 23/11/2026 (test en vrai) : « quels programmes se lancent au démarrage ? » citait Steam, désactivé par l'utilisateur dans le Gestionnaire
+# des tâches. Windows note ce choix dans StartupApproved (1er octet impair = désactivé) : un programme désactivé est dit comme tel.
+$desactives = @{}
+foreach ($cle in 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved') {
+    foreach ($sous in 'Run', 'Run32', 'StartupFolder') {
+        $k = Get-Item -LiteralPath "$cle\$sous" -ErrorAction SilentlyContinue; if (-not $k) { continue }
+        foreach ($n in $k.GetValueNames()) { $v = $k.GetValue($n); if ($v -is [byte[]] -and $v.Length -and ($v[0] % 2) -eq 1) { $desactives[$n.ToLower()] = $true } }
+    }
+}
 $carte.demarrage = @(Get-CimInstance Win32_StartupCommand -ErrorAction SilentlyContinue | ForEach-Object {
     $cmd = "$($_.Command)"; if ($cmd.Length -gt 160) { $cmd = $cmd.Substring(0, 160) + '…' }
-    [ordered]@{ nom = $_.Name; commande = $cmd; lieu = $_.Location } })
+    $nomB = "$($_.Name)".ToLower(); $off = $desactives.ContainsKey($nomB) -or $desactives.ContainsKey("$nomB.lnk") -or $desactives.ContainsKey(("$($_.Command)" -replace '^.*\\', '').ToLower())
+    [ordered]@{ nom = $_.Name; commande = $cmd; lieu = $_.Location; actif = -not $off } })
 # 15/11/2026 : « liste les tâches planifiées qui ne viennent pas de Microsoft » -> la carte n'en avait pas, et le 4B a conclu « il n'y en a
 # pas » (faux : 31). Les tâches planifiées hors \Microsoft\ et actives, avec qui les a créées et quand elles se lancent (< 1 s).
 $quand = @{ Logon = "à l'ouverture de session"; Boot = 'au démarrage du PC'; Daily = 'chaque jour'; Weekly = 'chaque semaine'; Monthly = 'chaque mois'; Time = 'à une heure fixe (parfois répétée)'; Event = 'sur un événement Windows'; Idle = 'quand le PC est inactif'; Registration = 'à sa création'; SessionStateChange = 'au verrouillage / déverrouillage' }
@@ -379,7 +389,8 @@ L '## Panneaux et outils classiques de Windows'
 foreach ($p in ($carte.panneaux_classiques | Where-Object present)) { L "- PANNEAU $($p.nom) — lancer : $($p.lancer)" }
 L ''
 L '## Programmes lancés au démarrage de Windows'
-foreach ($d in $carte.demarrage) { L "- DÉMARRAGE $($d.nom) — $($d.commande) [$($d.lieu)]" }
+foreach ($d in @($carte.demarrage | Where-Object { $_.actif -ne $false })) { L "- DÉMARRAGE $($d.nom) — $($d.commande) [$($d.lieu)]" }
+foreach ($d in @($carte.demarrage | Where-Object { $_.actif -eq $false })) { L "- DÉMARRAGE DÉSACTIVÉ (ne se lance PAS) $($d.nom) — désactivé dans les applications au démarrage" }
 if (-not $carte.demarrage.Count) { L '- DÉMARRAGE (aucun trouvé)' }
 L "  (pour les activer / désactiver : page Paramètres « applications au démarrage », Start-Process `"ms-settings:startupapps`")"
 L ''

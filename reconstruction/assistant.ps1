@@ -54,7 +54,10 @@ $modeleAiguilleur = if ($env:OOTA_MODELE_AIGUILLEUR) { $env:OOTA_MODELE_AIGUILLE
 # Le 8B reste à 16 384 (à 32 768 il déborde de la carte graphique : 419 s pour une réponse, mesuré le 15/11).
 $ctxRapide = 32768   # 15/11 soir (idée n°42) : Goose (API compatible OpenAI) ignore num_ctx, donc la taille est DANS le modèle qwen3.5:4b-32k (PARAMETER num_ctx 32768) ; ollama ps = 32768 vérifié, 3,7 Go 100 % GPU, 26 tokens/s. Goose partait à 10 200-11 300 tokens pour un résumé à 13 100.
 # 13/11/2026 : le modèle des « vraies questions » (8B). OOTA_MODELE_8B permet de mesurer une autre version (ex. qwen3:8b-q3) sans rien changer.
-$modele8b = if ($env:OOTA_MODELE_8B) { $env:OOTA_MODELE_8B } else { 'qwen3:8b' }
+# 23/11/2026 (session vitesse) : le 8B compressé (q3, 4,6 Go) tient presque entier dans ce que la carte laisse libre ; le 8B normal (5,6 Go)
+# déborde sur le processeur. Banc à l'aveugle de 15 questions courantes, même consigne : q3 19,5/30, 8B 18/30, 37 % plus rapide
+# (4,8 s contre 7,6 s en moyenne). Le 13/11 déjà : 63/63 pour les deux. installer.ps1 installe les deux (n°118).
+$modele8b = if ($env:OOTA_MODELE_8B) { $env:OOTA_MODELE_8B } else { 'qwen3:8b-q3' }
 # Idée n°74 (21/11/2026, demande de l'utilisateur) : les règles « petit modèle d'abord » viennent de CE PC (NVIDIA 6 Go, 6 Go de mémoire
 # vidéo : un 14B déborde sur le processeur, ~2 tokens/s). Sur un PC plus puissant, oOTA prend un meilleur modèle pour les réponses
 # courantes. Règle mesurable, sans charger de modèle au démarrage : un modèle plus gros remplace le 8B seulement s'il est installé et
@@ -91,7 +94,9 @@ if (-not $env:OOTA_MODELE_8B -and -not $env:OOTA_CHARGER_FONCTIONS) {
             New-Item -ItemType Directory -Force (Split-Path $fMachine) | Out-Null
             $script:echelle | ConvertTo-Json | Set-Content $fMachine -Encoding UTF8
         }
-        if ($script:echelle.reponses) { $modele8b = $script:echelle.reponses }
+        # 23/11/2026 : le cache du jour gardait l'ancien modèle par défaut (« qwen3:8b ») après le passage au 8B compressé : il ne sert
+        # qu'à monter vers un modèle plus gros (candidats), jamais à remplacer le modèle par défaut.
+        if ($script:echelle.reponses -and $script:echelle.reponses -in $candidatsReponses) { $modele8b = $script:echelle.reponses }
     } catch {}   # Ollama pas encore démarré : on garde le 8B, on réessaiera au prochain lancement
 }
 # 20/11/2026 (l'utilisateur : « j'ai l'impression qu'on n'a pas souvent les mêmes résultats ») : les réponses n'avaient pas de réglage de
@@ -282,7 +287,10 @@ function Etat-Technique([string]$q) {
     $o = try { (& ollama ps 2>$null | Out-String).Trim() } catch { 'impossible de lire (Ollama ne répond pas ?)' }
     "ÉTAT TECHNIQUE RÉEL, mesuré à l'instant (l'utilisateur parle d'un blocage ou d'une erreur) :`n$e`nModèles dans Ollama (ollama ps) :`n$o`nRÈGLE : appuie-toi UNIQUEMENT sur cet état et ne devine pas de cause. « Stopping… » dans Ollama = Ollama est coincé : il faut le redémarrer (fermer Ollama dans la barre des tâches puis le relancer). S'il y a une erreur, explique-la en mots simples. Ne dis JAMAIS « il n'y a aucun problème » : l'utilisateur a vu quelque chose ; si tu n'as rien noté, dis-le et demande-lui ce qui s'est affiché."
 }
-function Noter-Realisation([string]$texte) { try { [IO.File]::AppendAllText($fichierRealisations, "- $(Get-Date -Format 'dd/MM/yyyy à HH:mm') : $texte`r`n", (New-Object Text.UTF8Encoding $true)) } catch {} }
+# 23/11/2026 (session vitesse, banc n20) : « qu'est-ce qu'on a fait sur toi ? » -> « des pages avec un compteur de clics, un chiffre
+# rouge au-delà de 10 » : les pages des SESSIONS DE TEST (effacées ensuite) étaient notées comme son vrai travail. Une fenêtre
+# d'essai (outils\essai-comme-utilisateur.ps1, OOTA_ESSAI=1) ne laisse rien dans cette mémoire.
+function Noter-Realisation([string]$texte) { if ($env:OOTA_ESSAI) { return }; try { [IO.File]::AppendAllText($fichierRealisations, "- $(Get-Date -Format 'dd/MM/yyyy à HH:mm') : $texte`r`n", (New-Object Text.UTF8Encoding $true)) } catch {} }
 # Compliment / merci sans sujet = adressé à oOTA (« bravo d'avoir… », « félicitations pour avoir… », « merci pour le jeu »). Pas si l'utilisateur parle de lui (« j'ai », « je », « moi »).
 # 15/11/2026 (point 11) : « bien jouer tu a trouver » était pris pour une relance (recherche refaite, 54 s) et « tu assure grave »
 # partait chez Goose (« s'assurer de quelque chose »). La liste n'acceptait que des mots sans faute. Elle tolère maintenant les fautes
@@ -330,8 +338,23 @@ function Dans-Code([string]$avant, [string]$phrase) {
     if ($phrase -match '```|<<<<<<<|>>>>>>>|^=======') { return $true }
     (([regex]::Matches($avant, '```').Count % 2) -eq 1) -or ([regex]::Matches($avant, '<<<<<<<').Count -gt [regex]::Matches($avant, '>>>>>>>').Count)
 }
-function Tutoyer([string]$t) {
+# 23/11/2026 (test en vrai) : « corrige les fautes de ce texte : bonjour madame, je vous écrit… » -> « je te écris pour toi informer » :
+# le tutoiement imposé par le code touchait le TEXTE corrigé, qui appartient à l'utilisateur. Règle générale : ce qu'oOTA met entre
+# guillemets « » (texte corrigé, traduit, rédigé pour quelqu'un, citation) n'est jamais tutoyé ; seul ce qu'elle dit à l'utilisateur l'est.
+# $dansCitation : la phrase commence à l'intérieur de guillemets ouverts plus haut (réponse affichée phrase par phrase).
+function Dans-Citation([string]$avant) { ([regex]::Matches($avant, '«').Count) -gt ([regex]::Matches($avant, '»').Count) }
+function Tutoyer([string]$t, [bool]$dansCitation = $false) {
     if ($script:redactionTiers) { return $t }   # 21/11 : un mail ou une lettre pour quelqu'un d'autre garde son vouvoiement (voir Est-Redaction-Tiers)
+    if ($t -notmatch '[«»]' -and -not $dansCitation) { return (Tutoyer-Texte $t) }
+    $sortie = New-Object Text.StringBuilder; $dedans = $dansCitation
+    foreach ($morceau in [regex]::Split($t, '([«»])')) {
+        if ($morceau -eq '«') { $dedans = $true; [void]$sortie.Append($morceau); continue }
+        if ($morceau -eq '»') { $dedans = $false; [void]$sortie.Append($morceau); continue }
+        [void]$sortie.Append($(if ($dedans) { $morceau } else { Tutoyer-Texte $morceau }))
+    }
+    return $sortie.ToString()
+}
+function Tutoyer-Texte([string]$t) {
     if ($t -notmatch '(?i)\bvous\b|\bvos\b|\bvotre\b|ez[- ]|ez\b|\b(dites|faites)\b') { return $t }
     $haut = { param($m, $mot) if ([char]::IsUpper($m.Value[0])) { $mot.Substring(0,1).ToUpper() + $mot.Substring(1) } else { $mot } }
     $remplacer = { param($s, $motif, $mot) [regex]::Replace($s, $motif, { param($m) & $haut $m $mot }) }
@@ -341,6 +364,7 @@ function Tutoyer([string]$t) {
                       @('(?i)\bvous [êe]tes\b', 'tu es'), @('(?i)\bvous devez\b', 'tu dois'), @('(?i)\bvous allez\b', 'tu vas'), @('(?i)\bvous faites\b', 'tu fais'), @('(?i)\bvous dites\b', 'tu dis'), @('(?i)\bvous savez\b', 'tu sais'),
                       @('(?i)\bvous verrez\b', 'tu verras'), @('(?i)\bvous trouverez\b', 'tu trouveras'), @('(?i)\bvous aurez\b', 'tu auras'), @('(?i)\bvous serez\b', 'tu seras'), @('(?i)\bvous pourrez\b', 'tu pourras'),
                       @("(?i)\b(je|j['’]) vous\b", 'je te'))) { $s = & $remplacer $s $p[0] $p[1] }
+    $s = [regex]::Replace($s, '(?i)\b(je) te (?=[aeiouéèêh])', { param($m) $m.Groups[1].Value + " t'" })   # « je te écris » -> « je t'écris »
     # 21/11 (conseil « GTA VI ») : les impératifs irréguliers (« Dites-moi », « Faites-le ») n'ont pas la forme en -ez
     $s = [regex]::Replace($s, '(?i)\b(d|f)(?:it|ait)es-(moi|le|la|les|lui|nous|en)\b', { param($m) $m.Groups[1].Value + $(if ($m.Groups[1].Value -match '[dD]') { 'is' } else { 'ais' }) + '-' + $m.Groups[2].Value })
     # « vous conservez » -> « tu conserves », « si vous le conservez » -> « si tu le conserves » (verbes en -er au présent)
@@ -362,7 +386,7 @@ function Tutoyer([string]$t) {
 # Le même rappel, ajouté (en copie, sans toucher l'historique) à la fin du DERNIER message de l'utilisateur : c'est là que le 4B obéit le mieux
 function Avec-Style($msgs) {
     $l = @($msgs); $i = $l.Count - 1
-    $tiers = if ($script:redactionTiers) { " Le texte que tu rédiges pour une autre personne la vouvoie (son destinataire n'est pas moi), sauf si je demande le contraire." } else { '' }
+    $tiers = if ($script:redactionTiers -and $script:redactionProche) { " Le texte que tu rédiges est pour un de mes proches (famille, ami) : tutoie-le dans ce texte, sur un ton simple et chaleureux, sauf si je demande le contraire." } elseif ($script:redactionTiers) { " Le texte que tu rédiges pour une autre personne la vouvoie (son destinataire n'est pas moi), sauf si je demande le contraire." } else { '' }
     if ($i -ge 0 -and $l[$i].role -eq 'user') { $l[$i] = @{ role = 'user'; content = "$($l[$i].content)`n`n(Tutoie-moi, et dis « mon capitaine » une seule fois.$tiers)" } }
     return $l
 }
@@ -531,6 +555,20 @@ function Note-A-Completer([string]$t) {
     if ($t -match '```' -or $t -notmatch $reTrouACompleter) { return '' }
     return "(Remplace les passages entre crochets, comme « $($Matches[0]) », par tes informations avant de l'envoyer : je ne les connais pas.)"
 }
+# 23/11/2026 (session vitesse) : l'identité d'oOTA (~5 600 caractères) et ses réalisations (~7 000) ne servent qu'aux questions SUR elle
+# ou le projet ; le profil de l'utilisateur (court) sert quand il parle de lui. Avant, « moi » dans « traduis-moi » suffisait à tout joindre.
+function Parle-D-Oota([string]$q) {
+    $s = Sans-Annexes $q
+    # « ton plus gros défaut », « tu es qui », « et toi ? » parlent d'oOTA ; « tu peux me traduire… » ou « traduis-moi » non (une demande polie)
+    # (banc n9) « je croyais que t'avais disparu… je t'ai pas eue » s'adresse aussi à elle. Seule la tête compte : un texte à traduire
+    # (« traduis : je t'envoie le dossier ») ne parle pas d'oOTA.
+    $s = Tete-De-Demande $s
+    return [bool]($s -match $reSurOota -or (Est-Question-Sur-Soi $s) -or $s -match "(?i)\b(oota|projet|assistant|ia)\b|\btu (as|a|avais) (fait|cr[eé]|cod|[eé]crit|travaill|appris|chang|modifi)|\bt.as (fait|cr[eé]|appris)|\b(ton|ta|tes|toi)\b|\b(tu es|t.es|es[- ]tu|tu te|tu t.|te sens|t.appelles)\b|\bt.(avais|[eé]tais|as|es)\b|\bje t.(ai|avais)\b|\btu (avais|[eé]tais) (disparu|parti|l[àa]|o[uù])")
+}
+function Parle-De-Moi([string]$q) {
+    $s = (Sans-Annexes $q) -replace "(?i)\b\w+[- ]moi\b", ' '   # « traduis-moi », « dis-moi » : un ordre, pas l'utilisateur dont on parle
+    return [bool]($s -match $reSurMoi -or $s -match "(?i)\b(mon|ma|mes|je|moi|nous|notre)\b|\bj['’]|\bm['’]")
+}
 function Repondre($messages, [string]$Modele, [int]$NumPredict = 0, [bool]$Reflexion = $false, [switch]$SansAccroche, [switch]$Silencieux) {
     if (-not $Modele) { $Modele = $modeleRapide }
     $c = @{ model = $Modele; messages = $messages; stream = $true; options = @{ num_ctx = $ctxRapide; temperature = $temperature } }   # (voir $temperature)
@@ -589,11 +627,11 @@ function Repondre($messages, [string]$Modele, [int]$NumPredict = 0, [bool]$Refle
             if (-not $m.Success) { break }
             $phrase = $script:attenteRep.Substring(0, $m.Index + $m.Length); $script:attenteRep = $script:attenteRep.Substring($m.Index + $m.Length)
             # point 3 : tutoiement imposé par le code, jamais dans un bloc de code (« Appuyez sur Espace » d'une page reste tel quel)
-            if (-not (Dans-Code $texte.ToString() $phrase)) { $phrase = Sans-Offre-Impossible (Limiter-Capitaine (Tutoyer $phrase)) }
+            if (-not (Dans-Code $texte.ToString() $phrase)) { $phrase = Sans-Offre-Impossible (Limiter-Capitaine (Tutoyer $phrase (Dans-Citation $texte.ToString()))) }
             if ($phrase -notmatch $rePhraseInutile) { if (-not $Silencieux) { Ecrire-Morceau $phrase }; [void]$texte.Append($phrase) }
         }
         if ($fin -and $script:attenteRep) {
-            if (-not (Dans-Code $texte.ToString() $script:attenteRep)) { $script:attenteRep = Sans-Offre-Impossible (Limiter-Capitaine (Tutoyer $script:attenteRep)) }
+            if (-not (Dans-Code $texte.ToString() $script:attenteRep)) { $script:attenteRep = Sans-Offre-Impossible (Limiter-Capitaine (Tutoyer $script:attenteRep (Dans-Citation $texte.ToString()))) }
             if ($script:attenteRep -notmatch $rePhraseInutile) { if (-not $Silencieux) { Ecrire-Morceau $script:attenteRep }; [void]$texte.Append($script:attenteRep) }
             $script:attenteRep = ''
         }
@@ -1099,7 +1137,10 @@ function Est-Retouche-Texte([string]$q) {
 function Sujet-Expert([string]$q) {
     if (Est-Retouche-Texte $q) { return 'redaction' }
     # 20/11/2026 (banc des 384) : retravailler un paragraphe (« mets en forme ce paragraphe », « réécris ce paragraphe ») = rédaction aussi
-    if ($q -match '(?i)^\s*(peux-tu |tu peux )?(r[eé]dige|[eé]cris|reformule|r[eé]forme|r[eé]+cris|mets? en forme|r[eé]sume)\b.{0,40}(lettre|mail|e-mail|courrier|texte|article|discours|histoire|po[eè]me|r[eé]sum|lettre de motivation|cv\b|paragraphe)|^\s*r[eé]sume\b') { return 'redaction' }
+    # 23/11/2026 (session vitesse) : « écris un sms à mon frère… » -> Goose avec la fiche ecrire-document (un fichier Word pour un SMS),
+    # ou le 8B qui répondait « tu veux que je lui écrive un SMS ? » sans l'écrire. Un message court à envoyer est aussi une rédaction.
+    if ($q -match '(?i)^\s*(peux-tu |tu peux |tu pourrais )?(me )?(r[eé]dige|[eé]cris|reformule|r[eé]forme|r[eé]+cris|mets? en forme|r[eé]sume|pr[eé]pare)\b.{0,40}\b(lettre|mail|e-mail|courrier|texte|article|discours|histoire|po[eè]me|r[eé]sum|lettre de motivation|cv\b|paragraphe|sms|texto|message|petit mot|mot d.excuse|invitation|annonce|carte|v[oœ]ux|r[eé]ponse [àa])' -and $q -notmatch '(?i)\b(fichier|dossier|bloc[- ]?notes?)\b|\.(txt|md|docx?|pdf|odt)\b') { return 'redaction' }
+    if ($q -match '(?i)^\s*r[eé]sume\b') { return 'redaction' }
     if ($q -match $reCreerWeb -and $q -notmatch '(?i)install|t[eé]l[eé]charg|steam|epic|xbox') { return 'code' }
     # Une question qui parle d'une page .html (ou de </html>) = code (12/11/2026 : « renvoie la page complète » partait en « explication », sans test ni enregistrement)
     if ($q -match '(?i)\.html?\b|</html>') { return 'code' }
@@ -1150,8 +1191,14 @@ function Accorder-Fiche($c, [string]$q) {
 }
 # Le sujet d'une demande « expert » (code, maths, rédaction, explication) : celui de l'aiguilleur, complété par les mots-clés.
 # Fonction à part (20/11/2026) pour que amelioration\mesurer-aiguilleur.ps1 mesure exactement ce que fait oOTA.
+# 23/11/2026 (test en vrai) : « fais-moi un planning de révision pour mon examen de MATHS dans 2 semaines, j'ai 1 h par jour » -> expert
+# maths (deepseek-r1:14b), 600 s, plus un bloc Python hors sujet. La matière (maths, physique, code…) n'est pas la tâche : organiser son
+# temps (planning, emploi du temps, programme de révision, routine) est une demande d'organisation, que le modèle de conversation fait
+# en quelques dizaines de secondes. L'expert maths reste pour un problème à résoudre (énoncé, équation, calcul).
+$reOrganisation = '(?i)\b(planning|plannings|emploi du temps|programme (de|d.) ?(r[eé]vision|travail|sport|entra[iî]nement|muscu\w*|[eé]tude)|plan (de|d.) ?(r[eé]vision|travail|[eé]tude)|calendrier (de|des) (r[eé]vision|travail)|routine|organis\w+ (mon|ma|mes|ses|son|la|le|les) (temps|semaine|journ[eé]e|r[eé]visions?|travail|planning)|r[eé]partir (mes|les) (r[eé]visions|heures|t[aâ]ches))\b'
 function Completer-Sujet($c, [string]$q, [string]$qR) {
     if ($c.type -ne 'expert') { return $c }
+    if ($q -match $reOrganisation -and $q -notmatch $reProblemeMaths -and $q -notmatch $reCode) { $c.type = 'simple'; $c | Add-Member -NotePropertyName sujet -NotePropertyValue '' -Force; return $c }
     $motsCles = Sujet-Expert $q
     if (-not $c.sujet -or $c.sujet -eq 'aucun' -or ($motsCles -ne 'explication' -and $c.sujet -eq 'explication')) { $c | Add-Member -NotePropertyName sujet -NotePropertyValue $motsCles -Force }
     # « rédaction » seulement s'il y a vraiment un texte à écrire ou à résumer (un plan, une explication = explication)
@@ -1237,6 +1284,92 @@ function Calculer-Heure([string]$q) {
     $h = { param($x) '{0} h {1:00}' -f [math]::Floor($x / 60), ($x % 60) }
     $quoi = if ($moins) { 'de départ' } elseif ($q -match '(?i)fini|termin') { 'de fin' } else { "d'arrivée" }
     [pscustomobject]@{ resultat = (& $h $r); texte = "$(& $h $debut) $(if ($moins) { '−' } else { '+' }) $(& $h $duree) = **$(& $h $r)**$jour : c'est l'heure $quoi (calcul fait par le PC, pas de tête)." }
+}
+
+# 23/11/2026 (test en vrai) : « quelle date on sera dans 45 jours ? » -> « le 17 décembre » (faux : 7 janvier), après 153 s d'Internet ;
+# « le prochain jour férié ? » -> « le 1er janvier 2024 » ; « combien de jours jusqu'à Noël ? » -> « Noël 2024… 1 an, 10 mois ».
+# Cause : les modèles ne connaissent pas la date du jour (leurs recherches portaient sur 2024) et calculent mal les dates.
+# Règle générale (comme l'heure et la TVA) : une date se CALCULE par le PC, à partir du calendrier de Windows. $null si ce n'est pas un calcul de date.
+function Paques([int]$an) {   # algorithme de Meeus (calendrier grégorien)
+    $a = $an % 19; $b = [math]::Floor($an / 100); $c = $an % 100; $d = [math]::Floor($b / 4); $e = $b % 4; $f = [math]::Floor(($b + 8) / 25)
+    $g = [math]::Floor(($b - $f + 1) / 3); $h = (19 * $a + $b - $d - $g + 15) % 30; $i = [math]::Floor($c / 4); $k = $c % 4
+    $l = (32 + 2 * $e + 2 * $i - $h - $k) % 7; $m = [math]::Floor(($a + 11 * $h + 22 * $l) / 451)
+    $mois = [math]::Floor(($h + $l - 7 * $m + 114) / 31); $jour = (($h + $l - 7 * $m + 114) % 31) + 1
+    return (Get-Date -Year $an -Month $mois -Day $jour).Date
+}
+function Fetes-De-L-Annee([int]$an) {
+    $p = Paques $an
+    [ordered]@{ "le jour de l'an" = (Get-Date -Year $an -Month 1 -Day 1).Date; 'le lundi de Pâques' = $p.AddDays(1); 'la fête du Travail (1er mai)' = (Get-Date -Year $an -Month 5 -Day 1).Date
+        'le 8 mai (Victoire 1945)' = (Get-Date -Year $an -Month 5 -Day 8).Date; "l'Ascension" = $p.AddDays(39); 'le lundi de Pentecôte' = $p.AddDays(50)
+        'le 14 juillet (fête nationale)' = (Get-Date -Year $an -Month 7 -Day 14).Date; 'le 15 août' = (Get-Date -Year $an -Month 8 -Day 15).Date
+        'la Toussaint' = (Get-Date -Year $an -Month 11 -Day 1).Date; 'le 11 novembre (armistice)' = (Get-Date -Year $an -Month 11 -Day 11).Date; 'Noël' = (Get-Date -Year $an -Month 12 -Day 25).Date }
+}
+$fetesConnues = [ordered]@{ 'no[eë]l' = 'Noël'; "jour de l.an|nouvel an|r[eé]veillon du nouvel an|1er janvier" = "le jour de l'an"; 'p[aâ]ques' = 'Pâques'; 'ascension' = "l'Ascension"
+    'pentec[oô]te' = 'le lundi de Pentecôte'; '14 juillet|f[eê]te nationale' = 'le 14 juillet (fête nationale)'; 'toussaint' = 'la Toussaint'; 'armistice|11 novembre' = 'le 11 novembre (armistice)'
+    'f[eê]te du travail|1er mai' = 'la fête du Travail (1er mai)'; 'saint[- ]valentin' = 'la Saint-Valentin'; 'halloween' = 'Halloween'; '15 ao[uû]t|assomption' = 'le 15 août' }
+function Date-De-Fete([string]$nom, [datetime]$apres) {
+    foreach ($an in $apres.Year, ($apres.Year + 1)) {
+        $d = switch ($nom) { 'Pâques' { Paques $an } 'la Saint-Valentin' { (Get-Date -Year $an -Month 2 -Day 14).Date } 'Halloween' { (Get-Date -Year $an -Month 10 -Day 31).Date } default { (Fetes-De-L-Annee $an)[$nom] } }
+        if ($d -and $d -ge $apres) { return $d }
+    }
+    return $null
+}
+$moisNumeros = @{ 'janvier' = 1; 'fevrier' = 2; 'mars' = 3; 'avril' = 4; 'mai' = 5; 'juin' = 6; 'juillet' = 7; 'aout' = 8; 'septembre' = 9; 'octobre' = 10; 'novembre' = 11; 'decembre' = 12 }
+# la date visée par la phrase (une fête, « le 15 mars », « 15/03 ») : @{ nom; date } ou $null
+function Date-Visee([string]$s, [datetime]$aujourd) {
+    $sa = (Sans-Accents $s).ToLower()
+    foreach ($k in $fetesConnues.Keys) { if ($sa -match "\b($((Sans-Accents $k).ToLower()))\b") { $n = $fetesConnues[$k]; return @{ nom = $(if ($n -eq 'Pâques') { 'Pâques' } else { $n }); date = (Date-De-Fete $n $aujourd) } } }
+    $m = [regex]::Match($sa, '\b(1er|\d{1,2})\s+(janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(\s+(\d{4}))?\b')
+    if ($m.Success) {
+        $j = if ($m.Groups[1].Value -eq '1er') { 1 } else { [int]$m.Groups[1].Value }; $mo = $moisNumeros[$m.Groups[2].Value]
+        $an = if ($m.Groups[4].Success) { [int]$m.Groups[4].Value } else { $aujourd.Year }
+        try { $d = (Get-Date -Year $an -Month $mo -Day $j).Date } catch { return $null }
+        if (-not $m.Groups[4].Success -and $d -lt $aujourd) { $d = $d.AddYears(1) }
+        return @{ nom = "le $($d.ToString('d MMMM yyyy', $fr))"; date = $d }
+    }
+    $m = [regex]::Match($sa, '\b(\d{1,2})/(\d{1,2})(/(\d{2,4}))?\b')
+    if ($m.Success) {
+        $an = if ($m.Groups[4].Success) { [int]$m.Groups[4].Value } else { $aujourd.Year }; if ($an -lt 100) { $an += 2000 }
+        try { $d = (Get-Date -Year $an -Month ([int]$m.Groups[2].Value) -Day ([int]$m.Groups[1].Value)).Date } catch { return $null }
+        if (-not $m.Groups[4].Success -and $d -lt $aujourd) { $d = $d.AddYears(1) }
+        return @{ nom = "le $($d.ToString('d MMMM yyyy', $fr))"; date = $d }
+    }
+    return $null
+}
+function Calculer-Date([string]$q, [datetime]$maintenant = (Get-Date)) {
+    $s = Sans-Annexes $q; $sa = (Sans-Accents $s).ToLower(); $auj = $maintenant.Date
+    $jourTexte = { param($d) $d.ToString('dddd d MMMM yyyy', $fr) }
+    $ecart = { param($d) $n = ($d - $auj).Days; if ($n -eq 0) { "aujourd'hui" } elseif ($n -eq 1) { 'demain' } elseif ($n -gt 0) { "dans $n jours" } else { "il y a $(-$n) jours" } }
+    $fin = " (calculé par le PC à partir de la date du jour, le $($auj.ToString('d MMMM yyyy', $fr)))."
+    # 1. jours fériés
+    if ($sa -match '\bjours? feries?\b|\bferies?\b.{0,20}\b(prochain|reste|restants?)\b|\bpont\b.{0,20}\bprochain') {
+        $l = @(foreach ($an in $auj.Year, ($auj.Year + 1)) { $f = Fetes-De-L-Annee $an; foreach ($k in $f.Keys) { [pscustomobject]@{ nom = $k; date = $f[$k] } } }) | Where-Object { $_.date -ge $auj } | Sort-Object date
+        $p = @($l)[0]; $suiv = @($l | Select-Object -Skip 1 -First 2)
+        $t = "le prochain jour férié en France est **$($p.nom)**, le $(& $jourTexte $p.date) ($(& $ecart $p.date))"
+        if ($suiv.Count) { $t += ". Ensuite : " + (($suiv | ForEach-Object { "$($_.nom) ($($_.date.ToString('dddd d MMMM yyyy', $fr)))" }) -join ', ') }
+        return [pscustomobject]@{ texte = "$t$fin" }
+    }
+    # 2. « dans 45 jours », « il y a 3 semaines » : quelle date ?
+    $m = [regex]::Match($sa, '\b(dans|d.ici|il y a)\s+(\d{1,5})\s+(jours?|semaines?|mois|ans?|annees?)\b')
+    if ($m.Success -and $sa -match '\b(quel(le)?s? (date|jour)|on sera|ce sera|sera[- ]t[- ]on|on (etait|sera) (le|quel)|quand|tombe|date)\b') {
+        $n = [int]$m.Groups[2].Value; if ($m.Groups[1].Value -eq 'il y a') { $n = -$n }
+        $d = switch -regex ($m.Groups[3].Value) { '^jour' { $auj.AddDays($n) } '^semaine' { $auj.AddDays(7 * $n) } '^mois' { $auj.AddMonths($n) } default { $auj.AddYears($n) } }
+        $unite = $m.Groups[3].Value
+        return [pscustomobject]@{ texte = "$(if ($n -ge 0) { "dans $([math]::Abs($n)) $unite" } else { "il y a $([math]::Abs($n)) $unite" }), on $(if ($n -ge 0) { 'sera' } else { 'était' }) le **$(& $jourTexte $d)**$fin" }
+    }
+    $visee = Date-Visee $s $auj
+    if (-not $visee -or -not $visee.date) { return $null }
+    # 3. « combien de jours avant / jusqu'à Noël », « il reste combien de jours avant le 15 mars »
+    if ($sa -match '\bcombien de (jours?|semaines?|dodos?)\b|\breste[- ]t?[- ]?(il )?combien\b|\bil reste combien\b|\bdans combien de (jours|temps)\b') {
+        $n = ($visee.date - $auj).Days
+        $sem = if ($n -ge 14) { " (soit $([math]::Floor($n / 7)) semaines$(if ($n % 7) { " et $($n % 7) jour$(if ($n % 7 -gt 1) { 's' })" }))" } else { '' }
+        return [pscustomobject]@{ texte = "il reste **$n jours** avant $($visee.nom) ($(& $jourTexte $visee.date))$sem$fin" }
+    }
+    # 4. « c'est quand Noël ? », « Pâques tombe quel jour ? », « le 14 juillet c'est quel jour ? »
+    if ($sa -match "\b(c.est quand|quand (est|tombe|sera|a lieu)|quelle date|quel jour|tombe (quel|un|le)|(est|sera) (un )?quel jour|ce sera quand)\b") {
+        return [pscustomobject]@{ texte = "$($visee.nom) tombe le **$(& $jourTexte $visee.date)** ($(& $ecart $visee.date))$fin" }
+    }
+    return $null
 }
 
 # Calcul exact par PowerShell (seulement chiffres et opérateurs : rien d'autre ne peut être exécuté). $null si pas un calcul.
@@ -1564,6 +1697,32 @@ function Consigne-Relance-Juge([string]$q) {
 }
 # --- Actualités et taux de change (21/11/2026, session de test A : des infos datées de 1998 et un taux de 2008 donnés pour actuels) ---
 $reActualites = "(?i)\b(actualit[eé]s?|actus?|les infos|infos (du jour|d.aujourd.hui|de ce (matin|soir))|nouvelles (du jour|d.aujourd.hui)|les (vraies |derni[eè]res )?nouvelles|journal (du jour|de ce (matin|soir))|gros titres|titres du jour|quoi de neuf (dans le monde|en france|aujourd.hui)|ce qui se passe (en france|dans le monde|aujourd.hui))\b"
+# 23/11/2026 (test en vrai) : « il va faire quel temps demain à Lyon ? » -> 155 s de recherche Internet et deux montées de modèle ;
+# « et ce week-end il va pleuvoir ? » -> la ville oubliée, des pages sur Tanger, aucune réponse. La météo est une tâche de base d'un
+# assistant : elle se lit dans un service météo (outils\meteo.ps1), la ville vient de la phrase ou de la question météo d'avant.
+$reMeteo = "(?i)\bm[eé]t[eé]o\b|\bquel temps\b|\ble temps (qu.il (va )?fai\w*|pr[eé]vu|demain|ce week|cette semaine|aujourd)|\bfera[- ]t[- ]il (beau|chaud|froid|bon)|\bva[- ]t[- ]il (pleuvoir|neiger)|\b(il )?va (pleuvoir|neiger|faire (beau|chaud|froid|moche|bon|gris))|\bpleuvoir\b|\bil pleut\b|\bneiger\b|\btemp[eé]ratures?\b.{0,30}\b(demain|aujourd|ce |cette|week|dehors|[àa] )|\bil fait (beau|chaud|froid|bon) [àa]\b|\bparapluie\b|\bpr[eé]visions? (m[eé]t[eé]o|du temps|pour (demain|ce))"
+function Est-Meteo([string]$s) {
+    ($s -match $reMeteo) -and $s -notmatch '(?i)\bcombien de temps\b|\btous les\b|\bchaque (jour|matin|soir|semaine)\b|\brappel\w*|\bpr[eé]viens[- ]moi\b|\b(cpu|gpu|processeur|pc|ordi\w*|carte|disque|ssd|moteur|four|frigo|eau du|bain|corps|fi[eè]vre)\b|\bm[eé]t[eé]o(rologue|rite|re)\w*|\b(code|page|site|appli\w*|script)\b'
+}
+$motsPasVille = '^(pour|sur|a|vers|dans|avec|sans|par|demain|aujourd.?hui|apres-?demain|ce|cet|cette|ces|le|la|les|l|du|des|de|d|un|une|week-?end|matin|soir|nuit|semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|maintenant|il|elle|on|quel|quelle|prochain|prochaine|et|ou|qu|stp|svp|s|en|au|aux|mon|ma|chez|moi|nous|faire|fait|pleuvoir|neiger|midi|partir|heure|heures|quoi|combien|beau|chaud|froid|ici|dehors|la-bas|cote|y|tout|toute|plus|moins|jour|jours|mois|an|annee|fin|debut|cours|temps|meteo|prevision|previsions)$'
+function Lire-Meteo([string]$q) {
+    $s = Sans-Annexes $q; $sa = (Sans-Accents $s).ToLower() -replace "[’']", ' '
+    $ville = $null
+    foreach ($m in [regex]::Matches($sa, '\b(a|sur|pour|de|en|vers)\s+([a-z][a-z-]*(\s+[a-z][a-z-]*){0,2})')) {
+        $mots = @($m.Groups[2].Value -split '\s+'); $garde = @()
+        foreach ($w in $mots) { if ($w -match $motsPasVille) { break }; $garde += $w }
+        if ($garde.Count -and $garde[0].Length -ge 3) { $ville = ($garde -join ' '); break }
+    }
+    if (-not $ville) {
+        if ($script:villeMeteo) { $ville = $script:villeMeteo }
+        else {
+            $prec = @($historique | Where-Object { $_.role -eq 'assistant' -and [string]$_.content -match 'la météo à ([^(\r\n]+?) \(' } | Select-Object -Last 1)
+            if ($prec.Count -and [string]$prec[0].content -match 'la météo à ([^(\r\n]+?) \(') { $ville = $Matches[1] }
+        }
+    }
+    $quand = if ($sa -match 'apres-?demain') { 'apres-demain' } elseif ($sa -match '\bdemain\b') { 'demain' } elseif ($sa -match 'week-?end|samedi et dimanche') { 'weekend' } elseif ($sa -match '\b(semaine|7 jours|prochains jours|jours qui viennent)\b') { 'semaine' } elseif ($sa -match '\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b') { $Matches[1] } else { 'aujourdhui' }
+    return @{ ville = $ville; quand = $quand; pluie = [bool]($sa -match 'pleu|pluie|parapluie|averse|mouill') }
+}
 function Sujet-Actualites([string]$q) {
     $d = Sans-Interpellation (Sans-Annexes $q)
     if ($d -match "(?i)\b(?:sur|[àa] propos (?:de|du|des)|concernant|au sujet (?:de|du|des)|c[oô]t[eé])\s+(?:l[ea]s?\s+|l['’]|du\s+|des\s+)?(.{3,40}?)\s*[?.!]*$") {
@@ -1699,6 +1858,11 @@ function Trier-Rapide([string]$q) {
     # rédactions, Banque centrale européenne, l'écran), jamais la mémoire du modèle ni une page Wikipédia sans date.
     if ($s -match $reActualites -and $s -notmatch "(?i)\b(toi|oota|ton|ta|tes|code|projet|jeu|serpent|fiche|windows|logiciels?|pilotes?|application)\b(?![-_.]\w)") { return (Decision 'mesure' 'aucune' 'actualites') }
     if ((Lire-Conversion $s)) { return (Decision 'mesure' 'aucune' 'taux-change') }
+    if (Est-Meteo $s) { return (Decision 'mesure' 'aucune' 'meteo') }   # 23/11 : prévision lue dans un service météo (outils\meteo.ps1)
+    # 23/11 (test en vrai) : « dans quel fichier de X on parle de Karim ? » -> recherche par sujet dans l'index (Karim jamais trouvé) et
+    # « X » corrigé en « essai sur la généralisation ». Un mot à trouver DANS des fichiers = l'outil qui les lit (mesurer_fichiers, contient).
+    if ($s -match "(?i)\b(quels?|dans quels?|lequel|lesquels)\b.{0,6}\b(fichiers?|documents?|textes?|notes?)\b.{0,60}\b(parlent|parle|mentionnent|mentionne|contiennent|contient|cite|citent|on (parle|trouve|voit)|il y a|apparai\w*|est [eé]crit)\b|\b(cherche|trouve)[sz]?[- ](moi )?(le|les) (fichiers?|documents?) qui (parlent|parle|mentionnent|mentionne|contiennent|contient)\b" -and
+        $s -notmatch "(?i)\b(internet|web|google|site)\b") { return (Decision 'action' 'mesurer-fichiers') }
     # Idée n°65 (21/11/2026) : expliquer un message d'erreur (collé, capture, écran) -> faits lus par oOTA (codes décodés par Windows,
     # journal), puis explication à partir de ces faits seulement ; avant la capture d'écran (« explique l'erreur sur ma capture »)
     if (Est-Erreur-A-Expliquer $s) { return (Decision 'mesure' 'aucune' 'erreur') }
@@ -1711,6 +1875,11 @@ function Trier-Rapide([string]$q) {
     if ((Calcul-TVA $s) -or ($s -match $reCalcul -and (Calculer $s))) { return (Decision 'mesure' 'aucune' 'calcul') }   # n°226 : HT / TTC par le programme
     # Nuit du 12/11 : « je pars à 14 h, le trajet dure 2 h 45, j'arrive à quelle heure ? » -> l'expert maths 14B répondait 17 h 45 (89 s)
     if (Calculer-Heure $s) { return (Decision 'mesure' 'aucune' 'heure') }
+    if (Calculer-Date $s) { return (Decision 'mesure' 'aucune' 'date') }   # 23/11 : dates, jours fériés, « combien de jours avant… » par le calendrier du PC
+    # 23/11 (test puis rejeu en vrai) : « fais-moi un planning de révision… examen de maths… » -> une fois l'expert maths (600 s), une fois
+    # Goose avec le chef 14B (269 s, deux fichiers créés sur le Bureau) : l'aiguilleur IA hésitait. Organiser son temps se répond dans la
+    # conversation ; seul un fichier, un agenda ou un rappel demandé en toutes lettres en fait une action.
+    if ($s -match $reOrganisation -and $s -notmatch '(?i)\b(fichiers?|documents?|word|excel|pdf|tableur|enregistre\w*|sauvegarde\w*|agenda|rappel\w*|imprime\w*|sur (le|mon) bureau)\b' -and $s -notmatch $reProblemeMaths -and $s -notmatch $reCode) { return (Decision 'simple') }
     # Nuit du 12/11 (piste de l'autre session) : « tu peut oi » -> 125 s puis une réponse vide ou inventée. Message incompréhensible = on demande de reformuler.
     if (Est-Incomprehensible $s) { return (Decision 'mesure' 'aucune' 'incomprehensible') }
     # 12/11/2026 : « mon script python plante au démarrage » partait chez Goose (fiche lenteur du PC). Un code / script / langage
@@ -1786,7 +1955,9 @@ function Trier-Rapide([string]$q) {
     # nommé avec une autre extension que .html (les pages d'oOTA) est un fichier à CHERCHER, pas une réalisation d'oOTA.
     if ($s -match $reOuEst -and $s -notmatch '(?i)\.(?!html?\b)[a-z0-9]{2,4}\b' -and $s -match '(?i)\b(jeu|page|site|fichier|code|serpent|programme|script)\b|tu (l.)?as (fait|cr[eé][eé]|cod[eé]|enregistr[eé])' -and ($s -notmatch '(?i)\b(mes|mon|ma)\b|\bdans\b|ancien' -or $s -match '(?i)tu (l.)?as (fait|cr[eé][eé]|cod[eé]|enregistr[eé])|\b(ton|ta|tes)\b')) { return (Decision 'mesure' 'aucune' 'realisations') }
     # 13/11/2026 : « où est / va dans / le chemin de / le lien de… » un dossier, un projet, un site -> oOTA localise elle-même (et retient)
-    if ($s -notmatch $reFichierOp -and $s -match "(?i)\bo[uù] (est|sont|se trouve|se trouvent|j.ai (mis|rang[eé]))\b|\bretrouve|\btrouve[- ]moi|\bva[sz]? (dans|sur|voir|jusqu)|\baller (dans|sur)|\b(le|un) chemin\b|\b(le|un) lien\b|l.adresse (du|de la|de mon) (site|page)|\bemplacement\b|\bacc[eè]de [àa]|\bouvre[sz]? (le|mon|ma|mes) (dossier|r[eé]pertoire|projet|site)" -and $s -match '(?i)\b(dossier|r[eé]pertoire|projet|site|lien|chemin|emplacement|photos?|images?|vid[eé]os?|musiques?|cours|jeux?|t[eé]l[eé]chargements?)\b|\b(mon|ma|mes)\b' -and $s -notmatch '(?i)\b(ton|ta|tes) (jeu|page)|que tu as (fait|cr[eé]{2})|\b(mes|mon) (documents?|fichiers?|notes)\b') { return (Decision 'action' 'localiser') }
+    # 23/11/2026 (test en vrai) : « ouvre moi le site de la sncf » -> ouvrir_sur_pc (programmes), Opera ouvert à vide, juge, Goose : 69 s.
+    # Un SITE à ouvrir (« ouvre-moi le site de X », « affiche la page de X ») se trouve avec localiser, qui sait chercher son adresse.
+    if ($s -notmatch $reFichierOp -and $s -match "(?i)\bo[uù] (est|sont|se trouve|se trouvent|j.ai (mis|rang[eé]))\b|\bretrouve|\btrouve[- ]moi|\bva[sz]? (dans|sur|voir|jusqu)|\baller (dans|sur)|\b(le|un) chemin\b|\b(le|un) lien\b|l.adresse (du|de la|de mon) (site|page)|\bemplacement\b|\bacc[eè]de [àa]|\bouvre[sz]?([- ]moi)? (le|mon|ma|mes) (dossier|r[eé]pertoire|projet|site)|\b(ouvre|affiche|montre|mets?)[sz]?([- ]moi)? (le |la )?(site|page)( web| internet)? (de|du|des|d.)" -and $s -match '(?i)\b(dossier|r[eé]pertoire|projet|site|page|lien|chemin|emplacement|photos?|images?|vid[eé]os?|musiques?|cours|jeux?|t[eé]l[eé]chargements?)\b|\b(mon|ma|mes)\b' -and $s -notmatch '(?i)\b(ton|ta|tes) (jeu|page)|que tu as (fait|cr[eé]{2})|\b(mes|mon) (documents?|fichiers?|notes)\b') { return (Decision 'action' 'localiser') }
     # écrire / corriger du code ou rédiger un texte : UN expert (avant la règle des fichiers : « un script qui renomme des fichiers » reste du code)
     # 20/11/2026 : « dans mon jeu du serpent v2, les vies ne baissent pas… corrige-le » -> l'aiguilleur IA a choisi installer-un-projet
     # (« v2 » comme « oOTA-v2 »). Réparer ou changer une page / un jeu qui existe sur le Bureau se décide par le code.
@@ -2188,6 +2359,8 @@ function Arguments-Outil($outil, $params) {
         $v = $a.Replace('{fiches}', $dossierFiches).Replace('{projet}', $dossier)
         $v = [regex]::Replace($v, '\{(\w+)\}', { param($m) (Valeur $params $m.Groups[1].Value).Trim() })
         if ($v -and $v -ne '-') { [void]$arguments.Add($v) }
+        # 23/11/2026 : un paramètre facultatif vide (« -Texte {texte} » sans mot) retire aussi son nom, sinon PowerShell refuse « -Texte » seul
+        elseif ($a -match '^\{\w+\}$' -and $arguments.Count -and [string]$arguments[$arguments.Count - 1] -match '^-[A-Za-z]\w*$') { $arguments.RemoveAt($arguments.Count - 1) }
     }
     return , $arguments
 }
@@ -3589,7 +3762,9 @@ function Contexte-Goose([string]$q) {
 }
 # 13/11/2026 (conversation de l'utilisateur) : « tu as pu voir ? », « les améliorations que tu as faites dessus » partaient sans
 # leur sujet -> oOTA répondait sur un autre sujet. Une RELANCE ou une phrase qui renvoie à ce qui précède est réécrite AVANT le tri.
-$reSuite = "(?i)^\W*(et|mais|alors|donc|du coup|sinon|ok|bon)\b|\b(il|elle|ils|elles|[çc]a|cela|celui|celle|ceux|lui|leur|sa|son|ses|en|dessus|dedans|dessous|l[àa][- ]?bas|ici|pareil|encore|celui-l[àa]|celle-l[àa])\b|\bdessu\b|\bl[ea] m[eê]me\b|tu (as|a) (pu|vu|r[eé]ussi|fini|trouv)|c.est fait|t.as (pu|vu|fini)|tu m.as pas (fait de )?r[eé]pon|\by (es|est|as|a|arrives?)\b"
+# 23/11/2026 (session vitesse) : « en » seul (« traduis en anglais », « en voiture », « en 2026 ») faisait passer toute phrase pour une suite :
+# 4B relancé pour la réécrire (7 s). « en » ne renvoie à la conversation que comme pronom : « j'en veux », « tu en as », « en faire ».
+$reSuite = "(?i)^\W*(et|mais|alors|donc|du coup|sinon|ok|bon)\b|\b(j|m|t|s|n|qu).en\b|\b(tu|il|elle|on|nous|vous|ils|elles|je|ne|y|me|te|se)\s+en\b|\ben\s+(ai|as|a|avons|avez|ont|veux|voulais|faire|fais|fait|donne|prends|parle|parler|dire|savoir|reste|mets|trouve)\b|\b(il|elle|ils|elles|[çc]a|cela|celui|celle|ceux|lui|leur|sa|son|ses|dessus|dedans|dessous|l[àa][- ]?bas|ici|pareil|encore|celui-l[àa]|celle-l[àa])\b|\bdessu\b|\bl[ea] m[eê]me\b|tu (as|a) (pu|vu|r[eé]ussi|fini|trouv)|c.est fait|t.as (pu|vu|fini)|tu m.as pas (fait de )?r[eé]pon|\by (es|est|as|a|arrives?)\b"
 # Relance (« tu as pu voir ? », « tu ne m'as pas répondu », « alors ? ») : elle porte TOUJOURS sur la dernière vraie demande.
 # Le 4B choisissait une demande plus ancienne (2 essais de consigne ratés le 13/11) -> oOTA la reprend elle-même, sans IA.
 $reRelance = "(?i)tu (as|a) (pu|vu|r[eé]ussi|fini|trouv[eé])|t.as (pu|vu|fini|trouv[eé])|tu (ne )?m.as (pas|toujours pas) (fait de |encore )?r[eé]pon|tu m.a pas (fait de )?r[eé]pon|^\W*(et )?alors\W*$|c.est fait|tu (en )?es o[uù]|[çc]a avance|du nouveau|j.attends (toujours|encore)?"
@@ -3968,6 +4143,19 @@ function Repondre-Reproche([string]$q) {
     [void]$historique.Add(@{ role = 'user'; content = $q }); [void]$historique.Add(@{ role = 'assistant'; content = $rep })
     Noter $q 'reproche' $rep
 }
+# 23/11/2026 : la tête d'une demande, sans sa matière (ce qui suit « : », ce qui est entre guillemets)
+function Tete-De-Demande([string]$q) {
+    $t = $q -replace '«[^»]*»', ' ' -replace '"[^"]*"', ' '
+    if ($t -match '^(.{3,80}?)\s:\s*\S|^(.{3,80}?):\s+\S') { $t = if ($Matches[1]) { $Matches[1] } else { $Matches[2] } }
+    return $t
+}
+# 23/11/2026 : les verbes d'ordre de la demande (traduire, corriger, résumer, ouvrir…) doivent rester dans sa réécriture
+$reVerbesOrdre = '\b(tradui|corrig|resum|ecri|redig|reformul|calcul|convert|cherch|ouvr|lanc|install|desinstall|supprim|effac|cree|crai|envoi|expliqu|compar|montr|trouv|rajout|ajout|copi|deplac|renomm|ferm|activ|desactiv|coup|allum|rappel|note|compress|telecharg)\w*'
+function Garde-Les-Verbes([string]$q, [string]$r) {
+    $vQ = @([regex]::Matches((Sans-Accents (Tete-De-Demande $q)).ToLower(), $reVerbesOrdre) | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique)
+    $rS = (Sans-Accents $r).ToLower()
+    return -not @($vQ | Where-Object { $rS -notmatch "\b$_" }).Count
+}
 function Question-Autonome([string]$q) {
     if (-not $historique.Count -or $q.Length -gt 120) { return $q }
     # 15/11 : une relance n'a pas de sujet à elle (« tu as pu voir ? », « alors ? »). « Tu as pu voir les versions supprimées du jeu
@@ -3979,7 +4167,10 @@ function Question-Autonome([string]$q) {
             return "$t (relance : l'utilisateur attend toujours la réponse ; vérifie d'abord ce qui est déjà fait, puis termine)"
         }
     }
-    if ($q -notmatch $reSuite) { return $q }
+    # 23/11/2026 (test en vrai) : « traduis moi en anglais : je serai en retard… » -> réécrit en « Je serai en retard… » (l'ordre
+    # « traduis » perdu) : le « en » DU TEXTE À TRADUIRE passait pour un renvoi à la conversation. Ce qui suit « : » ou est entre
+    # guillemets est la matière de la demande (texte à traduire, corriger, noter), pas un renvoi : seule la tête de la demande compte.
+    if ((Tete-De-Demande $q) -notmatch $reSuite) { return $q }
     # 16/11/2026 : « et dans mes documents ? » (après « les 3 plus gros fichiers dans mes téléchargements ») : la consigne générale,
     # même précisée, faisait recopier la question telle quelle au 4B ET au 8B. Changement de méthode : oOTA reconnaît elle-même
     # (sans IA) une question qui ne change qu'un détail, et demande au modèle une tâche bien plus simple : la demande d'avant, ce détail changé.
@@ -3998,7 +4189,7 @@ function Question-Autonome([string]$q) {
                 $r = ([string]$v.message.content).Trim() -replace '^\W*(demande\s*:\s*)?', '' -replace '^"|"$', ''
                 $connus = @(Mots-Sujet (Sans-Accents "$d $q"))
                 $motsQ = @(Mots-Sujet (Sans-Accents $q)); $garde = (-not $motsQ.Count) -or @($motsQ | Where-Object { @(Mots-Sujet (Sans-Accents $r)) -contains $_ }).Count
-                if ($r.Length -ge 5 -and $r.Length -le 220 -and $garde -and -not @(Mots-Sujet (Sans-Accents $r) | Where-Object { $connus -notcontains $_ }).Count) { return $r }
+                if ($r.Length -ge 5 -and $r.Length -le 220 -and $garde -and (Garde-Les-Verbes $q $r) -and -not @(Mots-Sujet (Sans-Accents $r) | Where-Object { $connus -notcontains $_ }).Count) { return $r }
             } catch {}
         }
     }
@@ -4020,6 +4211,7 @@ function Question-Autonome([string]$q) {
             # 22/11 : une réécriture qui a perdu TOUS les mots de sujet de la question n'est plus la question
             $motsQ = @(Mots-Sujet (Sans-Accents $q))
             if ($motsQ.Count -and -not @($motsQ | Where-Object { @(Mots-Sujet (Sans-Accents $r)) -contains $_ }).Count) { return $q }
+            if (-not (Garde-Les-Verbes $q $r)) { return $q }   # 23/11 : une réécriture qui perd ce qu'il faut FAIRE n'est plus la demande
             return $r
         }
     } catch {}
@@ -4100,7 +4292,7 @@ function Verifier-Maths([string]$rep, $sys, $expert) {
 function Rechercher-Internet([string]$q) {
     $requete = $q
     $installes = Modeles-Installes
-    $script:echelleWeb = @($modeleRapide) + @('qwen3:8b', 'qwen3:14b' | Where-Object { -not $installes.Count -or $_ -in $installes })
+    $script:echelleWeb = @($modeleRapide) + @($modele8b, 'qwen3:14b' | Where-Object { -not $installes.Count -or $_ -in $installes })
     $script:modeleWebUtilise = $modeleRapide
     try {
         $r = Envoyer @{ model = $modeleRapide; stream = $false; think = $false; options = @{ num_ctx = $ctxRapide; temperature = 0; num_predict = 150 }   # 40 coupait le JSON (liste d'indices)
@@ -4111,6 +4303,10 @@ function Rechercher-Internet([string]$q) {
         if ($j.requete -and $j.requete.Length -lt 120) { $requete = $j.requete }
         # les nombres de la question (« Pirates des Caraïbes 4 ») sont gardés : sans eux, oOTA tombait sur le mauvais film
         foreach ($nb in ([regex]::Matches($q, '\b\d+\b') | ForEach-Object { $_.Value })) { if ($requete -notmatch "\b$nb\b") { $requete += " $nb" } }
+        # 23/11/2026 (test en vrai) : « le prochain jour férié ? » -> requête « prochain jour férié 2024 » : le 4B ne connaît pas la date du
+        # jour et met l'année de ses données. Une année passée que l'utilisateur n'a pas écrite devient l'année en cours.
+        $anActuel = (Get-Date).Year
+        $requete = [regex]::Replace($requete, '\b(19\d\d|20\d\d)\b', { param($m) if ([int]$m.Value -lt $anActuel -and $q -notmatch "\b$($m.Value)\b") { [string]$anActuel } else { $m.Value } })
         $script:indicesWeb = (@($j.indices) -join ' ')
     } catch { $script:indicesWeb = '' }
     $wiki = Wikipedia-HorsLigne $requete
@@ -4239,7 +4435,8 @@ function Verifier-Action([string]$q, [string]$nomOutil, $appels) {
                 # mesure la taille des fichiers ») -> Goose. Outil en lecture seule : l'opération qui répond aux mots de la demande suffit.
                 $opM = Sans-Accents ([string]$a['operation'])
                 $sens = @{ 'dossiers' = '\b(dossiers?|sous-dossiers?|y ?a quoi|il y a|contient|dedans)\b'; 'plus-gros' = '\b(gros|lourds?|volumineu\w*|grands?|place)\b'; 'compter' = '\bcombien\b'
-                           'plus-recent' = '\b(recents?|derniers?|nouveaux?)\b'; 'plus-ancien' = '\bplus (anciens?|vieux)\b'; 'taille' = '\b(taille|poids|pese|place|combien de go)\b'; 'lister' = '\b(liste|lister|quels? fichiers|montre)\b' }
+                           'plus-recent' = '\b(recents?|derniers?|nouveaux?)\b'; 'plus-ancien' = '\bplus (anciens?|vieux)\b'; 'taille' = '\b(taille|poids|pese|place|combien de go)\b'; 'lister' = '\b(liste|lister|quels? fichiers|montre)\b'
+                           'contient' = '\b(contien\w*|parlent|parle|mentionn\w*|citent|cite|on trouve|est ecrit|apparai\w*)\b' }
                 if ($sens.ContainsKey($opM) -and $d -match $sens[$opM]) { $raisons += "mesure « $opM », comme demandé" }
             }
             'site_local' {
@@ -4249,6 +4446,11 @@ function Verifier-Action([string]$q, [string]$nomOutil, $appels) {
             }
             'fermer_programme' {
                 if ($act -eq 'fermer' -and $nom -and $d.Contains($nom)) { $raisons += "programme « $nom » nommé dans la demande, fermé" }
+            }
+            'localiser' {
+                # 23/11/2026 (rejeu en vrai) : « ouvre moi le site de la sncf » -> site ouvert en 15 s (« OUVERT : https://www.sncf-connect.com/ »),
+                # mais le juge 4B a lu « l'application officielle » dans la réponse et a relancé Goose. La preuve est la sortie de l'outil.
+                if ($act -eq 'ouvrir' -and $d -match '\b(ouvr\w*|va sur|aller sur|affiche\w*|montre\w*|lance\w*)\b' -and [string]$script:sortieOutilDerniere -match '(?m)^OUVERT : (.+)$') { $raisons += "ouvert, prouvé par l'outil : $($Matches[1].Trim())" }
             }
             'parametres_windows' {
                 if ($act -eq 'muet') {   # sens inversé : « coupe le son » = muet on
@@ -4375,9 +4577,13 @@ function Hors-De-Portee([string]$q) {
 # 21/11 (session de test A) : « écris un mail à mon propriétaire » -> « J'aimerais te faire part… », et après « vouvoie-le » : « Je te
 # contacte pour toi informer… Pourrie-vous ». Le tutoiement forcé par le code (Tutoyer) touchait aussi le texte rédigé POUR une autre
 # personne. Pour une rédaction (mail, lettre, message…), oOTA tutoie l'utilisateur mais laisse au texte le ton qui convient à son destinataire.
+$reProche = "(?i)\b(mon|ma|mes|[àa] (mon|ma|mes))\s+(petit[- ]|petite[- ]|grand[- ]|grande[- ]|meilleur[e]? |vieux |vieille )?(fr[eè]res?|s[oœ]eurs?|s[oœ]urs?|m[eè]re|maman|p[eè]re|papa|parents|amis?|amies?|potes?|copains?|copines?|cousins?|cousines?|oncle|tonton|tante|tata|mari|femme|ch[eé]rie?|fils|filles?|enfants?|grand-m[eè]re|grand-p[eè]re|mamie|papi|neveu|ni[eè]ce|coloc\w*|fianc[eé]e?)\b"
+function Est-Pour-Un-Proche([string]$q) { return [bool]((Sans-Annexes $q) -match $reProche) }
 function Est-Redaction-Tiers([string]$q) {
     $d = Sans-Annexes $q
     if ($d -match '(?i)vouvoi|vouvoy|tu (le |la |les |lui )?tutoies') { return $true }
+    # 23/11/2026 (test en vrai) : un texte de l'utilisateur à corriger, traduire ou reformuler reste SON texte (« je vous écrit » -> pas « je te »)
+    if ($d -match '(?i)\b(corrige\w*|tradui\w*|reformule\w*|r[eé][eé]cri\w*|am[eé]liore\w*|relis)\b' -and $d -match '(?i):\s*\S|«|"|\b(ce|mon|le) (texte|message|mail|paragraphe)\b|\bcette phrase\b') { return $true }
     return ($d -match '(?i)\b(e-?mails?|mails?|courriels?|lettres?|courriers?|messages?|sms|texto|mot d.excuse|r[eé]clamation|candidature|attestation|r[eé]siliation|invitation|annonce)\b') -and
            ($d -match '(?i)\b([eé]cri\w*|r[eé]dig\w*|pr[eé]pare\w*|fai[st]?|fais-moi|refai[st]?|r[eé]ponds?|formule\w*|corrige\w*|am[eé]liore\w*|reformule\w*|traduis|propose\w*)\b')
 }
@@ -4480,6 +4686,13 @@ function Commande-Directe([string]$q) {
     $pronom = $d -match "\b(le|la|l['’]?)\s*((as|a|avais)\s+)?(pas\s+)?(r?active|reactive|r?all?ume|remets|reconnecte|retablis)|\b(r?active|reactive|r?all?ume|remets|reconnecte|retablis)\w*[- ](le|la)\b"
     if (-not $parleReseau -and $pronom -and $script:derniereCommandeDirecte -match '^wifi') { $parleReseau = $true }
     $etatReseau = $d -match '\b(suis[- ]je|je suis|est[- ]ce que je suis|on est|es[- ]tu|est[- ]on)\b.{0,20}\bconnecte'
+    # 23/11/2026 (contrôle de généralisation, g11) : « est ce que j'ai bien internet là ? » -> Goose et une fiche de sécurité (100 s) :
+    # n°228 ne connaissait que « connecté ». La même QUESTION D'ÉTAT se pose aussi avec « avoir internet » ou « internet marche ? ».
+    # (« j'ai pas / plus internet » est une panne à diagnostiquer, pas une question d'état.)
+    if (-not $etatReseau -and $d -notmatch "\b(pas|plus|lent|lente|rame|coupe|coupee|faible)\b") {
+        $etatReseau = $d -match "\b(j.ai|j ai|ai[- ]je|on a|y a[- ]t[- ]il|il y a|y a)\b.{0,12}\b(internet|le wifi|le net|du reseau|la connexion|de la connexion|du wifi)\b" -or
+                      ($d -match "\b(internet|le wifi|la connexion|le net)\b.{0,15}\b(marche|fonctionne|passe)\b" -and $d -match '\?|est[- ]ce')
+    }
     if (($parleReseau -or $etatReseau) -and $d -notmatch '\b(point d.acces|partage|hotspot|mode avion|bluetooth|vpn|tailscale|ssh|bureau a distance)\b') {
         # « tu as désactivé mon wifi. Je veux que tu le réactives » : l'ordre est dans la DERNIÈRE phrase qui a un de ces verbes
         $coupe = $false; $remet = $false
@@ -4796,6 +5009,9 @@ function Traiter-Demande([string]$q) {
     if ($complete) { Write-Host "  (je comprends : $(Sans-Annexes $complete))" -ForegroundColor DarkGray; $q = $complete }
     # une suite du même texte (« ajoute que je paierai le 5 ») reste une rédaction pour l'autre personne
     $script:redactionTiers = (Est-Redaction-Tiers $q) -or ($script:redactionTiersPrec -and (Sans-Annexes $q) -match $reSuite); $script:redactionTiersPrec = $script:redactionTiers
+    # 23/11/2026 (session vitesse) : « écris un sms à mon frère » -> « je passerai VOUS chercher ». Un texte pour un proche le tutoie ;
+    # pour un propriétaire, une administration ou un inconnu, il le vouvoie (règle du 21/11). Une suite garde le choix d'avant.
+    $script:redactionProche = $script:redactionTiers -and ((Est-Pour-Un-Proche $q) -or ($script:redactionProchePrec -and (Sans-Annexes $q) -match $reSuite -and -not (Est-Redaction-Tiers $q))); $script:redactionProchePrec = $script:redactionProche
     # 20/11/2026 : demande claire sur un réglage connu (Wi-Fi, son, Bluetooth…) = commande directe, en quelques secondes
     if ($q -notmatch '^\s*!') {
         $directs = Commandes-Directes $q; $nD = 0
@@ -4982,7 +5198,10 @@ function Traiter-Demande([string]$q) {
         $besoin = Besoin-Info $q
         switch ([string]$besoin.besoin) {
             'internet' { Write-Host "  (je vérifie sur Internet avant de répondre : $($besoin.raison))" -ForegroundColor DarkGray; $c.type = 'recent' }
-            'pc'       { Write-Host "  (la réponse est dans ton PC, je vais voir : $($besoin.raison))" -ForegroundColor DarkGray; $c.type = 'action'; $c.fiche = 'enqueter-sur-le-pc' }
+            # 23/11/2026 (banc s23b) : « planning de révision… » décidé « réponse directe » par les règles, puis le 4B : « la réponse est dans
+            # ton PC : je ne connais pas vos cours » -> Goose. Quand les règles sûres ont déjà dit « pas d'action sur le PC », le 4B ne les défait pas.
+            'pc'       { if ($c.rapide) { if ($env:OOTA_DEBUG) { Write-Host "  [debug] besoin « pc » ignoré : décision des règles" -ForegroundColor Magenta } }
+                         else { Write-Host "  (la réponse est dans ton PC, je vais voir : $($besoin.raison))" -ForegroundColor DarkGray; $c.type = 'action'; $c.fiche = 'enqueter-sur-le-pc' } }
             'action'   { $c.type = 'action' }
         }
     }
@@ -5044,6 +5263,7 @@ function Traiter-Demande([string]$q) {
                     $t
                 }
                 'heure' { (Calculer-Heure $q).texte }
+                'date'  { (Calculer-Date $q).texte }
                 'incomprehensible' { "je n'ai pas compris « $($q.Trim()) ». Tu peux reformuler ou m'en dire un peu plus ?" }
                 'date-realisation' {
                     $pg = @(Pages-Oota $q)[0]
@@ -5161,6 +5381,31 @@ function Traiter-Demande([string]$q) {
                     $rep = "$rep`n(source : $doc)"
                 }
             }
+            elseif ($c.sujet -eq 'meteo') {
+                $mt = Lire-Meteo $q
+                if (-not $mt.ville) { $rep = "pour quelle ville ? Dis-moi par exemple « la météo à Lyon demain » (je retiens la ville pour les questions suivantes)." }
+                else {
+                    $ancienE = [Console]::OutputEncoding; [Console]::OutputEncoding = [Text.Encoding]::UTF8
+                    try { $sortieD = ((& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dossier 'outils\meteo.ps1') -Ville $mt.ville -Quand $mt.quand 2>&1 | ForEach-Object { "$_" }) -join "`n").Trim() } finally { [Console]::OutputEncoding = $ancienE }
+                    if ($sortieD -match '^ÉCHEC') { $rep = "je n'ai pas la prévision : $($sortieD -replace '^ÉCHEC : ', '')" }
+                    else {
+                        $script:villeMeteo = $mt.ville
+                        $lieu = if ($sortieD -match '(?m)^LIEU : (.+)$') { $Matches[1].Trim() } else { $mt.ville }
+                        $lignes = @([regex]::Matches($sortieD, '(?m)^JOUR : (.+)$') | ForEach-Object { '- ' + $_.Groups[1].Value.Trim() })
+                        $avis = ''
+                        if ($mt.pluie) {   # « il va pleuvoir ? » : la réponse oui / non d'abord, tirée des chiffres
+                            $mouilles = @($lignes | Where-Object { $_ -match 'pluie \d|averse|bruine|orage|neige|risque ([5-9]\d|100) %' } | ForEach-Object { ($_ -replace '^- ', '' -split ' : ')[0] })
+                            $avis = if ($mouilles.Count) { "oui, de la pluie est prévue ($($mouilles -join ', ')). " } else { 'non, pas de pluie prévue. ' }
+                        }
+                        $region = if ($sortieD -match '(?m)^REGION : (.+)$') { $Matches[1].Trim() } else { '' }
+                        $rep = "${avis}$(if ($avis) { 'Voici' } else { 'voici' }) la météo à $lieu ($(if ($region) { $region } else { 'prévision du jour' })), lue à l'instant chez Open-Meteo :`n$($lignes -join "`n")"
+                    }
+                }
+                $rep = Ajouter-Capitaine $rep; Write-Host ""; Afficher-Texte $rep
+                [void]$historique.Add(@{ role = 'user'; content = $q }); [void]$historique.Add(@{ role = 'assistant'; content = $rep })
+                Noter $q 'mesure-meteo' $rep
+                return
+            }
             elseif ($c.sujet -in 'actualites', 'taux-change', 'capture-ecran') {
                 # 21/11/2026 : la réponse est écrite par le CODE à partir de la sortie de l'outil (titres, cours daté, fichier relu) : rien à inventer
                 $outilsD = @{ 'actualites' = 'actualites.ps1'; 'taux-change' = 'taux-de-change.ps1'; 'capture-ecran' = 'capture-ecran.ps1' }
@@ -5241,8 +5486,12 @@ function Traiter-Demande([string]$q) {
                 # 13/11/2026 (mesure OOTA_CHRONO) : le 8B passait 14 s à LIRE cette consigne (3 200 tokens : identité, profil,
                 # réalisations…) pour écrire 100 tokens. Une question qui ne parle ni de l'utilisateur, ni d'oOTA, ni du projet
                 # (« pourquoi le ciel est bleu ? ») reçoit une consigne courte, avec le même style.
-                $perso = $q -match $reSurOota -or $q -match $reSurMoi -or $q -match "(?i)\b(mon|ma|mes|je|moi|toi|tu|ton|ta|tes|te|nous|notre|oota|projet|assistant|ia)\b|\bj['’]|\bm['’]|\bt['’]"
-                if (-not $perso) { $sys = @{ role = 'system'; content = "Tu t'appelles oOTA, l'assistante de l'utilisateur. Réponds en français, clairement et brièvement, à la question posée.$(Etat-Technique $q)`n`n$(Maintenant)`n`n$regleSansOutil`n`n$rappelStyle" } }
+                # 23/11/2026 (session vitesse, OOTA_CHRONO) : « traduis-MOI en anglais : … » -> le 8B lisait 5 943 tokens en 28 s pour en
+                # écrire 26 : « moi », « mon », « tu » suffisaient à joindre l'identité d'oOTA (5 600 caractères) et ses réalisations
+                # (7 000). Ces deux blocs ne servent qu'à une question SUR oOTA ou le projet ; le profil de l'utilisateur (court) reste
+                # joint quand il parle de lui. Le reste reçoit la consigne courte, avec le même style.
+                $surOota = Parle-D-Oota $q; $surMoiQ = Parle-De-Moi $q
+                if (-not $surOota) { $sys = @{ role = 'system'; content = "Tu t'appelles oOTA, l'assistante de l'utilisateur. Réponds en français, clairement et brièvement, à la question posée.$(if ($surMoiQ) { "`n`n$(Profil)" })$(Etat-Technique $q)`n`n$(Maintenant)`n`n$regleSansOutil`n`n$rappelStyle" } }
                 $msgs = Ajouter-Fin (Avec-Style (@($sys) + @($historique | Select-Object -Last 8))) $noteDate
                 # chaîne (21/11) : ce que les étapes d'avant ont trouvé et répondu va à la fin du dernier message, là où le modèle obéit le mieux
                 if ($script:faitsChaine -and $msgs.Count -and $msgs[-1].role -eq 'user') { $msgs[-1] = @{ role = 'user'; content = "$($msgs[-1].content)`n`n$(Consigne-Faits-Chaine)" } }
@@ -5382,7 +5631,10 @@ function Traiter-Demande([string]$q) {
             # 21/11/2026 : dans une chaîne (« !web !docs !expert… ») ou quand la question parle d'infos récentes, l'expert reçoit ce que les
             # étapes d'avant ont trouvé (Internet, documents, PC) et, s'il y en a une, la réponse d'avant à vérifier et compléter
             if ($script:faitsChaine) { $consigne += "`n`n$(Consigne-Faits-Chaine)" }
-            $sys = @{ role = 'system'; content = "$identite`n`n$(Profil)`n`n$(Realisations)`n`nTu es oOTA (écrit exactement oOTA). $consigne Réponds en français. Si tu n'es pas sûr d'un fait, dis-le au lieu d'inventer.`n`n$(Maintenant)`n`n$regleSurToi`n`n$rappelStyle" }
+            # 23/11/2026 (session vitesse) : « corrige les fautes de ce texte » -> gemma4 lisait 5 515 tokens en 40 s pour écrire 33 tokens
+            # (identité + réalisations d'oOTA). Ces blocs ne vont à l'expert que pour une question sur oOTA (voir Parle-D-Oota).
+            $sys = if (Parle-D-Oota $q) { @{ role = 'system'; content = "$identite`n`n$(Profil)`n`n$(Realisations)`n`nTu es oOTA (écrit exactement oOTA). $consigne Réponds en français. Si tu n'es pas sûr d'un fait, dis-le au lieu d'inventer.`n`n$(Maintenant)`n`n$regleSurToi`n`n$rappelStyle" } }
+                   else { @{ role = 'system'; content = "Tu es oOTA (écrit exactement oOTA), l'assistante de l'utilisateur.$(if (Parle-De-Moi $q) { "`n`n$(Profil)" }) $consigne Réponds en français. Si tu n'es pas sûr d'un fait, dis-le au lieu d'inventer.`n`n$(Maintenant)`n`n$rappelStyle" } }
             # 13/11 (essais réels de l'équipe) : pour corriger un fichier, identité, profil, réalisations et heure ne servent à rien et
             # alourdissaient la consigne (le banc de code, qui marche, utilise cette consigne courte) : même consigne que le banc.
             if ($fichierModif) { $sys = @{ role = 'system'; content = "Tu es oOTA, l'assistante de l'utilisateur. $consigne`n`nRéponds en français. Tutoie l'utilisateur." } }

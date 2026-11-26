@@ -97,7 +97,7 @@ Le script peut être relancé sans risque : ce qui est déjà installé est gard
    ceux du PC. **Une configuration Goose existante est d'abord sauvegardée** dans `%USERPROFILE%\GooseBackups\`.
 8. **Modèles** : `qwen3.5:4b`, `qwen3:8b`, `gemma4:e2b-it-qat`, `nomic-embed-text`,
    `paraphrase-multilingual` (carnet des commandes), le 8B compressé `hf.co/unsloth/Qwen3-8B-GGUF:Q3_K_M` ; puis fabrique
-   **`qwen3.5:4b-32k`** (le modèle principal d'oOTA, `reconstruction\Modelfile-qwen3.5-4b-32k`) et `qwen3:8b-q3` (copie du 8B compressé, expert code).
+   **`qwen3.5:4b-32k`** (le modèle principal d'oOTA, `reconstruction\Modelfile-qwen3.5-4b-32k`) et `qwen3:8b-q3` (copie du 8B compressé : depuis le 23/11/2026, le modèle des réponses courantes, plus rapide car il tient presque entier sur une carte de 6 Go ; aussi l'expert code en mode modification).
    Les chemins `C:\Users\<utilisateur>` des scripts du projet sont aussi adaptés au PC.
 9. **Raccourci** « oOTA » sur le Bureau, avec le logo.
 

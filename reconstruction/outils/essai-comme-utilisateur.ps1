@@ -164,6 +164,7 @@ function Ouvrir-Fenetre {
     @"
 `$env:OOTA_CONVERSATION = '$($conv -replace "'", "''")'
 `$env:OOTA_JOURNAL_SORTIE = '$($journal -replace "'", "''")'
+`$env:OOTA_ESSAI = '1'
 & '$((Join-Path $racine 'assistant.ps1') -replace "'", "''")'
 "@ | Set-Content $lanceur -Encoding UTF8
     Start-Process wt.exe -ArgumentList '-w', 'new', 'powershell.exe', '-NoLogo', '-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$lanceur`""
@@ -221,6 +222,22 @@ if ($PSCmdlet.ParameterSetName -in 'Dire', 'Echap', 'Fermer', 'Touches') {
     }
     if ($Attente -le 0) { $Attente = 300 }
     $depuis = [int]$e.lu
+    # 23/11/2026 (session de test) : après un tour « PAS FINI », la phrase suivante était tapée pendant qu'oOTA travaillait encore :
+    # l'Entrée se perdait, puis chaque -Dire affichait la réponse du tour d'AVANT. On attend d'abord que l'invite « Toi » revienne,
+    # on montre la fin du tour d'avant, et le nouveau tour ne compte que ce qui suit.
+    $retard = ''
+    if (-not ((Lire-Journal $journal) -match $reInvite)) {
+        $tA = Get-Date
+        while (((Get-Date) - $tA).TotalSeconds -lt $Attente -and -not ((Lire-Journal $journal) -match $reInvite)) {
+            Start-Sleep 2
+            if (-not (Get-Process -Id $proc -ErrorAction SilentlyContinue)) { break }
+        }
+        $avant = Lire-Journal $journal
+        if (-not ($avant -match $reInvite)) { "le tour d'avant n'est toujours pas fini après $Attente s : rien n'a été tapé (attends encore, ou -Echap)"; return }
+        $retard = "=== fin du tour d'avant (après $([int]((Get-Date) - $tA).TotalSeconds) s d'attente en plus) :`n$(Nettoyer-Tour (Texte-Nouveau $avant $depuis))`n"
+        $depuis = $avant.Length
+    }
+    if ($retard) { $retard }
     $t0 = Get-Date
     Taper $Dire
     $fini = $false; $perms = @()

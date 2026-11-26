@@ -32,7 +32,7 @@ Commandes utiles dans une session Goose :
 |---|---|---|
 | Goose (CLI) | 1.58.0 | `C:\Users\<utilisateur>\.local\bin\goose.exe` |
 | Ollama | 0.40.16 | `C:\Users\<utilisateur>\AppData\Local\Programs\Ollama` |
-| Modèles IA | qwen3.5:4b (par défaut), qwen3:8b (qwen3:4b-instruct-2507 retiré le 20/11/2026) | `C:\Users\<utilisateur>\.ollama\models` |
+| Modèles IA | qwen3.5:4b (tri, petites questions), qwen3:8b-q3 (8B compressé, réponses courantes depuis le 23/11/2026), qwen3:8b (secours ; qwen3:4b-instruct-2507 retiré le 20/11/2026) | `C:\Users\<utilisateur>\.ollama\models` |
 | adb / fastboot | 37.0.1 | `C:\Users\<utilisateur>\AppData\Local\Android\platform-tools` |
 
 ## Fichiers de configuration
@@ -92,9 +92,9 @@ Raccourci **oOTA** sur le Bureau (ou **oOTA (super IA)** dans ce dossier, script
 | Question simple, calcul, traduction, discussion | qwen3.5 directement | 5 à 10 s |
 | Code, script, bug | **Expert** phi4:14b (seul ; code testé, remis en forme et corrigé par oOTA) | 2 à 3 min |
 | Maths, logique, problème pas à pas | **Expert** deepseek-r1:14b (seul) | 3 à 5 min |
-| Rédaction, résumé, lettre | **Expert** gemma4:12b (seul) | 2 à 3 min |
+| Rédaction, résumé, lettre, SMS, correction d'un texte | **Expert** gemma4:12b (seul ; reste chargé pour la retouche qui suit) | 25 s à 1 min |
 | Explication approfondie, comparaison, plan, avis, conseil | **Expert** qwen3:14b (seul) | 3 à 4 min |
-| Actualité, météo, prix, dernière version | Recherche Internet + qwen3.5 | 10 à 20 s |
+| Météo d'une ville (`outils\meteo.ps1`, Open-Meteo) ; dates, jours fériés, « combien de jours avant… » (calendrier du PC) | Outil ou calcul, réponse écrite par le code | 3 à 5 s |
 | Vrai choix personnel (« j'hésite entre… », « à ma place ? ») | Conseil Qwen + Gemma + juge | 1 à 2 min |
 | Réglage Windows, jeux installés, installer un logiciel, veille, place du projet, retrouver un document | **Outil d'oOTA** (il lance lui-même le script sûr, `outils.json`) | 3 à 15 s |
 | Autre action sur le PC (fichiers, commandes, téléphone…) | Goose (qwen3.5, ou qwen3:8b si complexe) | variable |
