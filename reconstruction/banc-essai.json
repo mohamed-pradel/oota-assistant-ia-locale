@@ -128,7 +128,7 @@
                        },
                        {
                            "q":  "quel jour tombe Noël en 2027 ?",
-                           "type":  "recent"
+                           "type":  "mesure"
                        },
                        {
                            "q":  "Traduis « bonne nuit » en anglais",
@@ -136,7 +136,7 @@
                        },
                        {
                            "q":  "Quel temps fera-t-il demain à Lyon ?",
-                           "type":  "recent"
+                           "type":  "mesure"
                        },
                        {
                            "q":  "Quel est le prix du bitcoin aujourd\u0027hui ?",

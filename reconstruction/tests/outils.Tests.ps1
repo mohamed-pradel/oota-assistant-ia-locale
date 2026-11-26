@@ -695,3 +695,41 @@ Describe 'essai-comme-utilisateur.ps1 : tour par tour (sans fenêtre)' {
     }
     Remove-Item Env:\OOTA_ESSAI_ETAT
 }
+Describe 'controle-generalisation.ps1 : demandes déjà corrigées, redites autrement (23/11/2026)' {
+    $script = Join-Path (Split-Path $ici) 'amelioration\controle-generalisation.ps1'
+    $json = Get-Content (Join-Path (Split-Path $ici) 'amelioration\controle-generalisation.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    It 'chaque cas a un id unique, une origine, des phrases et quoi vérifier' {
+        @($json.cas).Count | Should BeGreaterThan 9
+        @($json.cas | Select-Object -ExpandProperty id -Unique).Count | Should Be @($json.cas).Count
+        @($json.cas | Where-Object { -not $_.origine -or -not $_.verifier -or @($_.tours).Count -eq 0 }).Count | Should Be 0
+    }
+    It 'tirer, noter et faire le bilan (historique à part)' {
+        $env:OOTA_GENERALISATION_HISTO = Join-Path $TestDrive 'histo.csv'
+        try {
+            $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File $script -Tirer -Nombre 3 | ForEach-Object { "$_" }) -join "`n"
+            ([regex]::Matches($s, '\[g\d+\]')).Count | Should Be 3
+            & powershell -NoProfile -ExecutionPolicy Bypass -File $script -Noter g01 rate 'essai' | Out-Null
+            $b = (& powershell -NoProfile -ExecutionPolicy Bypass -File $script -Bilan | ForEach-Object { "$_" }) -join "`n"
+            $b | Should Match 'Joués : 1 '; $b | Should Match 'raté .* g01'
+        } finally { Remove-Item Env:\OOTA_GENERALISATION_HISTO -ErrorAction SilentlyContinue }
+    }
+}
+
+Describe 'mesurer-fichiers « contient » et testeur de page « compteur de clics » (23/11/2026)' {
+    $d = Join-Path $TestDrive 'mots'; New-Item -ItemType Directory -Force (Join-Path $d 'sous') | Out-Null
+    Set-Content (Join-Path $d 'reunion.txt') "Présents : Léa, Karim, Paul." -Encoding UTF8
+    Set-Content (Join-Path $d 'sous\autre.md') "Rien ici" -Encoding UTF8
+    It 'le fichier qui contient le mot, avec sa ligne' {
+        $s = Lancer-Outil 'mesurer-fichiers.ps1' @{ Dossier = $d; Operation = 'contient'; Texte = 'karim' }
+        $s | Should Match 'RÉSULTAT : 1 fichier'; $s | Should Match 'reunion\.txt.*Karim'
+    }
+    It 'aucun fichier : dit lequel des types a été lu' { Lancer-Outil 'mesurer-fichiers.ps1' @{ Dossier = $d; Operation = 'contient'; Texte = 'Zorglub' } | Should Match 'aucun fichier ne contient' }
+    It 'un compteur de clics affiché qui ne change jamais = défaut ; un vrai compteur = ok' {
+        $mauvais = Join-Path $TestDrive 'mauvais.html'; $bon = Join-Path $TestDrive 'bon.html'
+        Set-Content $mauvais '<!DOCTYPE html><html><body><button onclick="document.body.style.backgroundColor=''red''">Couleur</button><div id="clics">Clics : 0</div></body></html>' -Encoding UTF8
+        Set-Content $bon '<!DOCTYPE html><html><body><button onclick="clic()">Clique</button><div id="clics">Clics : 0</div><script>let n=0;function clic(){n++;document.getElementById("clics").textContent="Clics : "+n;}</script></body></html>' -Encoding UTF8
+        $js = Join-Path (Split-Path $ici) 'equipe\tester_web.js'
+        ((& node $js $mauvais) | ConvertFrom-Json).statut | Should Be 'echec'
+        ((& node $js $bon) | ConvertFrom-Json).statut | Should Be 'ok'
+    }
+}

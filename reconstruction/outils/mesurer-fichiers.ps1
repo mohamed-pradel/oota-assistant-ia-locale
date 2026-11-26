@@ -6,9 +6,13 @@
 #   mesurer-fichiers.ps1 -Dossier "téléchargements" -Operation plus-gros
 #   mesurer-fichiers.ps1 -Dossier "projet oOTA" -Filtre "*.md" -Operation compter
 #   mesurer-fichiers.ps1 -Dossier "images" -Filtre photos -Operation compter -SousDossiers oui
-# Opérations : compter, plus-gros, plus-recent, plus-ancien, taille, lister
+# Opérations : compter, plus-gros, plus-recent, plus-ancien, taille, lister, dossiers, contient (avec -Texte)
 # Filtre : un motif (*.md, *.pdf, *rapport*) ou une catégorie : photos, videos, musiques, documents, tout
-param([Parameter(Mandatory = $true)][string]$Dossier, [string]$Filtre = 'tout', [string]$Operation = 'compter', [string]$SousDossiers = 'non', [int]$Nombre = 5)
+# 23/11/2026 (test en vrai) : « dans quel fichier de essai generalisation on parle de Karim ? » -> recherche par sujet dans l'index
+# des documents (5 fichiers sans rapport, Karim jamais trouvé). Opération « contient » : le programme LIT chaque fichier du dossier
+# (textes, pages, tableaux .csv, Word .docx) et donne ceux qui contiennent le mot, avec la ligne où il apparaît.
+#   mesurer-fichiers.ps1 -Dossier "essai generalisation" -Operation contient -Texte "Karim" [-SousDossiers oui]
+param([Parameter(Mandatory = $true)][string]$Dossier, [string]$Filtre = 'tout', [string]$Operation = 'compter', [string]$SousDossiers = 'non', [int]$Nombre = 5, [string]$Texte = '')
 
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $racine = Split-Path $PSScriptRoot
@@ -116,6 +120,32 @@ switch -Regex ($Operation.ToLower()) {
     'ancien|vieux' { $x = $fichiers | Sort-Object LastWriteTime | Select-Object -First $Nombre; if (-not $x) { Write-Output 'RÉSULTAT : aucun fichier.' } else { Write-Output "RÉSULTAT : le plus ancien est $($x[0].Name) (modifié le $($x[0].LastWriteTime.ToString('dd/MM/yyyy HH:mm')))."; $x | ForEach-Object { Write-Output "  - $($_.Name) : $($_.LastWriteTime.ToString('dd/MM/yyyy HH:mm'))" } } }
     'taille|poids|place' { $s = ($fichiers | Measure-Object Length -Sum).Sum; Write-Output "RÉSULTAT : $(Taille ([double]$s)) au total, pour $($fichiers.Count) fichier(s)." ; if (-not $recurse) { $t = (Get-ChildItem -LiteralPath $chemin -File -Recurse -Force -ErrorAction SilentlyContinue | Measure-Object Length -Sum).Sum; Write-Output "(Avec les sous-dossiers : $(Taille ([double]$t)).)" } }
     'liste|lister' { Write-Output "RÉSULTAT : $($fichiers.Count) fichier(s)."; $fichiers | Sort-Object Name | Select-Object -First ([math]::Max($Nombre, 20)) | ForEach-Object { Write-Output "  - $($_.Name) ($(Taille $_.Length))" } }
-    default { Write-Output "ÉCHEC : opération « $Operation » inconnue (compter, plus-gros, plus-recent, plus-ancien, taille, lister, dossiers)."; exit 1 }
+    '^contien|^cherche|^mot' {
+        if (-not $Texte.Trim()) { Write-Output "ÉCHEC : dis quel mot chercher (-Texte)."; exit 1 }
+        $mot = $Texte.Trim().Trim('"', "'", '«', '»').Trim()
+        $re = '(?i)' + [regex]::Escape($mot)
+        if (-not $recurse) { $fichiers = Filtrer @(Get-ChildItem -LiteralPath $chemin -File -Force -Recurse -ErrorAction SilentlyContinue | Select-Object -First 3000) }   # un mot se cherche aussi dans les sous-dossiers
+        $trouves = @()
+        foreach ($x in $fichiers) {
+            if ($x.Length -gt 20MB) { continue }
+            $contenu = $null
+            if ($x.Extension -match '^\.(txt|md|csv|tsv|log|json|xml|html?|css|js|ps1|py|ini|cfg|yml|yaml|rtf|srt)$') { try { $contenu = [IO.File]::ReadAllText($x.FullName) } catch {} }
+            elseif ($x.Extension -eq '.docx') {
+                try { Add-Type -AssemblyName System.IO.Compression.FileSystem; $z = [IO.Compression.ZipFile]::OpenRead($x.FullName)
+                      $e = $z.Entries | Where-Object { $_.FullName -eq 'word/document.xml' }; if ($e) { $r = New-Object IO.StreamReader($e.Open()); $contenu = ($r.ReadToEnd() -replace '</w:p>', "`n" -replace '<[^>]+>', ''); $r.Close() }; $z.Dispose() } catch {}
+            }
+            if ($contenu -and $contenu -match $re) {
+                $ligne = @($contenu -split "`r?`n" | Where-Object { $_ -match $re } | Select-Object -First 1)[0].Trim()
+                if ($ligne.Length -gt 160) { $ligne = $ligne.Substring(0, 160) + '…' }
+                $trouves += [pscustomobject]@{ f = $x; ligne = $ligne }
+            }
+        }
+        if (-not $trouves.Count) { Write-Output "RÉSULTAT : aucun fichier ne contient « $mot » (fichiers texte, pages, .csv et Word lus ; les PDF et images ne sont pas lus ici)." }
+        else {
+            Write-Output "RÉSULTAT : $($trouves.Count) fichier(s) contiennent « $mot »."
+            $trouves | Select-Object -First ([math]::Max($Nombre, 10)) | ForEach-Object { Write-Output "  - $($_.f.Name) ($($_.f.FullName)) : « $($_.ligne) »" }
+        }
+    }
+    default { Write-Output "ÉCHEC : opération « $Operation » inconnue (compter, plus-gros, plus-recent, plus-ancien, taille, lister, dossiers, contient)."; exit 1 }
 }
 exit 0

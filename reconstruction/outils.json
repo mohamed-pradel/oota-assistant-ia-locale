@@ -1,360 +1,926 @@
 {
-  "_aide": "Outils sûrs qu'oOTA lance LUI-MÊME (sans Goose) quand une demande d'action correspond. Seuls ces outils peuvent être lancés ainsi. fiche = fiche de procédure correspondante (même nom que dans ~\\.agents\\skills). commande = programme + arguments ; {fiches} = dossier des fiches, {projet} = dossier d'oOTA, {nom_du_parametre} = valeur choisie par le modèle (un argument vide est retiré). modifie_pc = true : oOTA affiche ce qu'il va faire avant de le faire. lecture_si = expression : si les arguments la vérifient, c'est une simple lecture. Si l'outil échoue, la demande repart chez Goose avec la fiche.",
-  "outils": [
-    {
-      "nom": "parametres_windows",
-      "verdict": true,
-      "fiche": "parametres-windows",
-      "description": "Change ou lit UN réglage de Windows, puis montre « Avant -> Après ». Exemples (action valeur) : luminosite 40 | volume +10 | volume 50 | muet on | theme sombre | bluetooth off | wifi etat | mode-avion on | veille 0 | ecran-extinction 5 | notifications off | barre-alignement gauche | souris-vitesse 15 | demarrage liste | webcam off | ouvrir \"éclairage nocturne\" | etat. « Ouvre les paramètres de X » ou « ouvre la page X » = action ouvrir avec valeur X (ex. ouvrir bluetooth), jamais etat. N'utilise PAS cet outil pour installer un logiciel, ni pour la mise en veille toute la nuit (outil mise_en_veille).",
-      "parametres": {
-        "action": { "type": "string", "description": "le nom exact du réglage, choisi dans la liste. Ex. « baisse le son » -> volume ; « mode sombre » -> theme ; « coupe le wifi » -> wifi ; « point d'accès mobile, partage de connexion pour le téléphone » -> point-acces.", "enum": ["luminosite", "volume", "muet", "ecran-extinction", "veille", "mode-alimentation", "notifications", "presse-papiers", "bluetooth", "souris-vitesse", "souris-boutons", "molette-lignes", "imprimante", "wifi", "mode-avion", "wifi-reseaux", "wifi-connecter", "wifi-deconnecter", "point-acces", "theme", "transparence", "fond-ecran", "barre-alignement", "barre-recherche", "widgets", "vue-taches", "secondes-horloge", "icones-bureau", "extensions", "fichiers-caches", "redemarrer-explorateur", "demarrage", "fuseau", "format-regional", "mode-jeu", "localisation", "webcam", "micro", "ouvrir", "etat", "liste"] },
-        "valeur": { "type": "string", "description": "la valeur, sans phrase : on | off | etat | un nombre (40) | +10 | -10 | sombre | clair | gauche | centre | liste | le nom de la page pour ouvrir. Ex. « monte le son de 10 » -> +10 ; « luminosité à 40 % » -> 40 ; « affiche les extensions des fichiers » -> on ; « le wifi est-il activé ? » -> etat. Laisse vide si action vaut etat ou liste." }
-      },
-      "requis": ["action"],
-      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{fiches}\\parametres-windows\\parametres.ps1", "{action}", "{valeur}"],
-      "modifie_pc": true,
-      "lecture_si": "^(etat|liste|wifi-reseaux)\\b|\\b(etat|liste)$"
-    },
-    {
-      "nom": "lister_jeux_installes",
-      "fiche": "lister-jeux-installes",
-      "description": "Liste les jeux installés sur le PC (Steam, Epic Games, Xbox) et donne le total. Pas pour les autres logiciels (outil installer_logiciel, opération Verifier).",
-      "parametres": {},
-      "requis": [],
-      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{fiches}\\lister-jeux-installes\\jeux.ps1"],
-      "modifie_pc": false
-    },
-    {
-      "nom": "installer_logiciel",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*(OK\\s*:|TERMINÉ : installé|INSTALLÉ)",
-      "fiche": "installer-logiciel-verifie",
-      "description": "Installe, vérifie ou désinstalle un logiciel depuis la source officielle (winget, empreinte SHA256 vérifiée). Appels dans cet ordre : 1) Rechercher \"vlc\" -> donne l'identifiant (ex. VideoLAN.VLC) ; 2) Verifier \"VideoLAN.VLC\" ; 3) Installer \"VideoLAN.VLC\" ; 4) Etat. Pour savoir si un logiciel est DÉJÀ installé : Rechercher puis Verifier, jamais Etat. N'utilise PAS cet outil pour les jeux (outil lister_jeux_installes) ni pour un réglage Windows.",
-      "parametres": {
-        "operation": { "type": "string", "enum": ["Rechercher", "Verifier", "Installer", "Etat", "Desinstaller"], "description": "Rechercher = trouver l'identifiant ; Verifier = est-il déjà installé ? ; Installer = installer l'identifiant trouvé ; Etat = SEULEMENT pour suivre une installation que tu viens de lancer ; Desinstaller = enlever un logiciel" },
-        "nom": { "type": "string", "description": "Rechercher : le nom simple (ex. vlc, firefox). Verifier / Installer / Desinstaller : l'identifiant donné par Rechercher (ex. VideoLAN.VLC, Mozilla.Firefox). Etat : vide." }
-      },
-      "requis": ["operation"],
-      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{fiches}\\installer-logiciel-verifie\\installer.ps1", "-{operation}", "{nom}"],
-      "modifie_pc": true,
-      "lecture_si": "^-(Rechercher|Verifier|Etat)\\b",
-      "accord_si": "^-Desinstaller\\b",
-      "question_accord": "je le désinstalle ?",
-      "phrase_accord": "désinstaller {nom} (ses réglages ne reviendront pas)",
-      "attendre_tant_que": "EN COURS",
-      "suivre_si": "lancée en arrière-plan",
-      "suivre_avec": { "operation": "Etat", "nom": "" },
-      "attente_s": 20,
-      "attente_max_s": 900
-    },
-    {
-      "nom": "mise_en_veille",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*OK\\s*:",
-      "fiche": "mise-en-veille",
-      "description": "Empêche le PC de se mettre en veille sur secteur (pour qu'il travaille toute la nuit), remet la veille comme avant, ou affiche l'état. Pour régler seulement l'extinction de l'écran, utilise parametres_windows.",
-      "parametres": {
-        "action": { "type": "string", "enum": ["desactiver", "reactiver", "verifier"], "description": "desactiver = le PC ne se met plus en veille ; reactiver = remettre la veille d'origine ; verifier = afficher l'état sans rien changer. Ex. « laisse le PC allumé cette nuit » -> desactiver." }
-      },
-      "requis": ["action"],
-      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{fiches}\\mise-en-veille\\veille.ps1", "{action}"],
-      "modifie_pc": true,
-      "lecture_si": "^verifier$"
-    },
-    {
-      "nom": "taille_projet_ia",
-      "fiche": "taille-projet-ia",
-      "description": "Mesure la place que prend le projet d'IA locale (Ollama, modèles, Goose, oOTA) sur le disque C: et la place libre (1 à 2 min). Seulement pour la taille du projet d'IA, pas pour un autre dossier.",
-      "parametres": {},
-      "requis": [],
-      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{fiches}\\taille-projet-ia\\taille.ps1"],
-      "modifie_pc": false
-    },
-    {
-      "nom": "chercher_documents",
-      "fiche": "chercher-documents",
-      "description": "Retrouve un document de l'utilisateur d'après son sujet (Bureau, Documents, Téléchargements : txt, md, csv, docx, pdf). N'utilise PAS cet outil pour chercher sur Internet.",
-      "parametres": {
-        "requete": { "type": "string", "description": "2 à 5 mots-clés du sujet, sans phrase. Ex. « retrouve mon contrat d'assurance auto » -> contrat assurance voiture" }
-      },
-      "requis": ["requete"],
-      "commande": ["python", "-I", "{projet}\\amelioration\\connaissances.py", "chercher", "{requete}"],
-      "modifie_pc": false
-    },
-    {
-      "nom": "ouvrir_sur_pc",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*OUVERT\\s*:",
-      "fiche": "ouvrir-programme-ou-parametre",
-      "description": "OUVRE un programme, une application, un dossier, une page des Paramètres Windows ou un panneau (gestionnaire des tâches…) trouvé dans la carte du PC. Ouvrir ne modifie rien. Exemples (demande -> quoi) : « ouvre la calculatrice » -> calculatrice | « lance VLC » -> vlc | « ouvre mes téléchargements » -> téléchargements | « ouvre le gestionnaire des tâches » -> gestionnaire des tâches | « ouvre Windows Update » -> windows update. N'utilise PAS cet outil pour CHANGER un réglage (outil parametres_windows), ni pour installer un logiciel, ni pour ouvrir un fichier précis.",
-      "parametres": {
-        "quoi": { "type": "string", "description": "le nom de ce qu'il faut ouvrir, 1 à 4 mots, sans verbe. Ex. « tu peux me lancer Steam stp » -> steam ; « ouvre les réglages du son » -> réglages du son" }
-      },
-      "requis": ["quoi"],
-      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\trouver-sur-pc.ps1", "{quoi}", "-Ouvrir"],
-      "modifie_pc": true,
-      "ouvre_seulement": true,
-      "contraire_si": "(?i)^(?:(?!\\b(ouvr|lance|d[eé]marr|relance)).)*\\b(ferme[rsz]?|fermes|quitte[rsz]?|arr[eê]te[rsz]?|tue[rsz]?|stoppe[rsz]?|kill)\\b"
-    },
-    {
-      "nom": "fermer_programme",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*FERMÉ\\s*:",
-      "fiche": "fermer-programme",
-      "description": "FERME un programme ouvert par son nom (fautes de frappe tolérées), comme un clic sur la croix, puis vérifie qu'il ne tourne plus ; ou liste les programmes ouverts. Refuse les programmes dont Windows a besoin. Exemples (action nom) : « ferme Firefox » -> fermer firefox | « quitte le navigateur ferfox » -> fermer ferfox | « ferme Word » -> fermer word | « quels programmes sont ouverts ? » -> liste. N'utilise PAS cet outil pour éteindre le PC, couper le son ou arrêter un téléchargement.",
-      "parametres": {
-        "action": { "type": "string", "enum": ["fermer", "liste"], "description": "fermer = fermer le programme nommé ; liste = voir les programmes ouverts sans rien fermer" },
-        "nom": { "type": "string", "description": "le nom du programme, 1 ou 2 mots, tel que l'utilisateur l'a écrit, sans verbe. Ex. « tu peux fermer le navigateur Firefox stp » -> firefox ; « quitte steam » -> steam. Vide pour liste." }
-      },
-      "requis": ["action"],
-      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{fiches}\\fermer-programme\\fermer.ps1", "{action}", "{nom}"],
-      "modifie_pc": true,
-      "lecture_si": "^liste",
-      "contraire_si": "(?i)\\b(ouvr\\w*|lance[rsz]?|d[eé]marre[rsz]?|relance[rsz]?)\\b"
-    },
-    {
-      "nom": "site_local",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*(LANCÉ ET VÉRIFIÉ|ARRÊTÉ\\s*:|DÉJÀ EN MARCHE)",
-      "fiche": "site-local",
-      "description": "Lance, relance, arrête un site web local DÉJÀ installé (un projet du dossier Projets, comme oOTA-v2) ou dit s'il marche : base de données, serveur, puis page et ressources testées, puis ouverture dans le navigateur. Exemples (action projet) : « lance mon site oota-v2 » -> lancer oota-v2 | « le site ne répond plus, relance-le » -> lancer oota-v2 | « est-ce que mon site marche ? » -> etat oota-v2 | « arrête mon site » -> arreter oota-v2. N'utilise PAS cet outil pour installer ou réparer un projet (fiche installer-un-projet), ni pour un site d'Internet.",
-      "parametres": {
-        "action": { "type": "string", "enum": ["etat", "lancer", "arreter"], "description": "etat = dire s'il marche, sans rien changer ; lancer = le lancer (ou le relancer s'il répond mal) ; arreter = l'arrêter" },
-        "nom": { "type": "string", "description": "le nom du projet tel que l'utilisateur l'écrit (ex. oota-v2) ; vide s'il dit seulement « mon site »" }
-      },
-      "requis": ["action"],
-      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\site-local.ps1", "{action}", "{nom}"],
-      "modifie_pc": true,
-      "lecture_si": "^etat\\b"
-    },
-    {
-      "nom": "rappels", "reponse_verdict": true,
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*(C\u0027est noté \\(vérifié|Supprimé \\(vérifié)",
-      "fiche": "rappels",
-      "description": "Crée, liste ou supprime un RAPPEL (une fenêtre s'affiche à l'heure dite, même si oOTA est fermée) ou une TÂCHE RÉGULIÈRE (oOTA répond à une demande à l'heure dite et affiche sa réponse). Recopie l'expression de temps telle quelle, sans la calculer. Exemples (action texte quand type) : « rappelle-moi d'appeler le garage demain à 9h » -> ajouter « appeler le garage » « demain à 9h » rappel | « dans 20 minutes, rappelle-moi de sortir le gâteau » -> ajouter « sortir le gâteau » « dans 20 minutes » rappel | « tous les matins à 8h, dis-moi la météo à Lyon » -> ajouter « quel temps fait-il à Lyon aujourd'hui ? » « tous les jours à 8h » demande | « quels sont mes rappels ? » -> liste | « supprime le rappel 2 » -> supprimer « 2 » | « annule ce rappel » (juste après en avoir créé un) -> supprimer « dernier » | « enlève le rappel du linge » -> supprimer « linge ». N'utilise PAS cet outil pour une alarme du téléphone ni pour un rendez-vous dans un agenda en ligne.",
-      "parametres": {
-        "action": { "type": "string", "enum": ["ajouter", "liste", "supprimer"], "description": "ajouter = créer un rappel ou une tâche régulière ; liste = voir ceux qui existent ; supprimer = en enlever un" },
-        "texte": { "type": "string", "description": "ajouter : ce dont il faut se souvenir, sans l'heure (ex. appeler le garage), ou pour une tâche régulière la demande à faire à oOTA ; supprimer : le numéro du rappel, ou ses mots (sortir le linge), ou dernier pour celui qu'on vient de créer ; liste : vide" },
-        "quand": { "type": "string", "description": "ajouter : l'expression de temps recopiée de la demande, sans la calculer (ex. demain à 9h, dans 20 minutes, tous les lundis à 8h, toutes les 2 heures) ; sinon vide" },
-        "type": { "type": "string", "enum": ["rappel", "demande"], "description": "rappel = afficher le texte ; demande = oOTA fait la demande et affiche sa réponse (météo, état du PC…). Par défaut rappel" }
-      },
-      "requis": ["action"],
-      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\rappels.ps1", "{action}", "{texte}", "{quand}", "{type}"],
-      "modifie_pc": true,
-      "lecture_si": "^liste\\b"
-    },
-    {
-      "nom": "ranger_photos",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*FAIT\\s*:",
-      "fiche": "ranger-photos",
-      "description": "Trie des photos et vidéos dans une COPIE rangée par année, mois, contexte (nom du dossier d'origine) et lieu (GPS des photos), sépare les images d'Internet et copie les doublons une seule fois. L'original n'est jamais modifié. Toujours simuler d'abord, puis copier si l'utilisateur est d'accord. Exemples (action dossier) : « trie mes photos du dossier C:\\Photos » -> simuler C:\\Photos | « vas-y range-les » (après une simulation) -> copier C:\\Photos | « organise mes images » -> simuler mes images. N'utilise PAS cet outil pour ranger d'autres fichiers (documents, téléchargements) ni pour chercher des doublons sans trier (fiche trier-dossier-doublons).",
-      "parametres": {
-        "action": { "type": "string", "enum": ["simuler", "copier"], "description": "simuler = montrer le plan sans rien copier (toujours en premier) ; copier = faire la copie triée, seulement après une simulation et l'accord de l'utilisateur" },
-        "dossier": { "type": "string", "description": "le chemin complet du dossier de photos donné par l'utilisateur (ex. C:\\<ancien-PC>\\photos), ou « mes images » pour le dossier Images de Windows" },
-        "vers": { "type": "string", "description": "seulement si l'utilisateur choisit où mettre la copie triée : chemin complet ; sinon vide (copie à côté : « <dossier> - TRIÉES »)" }
-      },
-      "requis": ["action", "dossier"],
-      "commande": ["python", "-E", "-P", "{projet}\\outils\\ranger-photos.py", "{action}", "{dossier}", "{vers}"],
-      "modifie_pc": true,
-      "lecture_si": "^simuler\\b",
-      "confirmer_apres_simulation": true
-    },
-    {
-      "nom": "localiser",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*(OUVERT|RETENU)\\b",
-      "fiche": "localiser",
-      "description": "Trouve OÙ est quelque chose : un dossier, un fichier, un projet, un programme, ou un site / un lien sur Internet. Cherche partout (carnet des lieux déjà connus, index Windows, tout le disque même C:\\<ancien-PC>, carte du PC, Internet), tolère les fautes de frappe, et RETIENT le résultat pour la prochaine fois. Exemples (demande -> quoi, action) : « où sont mes jeux du serpent dans programmation ? » -> jeux serpent programmation, trouver | « va dans mon dossier factures » -> factures, ouvrir | « ouvre le site de la CAF » -> site caf, ouvrir | « donne-moi le lien de mon cours d'élocution » -> cours élocution, trouver. Ne demande JAMAIS le chemin à l'utilisateur : appelle cet outil, puis un autre mot s'il ne trouve rien.",
-      "parametres": {
-        "quoi": { "type": "string", "description": "1 à 5 mots : le nom de la chose cherchée et l'endroit s'il est cité, sans verbe. Ajoute « site » si c'est sur Internet. Ex. « tu peux aller dans le dossier de mon projet oOTA » -> projet oOTA" },
-        "action": { "type": "string", "enum": ["trouver", "ouvrir"], "description": "trouver = donner l'emplacement ; ouvrir = l'ouvrir aussi (« va dans », « ouvre », « montre-moi »)" }
-      },
-      "requis": ["quoi", "action"],
-      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\localiser.ps1", "-Quoi", "{quoi}", "-Action", "{action}"],
-      "modifie_pc": true,
-      "ouvre_seulement": true,
-      "lecture_si": "trouver$",
-      "contraire_si": "(?i)^(?:(?!\\b(ouvr|lance|d[eé]marr|relance)).)*\\b(ferme[rsz]?|fermes|quitte[rsz]?|arr[eê]te[rsz]?|tue[rsz]?|stoppe[rsz]?|kill)\\b"
-    },
-    {
-      "nom": "chercher_sur_pc",
-      "fiche": "connaitre-ma-machine",
-      "description": "Cherche dans la carte du PC (lecture seule) : les logiciels installés par catégorie (retouche photo, vidéo, bureautique, jeux, développement…), un programme précis, le matériel, les dossiers et leur taille, les programmes au démarrage, les tâches planifiées (qui les a créées, quand elles se lancent), l'application par défaut d'un type de fichier. Exemples (demande -> quoi) : « quels logiciels j'ai pour retoucher des photos ? » -> retoucher photos | « est-ce que j'ai un logiciel de montage vidéo ? » -> montage vidéo | « qu'est-ce qui se lance au démarrage ? » -> démarrage | « quel programme ouvre les PDF ? » -> par défaut pdf. N'utilise PAS cet outil pour ouvrir quelque chose (outil ouvrir_sur_pc).",
-      "parametres": {
-        "quoi": { "type": "string", "description": "1 à 4 mots-clés du sujet, sans phrase, en gardant les mots de l'utilisateur (son sujet, pas un sujet voisin). Ex. « j'ai quoi comme logiciel pour dessiner ? » -> dessin ; « mes tâches planifiées ? » -> tâches planifiées" }
-      },
-      "requis": ["quoi"],
-      "commande": ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\trouver-sur-pc.ps1", "{quoi}"],
-      "modifie_pc": false
-    },
-    {
-      "nom": "verifier_code",
-      "fiche": "verifier-code",
-      "description": "Vérifie la syntaxe d'un fichier de code (.ps1, .py, .js, .json, .html) SANS l'exécuter, et donne les lignes en erreur. Lecture seule. Exemple : « vérifie C:\\scripts\\test.ps1 » -> fichier C:\\scripts\\test.ps1. Pas pour trouver où est un fichier (outil localiser).",
-      "parametres": {
-        "fichier": { "type": "string", "description": "Chemin complet du fichier, recopié exactement depuis la demande (ex. C:\\Users\\<utilisateur>\\Desktop\\jeu.html)" }
-      },
-      "requis": [ "fichier" ],
-      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\verifier-code.ps1", "-Fichier", "{fichier}" ],
-      "modifie_pc": false
-    },
-    {
-      "nom": "mesurer_fichiers",
-      "fiche": "mesurer-fichiers",
-      "reponse_code": true,
-      "description": "Répond EXACTEMENT à une question chiffrée sur des fichiers d'un dossier : combien, le plus gros, le plus récent, le plus ancien, la taille totale, la liste. Lecture seule. Exemples (demande -> paramètres) : « combien de fichiers .md directement dans le projet oOTA ? » -> dossier « projet oOTA », filtre « *.md », operation compter, sous_dossiers non | « le plus gros fichier de mes téléchargements » -> dossier « Téléchargements », filtre tout, operation plus-gros, sous_dossiers non | « combien de photos dans mes images ? » -> dossier « Images », filtre photos, operation compter, sous_dossiers oui | « taille du dossier Vidéos » -> dossier « Vidéos », filtre tout, operation taille, sous_dossiers oui | « les fichiers les plus volumineux de mon ordinateur » -> dossier « ordinateur », filtre tout, operation plus-gros, sous_dossiers oui (le programme parcourt tout le PC : un seul appel, jamais dossier par dossier). Pas pour la place libre d'un disque, ni pour OUVRIR un dossier (outil localiser).",
-      "parametres": {
-        "dossier": { "type": "string", "description": "Nom courant (Téléchargements, Images, Bureau, Documents, Vidéos, Musique, projet oOTA), « ordinateur » pour tout le PC, ou chemin complet, recopié depuis la demande" },
-        "filtre": { "type": "string", "description": "Motif comme *.md ou *.pdf, ou une catégorie : photos, videos, musiques, documents, tout" },
-        "operation": { "type": "string", "enum": [ "compter", "plus-gros", "plus-recent", "plus-ancien", "taille", "lister", "dossiers" ], "description": "Ce qu'il faut calculer ; lister = les fichiers ; dossiers = les sous-dossiers qu'il contient (« quels dossiers il y a dans… », « y a quoi dans… »)" },
-        "sous_dossiers": { "type": "string", "enum": [ "oui", "non" ], "description": "non si la demande dit « directement dans », sinon oui" }
-      },
-      "requis": [ "dossier", "filtre", "operation", "sous_dossiers" ],
-      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\mesurer-fichiers.ps1", "-Dossier", "{dossier}", "-Filtre", "{filtre}", "-Operation", "{operation}", "-SousDossiers", "{sous_dossiers}" ],
-      "modifie_pc": false
-    },
-    {
-      "nom": "sante_disque",
-      "fiche": "sante-disque",
-      "description": "Dit si les disques du PC sont en bonne santé : état donné par Windows, place libre, erreurs disque sérieuses des 30 derniers jours, et un VERDICT (bon / à surveiller / mauvais). Lecture seule. En mode complet : aussi la température, l'usure et les erreurs de lecture (Windows demande la permission administrateur, l'utilisateur clique sur Oui). Exemples : « mon SSD est-il en bonne santé ? » -> mode simple | « quelle est la température de mon disque ? » -> mode complet | « mon disque est-il usé ? » -> mode complet. Pas pour la place prise par un dossier (outil mesurer_fichiers).",
-      "parametres": {
-        "mode": { "type": "string", "enum": [ "simple", "complet" ], "description": "complet si la demande parle de température, d'usure, de durée de vie ou d'erreurs de lecture ; sinon simple" }
-      },
-      "requis": [ "mode" ],
-      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\sante-disque.ps1", "-Mode", "{mode}" ],
-      "admin_si": "complet",
-      "modifie_pc": false
-    },
-    {
-      "nom": "nettoyer_pc",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*FAIT\\s*:",
-      "fiche": "nettoyer-pc",
-      "question_accord": "je nettoie ?",
-      "description": "Libère de la place : fichiers temporaires de plus de 24 h, caches des navigateurs (Edge, Chrome, Firefox) et, seulement si l'utilisateur la nomme, la corbeille. Jamais ses documents. Toujours mesurer d'abord (rien n'est supprimé), puis nettoyer si l'utilisateur est d'accord ; la place libre est mesurée avant et après. Exemples (action quoi) : « nettoie mon PC » -> mesurer | « vas-y » (après la mesure) -> nettoyer | « vide la corbeille » -> mesurer corbeille | « nettoie tout, corbeille comprise » -> mesurer tout,corbeille. N'utilise PAS cet outil pour désinstaller un logiciel (outil installer_logiciel) ni pour supprimer un fichier précis.",
-      "parametres": {
-        "action": { "type": "string", "enum": [ "mesurer", "nettoyer" ], "description": "mesurer = compter ce qui peut être libéré, sans rien supprimer (toujours en premier) ; nettoyer = supprimer, seulement après la mesure et l'accord de l'utilisateur" },
-        "quoi": { "type": "string", "description": "vide par défaut (temporaires + caches) ; « corbeille » ou « tout,corbeille » seulement si l'utilisateur parle de la corbeille ; « temp » ou « caches » s'il ne veut que ça" }
-      },
-      "requis": [ "action" ],
-      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\nettoyer-pc.ps1", "{action}", "{quoi}" ],
-      "modifie_pc": true,
-      "lecture_si": "^mesurer\\b",
-      "confirmer_apres_simulation": true,
-      "accord_si": "^nettoyer\\b"
-    },
-    {
-      "nom": "mises_a_jour",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*OK\\s*:",
-      "fiche": "mises-a-jour",
-      "question_accord": "je lance la mise à jour ?",
-      "description": "Mises à jour des logiciels depuis la source officielle (winget) et état de Windows Update. Toujours lister d'abord ; mettre à jour seulement après l'accord, puis chaque logiciel est vérifié. Exemples (action quoi) : « y a-t-il des mises à jour ? » -> lister | « mets à jour Notepad++ » -> mettre-a-jour Notepad++ | « mets tout à jour » -> mettre-a-jour tout. N'utilise PAS cet outil pour installer un nouveau logiciel (installer_logiciel) ni pour mettre oOTA elle-même à jour.",
-      "parametres": {
-        "action": { "type": "string", "enum": [ "lister", "mettre-a-jour" ], "description": "lister = voir ce qui a une nouvelle version (rien n'est installé) ; mettre-a-jour = installer la nouvelle version, après l'accord de l'utilisateur" },
-        "quoi": { "type": "string", "description": "pour mettre-a-jour : l'id winget ou le nom du logiciel (ex. Notepad++.Notepad++, 7-Zip), ou « tout » ; vide pour lister" }
-      },
-      "requis": [ "action" ],
-      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\mises-a-jour.ps1", "{action}", "{quoi}" ],
-      "modifie_pc": true,
-      "lecture_si": "^lister\\b",
-      "accord_si": "^mettre-a-jour\\b"
-    },
-    {
-      "nom": "convertir_fichier",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*FAIT\\s*:",
-      "fiche": "convertir-fichier",
-      "description": "Convertit un fichier en un NOUVEAU fichier à côté (l'original ne change pas) : Word, texte ou image -> PDF ; image -> autre format ou autre taille ; plusieurs PDF ou images -> un seul PDF ; garder certaines pages d'un PDF. Le fichier peut être nommé simplement (« mon CV ») : il est cherché sur le Bureau, dans Documents, Téléchargements et Images. Exemples (action fichier option taille) : « convertis mon CV en PDF » -> pdf « CV » | « mets photo.png en jpg » -> image « photo.png » jpg | « réduis la photo vacances.jpg à 800 pixels de large » -> image « vacances.jpg » jpg 800 | « réduis l'image logo.png de moitié » -> image « logo.png » png 50% | « fusionne facture1.pdf et facture2.pdf » -> fusionner « facture1.pdf;facture2.pdf » | « garde les pages 2 à 4 de rapport.pdf » -> decouper « rapport.pdf » 2-4 | « sépare toutes les pages de contrat.pdf » -> decouper « contrat.pdf ». N'utilise PAS cet outil pour écrire un nouveau texte ni pour mettre TA réponse dans un Word.",
-      "parametres": {
-        "action": { "type": "string", "enum": [ "pdf", "image", "fusionner", "decouper" ], "description": "pdf = vers PDF ; image = changer le format ou la taille d'une image ; fusionner = plusieurs fichiers en un PDF ; decouper = garder des pages d'un PDF ou séparer chaque page" },
-        "fichier": { "type": "string", "description": "le nom ou le chemin du fichier, recopié de la demande (ex. CV, C:\\Users\\<utilisateur>\\Desktop\\photo.png) ; pour fusionner : les fichiers dans l'ordre, séparés par ;" },
-        "option": { "type": "string", "description": "image : le format voulu (jpg, png, webp, pdf…) ; decouper : les pages (ex. 1-3,5), vide pour une par page ; sinon vide" },
-        "taille": { "type": "string", "description": "image seulement, si la demande parle de taille : largeur en pixels (800), pourcentage (50%) ou largeur x hauteur (800x600) ; sinon vide" }
-      },
-      "requis": [ "action", "fichier" ],
-      "commande": [ "python", "-E", "-P", "{projet}\\outils\\convertir-fichier.py", "{action}", "{fichier}", "{option}", "{taille}" ],
-      "modifie_pc": true
-    },
-    {
-      "nom": "fichiers_en_masse",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*FAIT\\s*:",
-      "fiche": "fichiers-en-masse",
-      "question_accord": "je le fais ?",
-      "description": "Plusieurs fichiers d'un coup : renommer par lot, déplacer, compresser en zip, décompresser un zip. Renommer et déplacer : toujours montrer le PLAN d'abord (rien ne bouge), puis faire exactement ce plan si l'utilisateur est d'accord ; « annule » remet comme avant. Rien n'est jamais écrasé. Exemples (action operation source filtre cible) : « renomme les photos de Images en Vacances 2024 » -> plan renommer Images photos « Vacances 2024 » | « remplace IMG_ par Photo_ dans les noms de mes images » -> plan renommer Images tout « remplacer:IMG_=>Photo_ » | « déplace les PDF de Téléchargements dans Documents\\Factures » -> plan deplacer Téléchargements pdf « Documents\\Factures » | « vas-y » (après un plan) -> faire, mêmes paramètres | « compresse le dossier Factures » -> faire compresser « Documents\\Factures » | « dézippe le dernier zip » -> faire decompresser « dernier » | « annule » -> annuler. N'utilise PAS cet outil pour trier des photos par date et lieu (outil ranger_photos) ni pour supprimer.",
-      "parametres": {
-        "action": { "type": "string", "enum": [ "plan", "faire", "annuler" ], "description": "plan = montrer ce qui va changer sans rien faire (toujours d'abord pour renommer et déplacer) ; faire = le faire (après le plan et l'accord ; directement pour compresser / décompresser) ; annuler = remettre comme avant le dernier renommage ou déplacement" },
-        "operation": { "type": "string", "enum": [ "renommer", "deplacer", "compresser", "decompresser" ], "description": "ce qu'il faut faire aux fichiers (vide pour annuler)" },
-        "source": { "type": "string", "description": "le dossier (Images, Téléchargements, Documents, Bureau, Documents\\Factures ou un chemin complet), recopié depuis la demande ; pour décompresser : le nom ou le chemin du zip" },
-        "filtre": { "type": "string", "description": "quels fichiers : photos, videos, documents, pdf, jpg, un mot du nom (ex. facture), ou tout ; vide = tout" },
-        "cible": { "type": "string", "description": "renommer : le nouveau nom (« Vacances 2024 » donne Vacances 2024 - 001…), ou remplacer:AVANT=>APRÈS, date, prefixe:X, suffixe:X ; déplacer : le dossier de destination ; compresser : le nom du zip (vide = nom du dossier) ; décompresser : vide" }
-      },
-      "requis": [ "action" ],
-      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\fichiers-en-masse.ps1", "{action}", "{operation}", "source={source}", "filtre={filtre}", "cible={cible}" ],
-      "modifie_pc": true,
-      "lecture_si": "^plan\\b",
-      "confirmer_apres_simulation": true,
-      "accord_si": "^(faire (renommer|deplacer)|annuler)\\b"
-    },
-    {
-      "nom": "imprimante",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*(ENVOYÉ|FAIT)\\s*:",
-      "fiche": "imprimante",
-      "question_accord": "je vide la file d'attente ?",
-      "description": "Imprimante : voir les imprimantes et les documents en attente, imprimer un fichier (PDF, Word, texte, image ; aucune fenêtre), ou débloquer une file d'attente coincée. Exemples (action fichier imprimante copies) : « imprime facture.pdf » -> imprimer « facture.pdf » | « imprime mon CV en 2 exemplaires » -> imprimer « CV » « » 2 | « imprime le contrat en PDF » -> imprimer « contrat » pdf | « mon imprimante ne marche pas » -> etat | « l'impression est bloquée » -> debloquer. N'utilise PAS cet outil pour une capture d'écran (« imprime écran »).",
-      "parametres": {
-        "action": { "type": "string", "enum": [ "etat", "imprimer", "debloquer" ], "description": "etat = voir les imprimantes et la file d'attente (rien ne change) ; imprimer = imprimer un fichier ; debloquer = supprimer les documents coincés (après l'accord)" },
-        "fichier": { "type": "string", "description": "imprimer : le nom ou le chemin du fichier, recopié de la demande ; sinon vide" },
-        "imprimante": { "type": "string", "description": "le nom de l'imprimante si l'utilisateur en nomme une (ex. HP, pdf) ; vide = celle par défaut" },
-        "copies": { "type": "string", "description": "le nombre d'exemplaires s'il est demandé (ex. 2) ; sinon vide" }
-      },
-      "requis": [ "action" ],
-      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\imprimante.ps1", "{action}", "fichier={fichier}", "imprimante={imprimante}", "copies={copies}" ],
-      "modifie_pc": true,
-      "lecture_si": "^etat\\b",
-      "accord_si": "^debloquer\\b"
-    },
-    {
-      "nom": "sauvegarder",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*FAIT\\s*:",
-      "fiche": "sauvegarder-mes-dossiers",
-      "question_accord": "je lance la sauvegarde ?",
-      "description": "Sauvegarde les dossiers de l'utilisateur (Documents, Images, Bureau ; Vidéos, Musique, Téléchargements s'il les nomme) sur une clé USB ou un disque externe, ou crée un point de restauration Windows. Toujours le PLAN d'abord (disque trouvé, tailles, place libre), puis la copie après l'accord ; une 2e sauvegarde ne copie que ce qui a changé ; rien n'est supprimé sur le disque de sauvegarde. Exemples (action dossiers vers) : « sauvegarde mes documents » -> plan documents | « sauvegarde mes photos et mon bureau sur la clé E: » -> plan images,bureau E: | « vas-y » (après le plan) -> sauvegarder, mêmes paramètres | « crée un point de restauration » -> point-restauration. N'utilise PAS cet outil pour enregistrer un document ou une réponse dans un fichier.",
-      "parametres": {
-        "action": { "type": "string", "enum": [ "plan", "sauvegarder", "point-restauration" ], "description": "plan = montrer ce qui sera copié et où (rien n'est copié, toujours d'abord) ; sauvegarder = copier, après l'accord ; point-restauration = point de restauration Windows (permission administrateur)" },
-        "dossiers": { "type": "string", "description": "les dossiers nommés, séparés par des virgules : documents, images, bureau, videos, musique, telechargements, ou tout ; vide = documents, images, bureau" },
-        "vers": { "type": "string", "description": "la lettre du disque si l'utilisateur la donne (ex. E:) ; vide = oOTA trouve la clé ou le disque branché" }
-      },
-      "requis": [ "action" ],
-      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\sauvegarder.ps1", "{action}", "dossiers={dossiers}", "vers={vers}" ],
-      "modifie_pc": true,
-      "lecture_si": "^plan\\b",
-      "confirmer_apres_simulation": true,
-      "accord_si": "^(sauvegarder|point-restauration)\\b",
-      "admin_si": "^point-restauration"
-    },
-    {
-      "nom": "reparer_windows",
-      "verdict": true,
-      "verdict_ok": "(?m)^\\s*FAIT\\s*:",
-      "fiche": "reparer-windows",
-      "question_accord": "je lance la réparation ?",
-      "description": "Répare Windows : DIAGNOSTIC d'abord (services importants arrêtés, réseau, erreurs graves, redémarrage en attente ; rien ne change), puis la réparation proposée, après l'accord (permission administrateur). Exemples (action nom) : « mon PC a un problème, regarde » -> diagnostic | « répare Windows » -> diagnostic | « internet ne marche plus, répare » -> reparer-reseau | « relance le service d'impression » -> relancer-service Spooler | « répare les fichiers système » -> reparer-systeme | « lance sfc » -> reparer-systeme. N'utilise PAS cet outil pour couper ou rallumer le Wi-Fi (parametres_windows), pour la lenteur, ni pour la santé du disque (sante_disque).",
-      "parametres": {
-        "action": { "type": "string", "enum": [ "diagnostic", "reparer-reseau", "relancer-service", "reparer-systeme" ], "description": "diagnostic = chercher les problèmes, rien ne change (toujours d'abord si la panne n'est pas précise) ; reparer-reseau = Internet ne marche pas ; relancer-service = redémarrer un service arrêté ; reparer-systeme = sfc puis DISM (10 à 40 min)" },
-        "nom": { "type": "string", "description": "relancer-service : le nom du service (ex. Spooler, Audiosrv) ; sinon vide" }
-      },
-      "requis": [ "action" ],
-      "commande": [ "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "{projet}\\outils\\reparer-windows.ps1", "{action}", "{nom}" ],
-      "modifie_pc": true,
-      "lecture_si": "^diagnostic\\b",
-      "accord_si": "^(reparer|relancer)",
-      "admin_si": "^(reparer-systeme|relancer-service)"
-    }
-  ]
+    "_aide":  "Outils sûrs qu\u0027oOTA lance LUI-MÊME (sans Goose) quand une demande d\u0027action correspond. Seuls ces outils peuvent être lancés ainsi. fiche = fiche de procédure correspondante (même nom que dans ~\\.agents\\skills). commande = programme + arguments ; {fiches} = dossier des fiches, {projet} = dossier d\u0027oOTA, {nom_du_parametre} = valeur choisie par le modèle (un argument vide est retiré). modifie_pc = true : oOTA affiche ce qu\u0027il va faire avant de le faire. lecture_si = expression : si les arguments la vérifient, c\u0027est une simple lecture. Si l\u0027outil échoue, la demande repart chez Goose avec la fiche.",
+    "outils":  [
+                   {
+                       "nom":  "parametres_windows",
+                       "verdict":  true,
+                       "fiche":  "parametres-windows",
+                       "description":  "Change ou lit UN réglage de Windows, puis montre « Avant -\u003e Après ». Exemples (action valeur) : luminosite 40 | volume +10 | volume 50 | muet on | theme sombre | bluetooth off | wifi etat | mode-avion on | veille 0 | ecran-extinction 5 | notifications off | barre-alignement gauche | souris-vitesse 15 | demarrage liste | webcam off | ouvrir \"éclairage nocturne\" | etat. « Ouvre les paramètres de X » ou « ouvre la page X » = action ouvrir avec valeur X (ex. ouvrir bluetooth), jamais etat. N\u0027utilise PAS cet outil pour installer un logiciel, ni pour la mise en veille toute la nuit (outil mise_en_veille).",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "description":  "le nom exact du réglage, choisi dans la liste. Ex. « baisse le son » -\u003e volume ; « mode sombre » -\u003e theme ; « coupe le wifi » -\u003e wifi ; « point d\u0027accès mobile, partage de connexion pour le téléphone » -\u003e point-acces.",
+                                                         "enum":  [
+                                                                      "luminosite",
+                                                                      "volume",
+                                                                      "muet",
+                                                                      "ecran-extinction",
+                                                                      "veille",
+                                                                      "mode-alimentation",
+                                                                      "notifications",
+                                                                      "presse-papiers",
+                                                                      "bluetooth",
+                                                                      "souris-vitesse",
+                                                                      "souris-boutons",
+                                                                      "molette-lignes",
+                                                                      "imprimante",
+                                                                      "wifi",
+                                                                      "mode-avion",
+                                                                      "wifi-reseaux",
+                                                                      "wifi-connecter",
+                                                                      "wifi-deconnecter",
+                                                                      "point-acces",
+                                                                      "theme",
+                                                                      "transparence",
+                                                                      "fond-ecran",
+                                                                      "barre-alignement",
+                                                                      "barre-recherche",
+                                                                      "widgets",
+                                                                      "vue-taches",
+                                                                      "secondes-horloge",
+                                                                      "icones-bureau",
+                                                                      "extensions",
+                                                                      "fichiers-caches",
+                                                                      "redemarrer-explorateur",
+                                                                      "demarrage",
+                                                                      "fuseau",
+                                                                      "format-regional",
+                                                                      "mode-jeu",
+                                                                      "localisation",
+                                                                      "webcam",
+                                                                      "micro",
+                                                                      "ouvrir",
+                                                                      "etat",
+                                                                      "liste"
+                                                                  ]
+                                                     },
+                                          "valeur":  {
+                                                         "type":  "string",
+                                                         "description":  "la valeur, sans phrase : on | off | etat | un nombre (40) | +10 | -10 | sombre | clair | gauche | centre | liste | le nom de la page pour ouvrir. Ex. « monte le son de 10 » -\u003e +10 ; « luminosité à 40 % » -\u003e 40 ; « affiche les extensions des fichiers » -\u003e on ; « le wifi est-il activé ? » -\u003e etat. Laisse vide si action vaut etat ou liste."
+                                                     }
+                                      },
+                       "requis":  [
+                                      "action"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{fiches}\\parametres-windows\\parametres.ps1",
+                                        "{action}",
+                                        "{valeur}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^(etat|liste|wifi-reseaux)\\b|\\b(etat|liste)$"
+                   },
+                   {
+                       "nom":  "lister_jeux_installes",
+                       "fiche":  "lister-jeux-installes",
+                       "description":  "Liste les jeux installés sur le PC (Steam, Epic Games, Xbox) et donne le total. Pas pour les autres logiciels (outil installer_logiciel, opération Verifier).",
+                       "parametres":  {
+
+                                      },
+                       "requis":  [
+
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{fiches}\\lister-jeux-installes\\jeux.ps1"
+                                    ],
+                       "modifie_pc":  false
+                   },
+                   {
+                       "nom":  "installer_logiciel",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*(OK\\s*:|TERMINÉ : installé|INSTALLÉ)",
+                       "fiche":  "installer-logiciel-verifie",
+                       "description":  "Installe, vérifie ou désinstalle un logiciel depuis la source officielle (winget, empreinte SHA256 vérifiée). Appels dans cet ordre : 1) Rechercher \"vlc\" -\u003e donne l\u0027identifiant (ex. VideoLAN.VLC) ; 2) Verifier \"VideoLAN.VLC\" ; 3) Installer \"VideoLAN.VLC\" ; 4) Etat. Pour savoir si un logiciel est DÉJÀ installé : Rechercher puis Verifier, jamais Etat. N\u0027utilise PAS cet outil pour les jeux (outil lister_jeux_installes) ni pour un réglage Windows.",
+                       "parametres":  {
+                                          "operation":  {
+                                                            "type":  "string",
+                                                            "enum":  [
+                                                                         "Rechercher",
+                                                                         "Verifier",
+                                                                         "Installer",
+                                                                         "Etat",
+                                                                         "Desinstaller"
+                                                                     ],
+                                                            "description":  "Rechercher = trouver l\u0027identifiant ; Verifier = est-il déjà installé ? ; Installer = installer l\u0027identifiant trouvé ; Etat = SEULEMENT pour suivre une installation que tu viens de lancer ; Desinstaller = enlever un logiciel"
+                                                        },
+                                          "nom":  {
+                                                      "type":  "string",
+                                                      "description":  "Rechercher : le nom simple (ex. vlc, firefox). Verifier / Installer / Desinstaller : l\u0027identifiant donné par Rechercher (ex. VideoLAN.VLC, Mozilla.Firefox). Etat : vide."
+                                                  }
+                                      },
+                       "requis":  [
+                                      "operation"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{fiches}\\installer-logiciel-verifie\\installer.ps1",
+                                        "-{operation}",
+                                        "{nom}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^-(Rechercher|Verifier|Etat)\\b",
+                       "accord_si":  "^-Desinstaller\\b",
+                       "question_accord":  "je le désinstalle ?",
+                       "phrase_accord":  "désinstaller {nom} (ses réglages ne reviendront pas)",
+                       "attendre_tant_que":  "EN COURS",
+                       "suivre_si":  "lancée en arrière-plan",
+                       "suivre_avec":  {
+                                           "operation":  "Etat",
+                                           "nom":  ""
+                                       },
+                       "attente_s":  20,
+                       "attente_max_s":  900
+                   },
+                   {
+                       "nom":  "mise_en_veille",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*OK\\s*:",
+                       "fiche":  "mise-en-veille",
+                       "description":  "Empêche le PC de se mettre en veille sur secteur (pour qu\u0027il travaille toute la nuit), remet la veille comme avant, ou affiche l\u0027état. Pour régler seulement l\u0027extinction de l\u0027écran, utilise parametres_windows.",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "desactiver",
+                                                                      "reactiver",
+                                                                      "verifier"
+                                                                  ],
+                                                         "description":  "desactiver = le PC ne se met plus en veille ; reactiver = remettre la veille d\u0027origine ; verifier = afficher l\u0027état sans rien changer. Ex. « laisse le PC allumé cette nuit » -\u003e desactiver."
+                                                     }
+                                      },
+                       "requis":  [
+                                      "action"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{fiches}\\mise-en-veille\\veille.ps1",
+                                        "{action}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^verifier$"
+                   },
+                   {
+                       "nom":  "taille_projet_ia",
+                       "fiche":  "taille-projet-ia",
+                       "description":  "Mesure la place que prend le projet d\u0027IA locale (Ollama, modèles, Goose, oOTA) sur le disque C: et la place libre (1 à 2 min). Seulement pour la taille du projet d\u0027IA, pas pour un autre dossier.",
+                       "parametres":  {
+
+                                      },
+                       "requis":  [
+
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{fiches}\\taille-projet-ia\\taille.ps1"
+                                    ],
+                       "modifie_pc":  false
+                   },
+                   {
+                       "nom":  "chercher_documents",
+                       "fiche":  "chercher-documents",
+                       "description":  "Retrouve un document de l\u0027utilisateur d\u0027après son sujet (Bureau, Documents, Téléchargements : txt, md, csv, docx, pdf). N\u0027utilise PAS cet outil pour chercher sur Internet.",
+                       "parametres":  {
+                                          "requete":  {
+                                                          "type":  "string",
+                                                          "description":  "2 à 5 mots-clés du sujet, sans phrase. Ex. « retrouve mon contrat d\u0027assurance auto » -\u003e contrat assurance voiture"
+                                                      }
+                                      },
+                       "requis":  [
+                                      "requete"
+                                  ],
+                       "commande":  [
+                                        "python",
+                                        "-I",
+                                        "{projet}\\amelioration\\connaissances.py",
+                                        "chercher",
+                                        "{requete}"
+                                    ],
+                       "modifie_pc":  false
+                   },
+                   {
+                       "nom":  "ouvrir_sur_pc",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*OUVERT\\s*:",
+                       "fiche":  "ouvrir-programme-ou-parametre",
+                       "description":  "OUVRE un programme, une application, un dossier, une page des Paramètres Windows ou un panneau (gestionnaire des tâches…) trouvé dans la carte du PC. Ouvrir ne modifie rien. Exemples (demande -\u003e quoi) : « ouvre la calculatrice » -\u003e calculatrice | « lance VLC » -\u003e vlc | « ouvre mes téléchargements » -\u003e téléchargements | « ouvre le gestionnaire des tâches » -\u003e gestionnaire des tâches | « ouvre Windows Update » -\u003e windows update. N\u0027utilise PAS cet outil pour CHANGER un réglage (outil parametres_windows), ni pour installer un logiciel, ni pour ouvrir un fichier précis.",
+                       "parametres":  {
+                                          "quoi":  {
+                                                       "type":  "string",
+                                                       "description":  "le nom de ce qu\u0027il faut ouvrir, 1 à 4 mots, sans verbe. Ex. « tu peux me lancer Steam stp » -\u003e steam ; « ouvre les réglages du son » -\u003e réglages du son"
+                                                   }
+                                      },
+                       "requis":  [
+                                      "quoi"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\trouver-sur-pc.ps1",
+                                        "{quoi}",
+                                        "-Ouvrir"
+                                    ],
+                       "modifie_pc":  true,
+                       "ouvre_seulement":  true,
+                       "contraire_si":  "(?i)^(?:(?!\\b(ouvr|lance|d[eé]marr|relance)).)*\\b(ferme[rsz]?|fermes|quitte[rsz]?|arr[eê]te[rsz]?|tue[rsz]?|stoppe[rsz]?|kill)\\b"
+                   },
+                   {
+                       "nom":  "fermer_programme",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*FERMÉ\\s*:",
+                       "fiche":  "fermer-programme",
+                       "description":  "FERME un programme ouvert par son nom (fautes de frappe tolérées), comme un clic sur la croix, puis vérifie qu\u0027il ne tourne plus ; ou liste les programmes ouverts. Refuse les programmes dont Windows a besoin. Exemples (action nom) : « ferme Firefox » -\u003e fermer firefox | « quitte le navigateur ferfox » -\u003e fermer ferfox | « ferme Word » -\u003e fermer word | « quels programmes sont ouverts ? » -\u003e liste. N\u0027utilise PAS cet outil pour éteindre le PC, couper le son ou arrêter un téléchargement.",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "fermer",
+                                                                      "liste"
+                                                                  ],
+                                                         "description":  "fermer = fermer le programme nommé ; liste = voir les programmes ouverts sans rien fermer"
+                                                     },
+                                          "nom":  {
+                                                      "type":  "string",
+                                                      "description":  "le nom du programme, 1 ou 2 mots, tel que l\u0027utilisateur l\u0027a écrit, sans verbe. Ex. « tu peux fermer le navigateur Firefox stp » -\u003e firefox ; « quitte steam » -\u003e steam. Vide pour liste."
+                                                  }
+                                      },
+                       "requis":  [
+                                      "action"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{fiches}\\fermer-programme\\fermer.ps1",
+                                        "{action}",
+                                        "{nom}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^liste",
+                       "contraire_si":  "(?i)\\b(ouvr\\w*|lance[rsz]?|d[eé]marre[rsz]?|relance[rsz]?)\\b"
+                   },
+                   {
+                       "nom":  "site_local",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*(LANCÉ ET VÉRIFIÉ|ARRÊTÉ\\s*:|DÉJÀ EN MARCHE)",
+                       "fiche":  "site-local",
+                       "description":  "Lance, relance, arrête un site web local DÉJÀ installé (un projet du dossier Projets, comme oOTA-v2) ou dit s\u0027il marche : base de données, serveur, puis page et ressources testées, puis ouverture dans le navigateur. Exemples (action projet) : « lance mon site oota-v2 » -\u003e lancer oota-v2 | « le site ne répond plus, relance-le » -\u003e lancer oota-v2 | « est-ce que mon site marche ? » -\u003e etat oota-v2 | « arrête mon site » -\u003e arreter oota-v2. N\u0027utilise PAS cet outil pour installer ou réparer un projet (fiche installer-un-projet), ni pour un site d\u0027Internet.",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "etat",
+                                                                      "lancer",
+                                                                      "arreter"
+                                                                  ],
+                                                         "description":  "etat = dire s\u0027il marche, sans rien changer ; lancer = le lancer (ou le relancer s\u0027il répond mal) ; arreter = l\u0027arrêter"
+                                                     },
+                                          "nom":  {
+                                                      "type":  "string",
+                                                      "description":  "le nom du projet tel que l\u0027utilisateur l\u0027écrit (ex. oota-v2) ; vide s\u0027il dit seulement « mon site »"
+                                                  }
+                                      },
+                       "requis":  [
+                                      "action"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\site-local.ps1",
+                                        "{action}",
+                                        "{nom}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^etat\\b"
+                   },
+                   {
+                       "nom":  "rappels",
+                       "reponse_verdict":  true,
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*(C\u0027est noté \\(vérifié|Supprimé \\(vérifié)",
+                       "fiche":  "rappels",
+                       "description":  "Crée, liste ou supprime un RAPPEL (une fenêtre s\u0027affiche à l\u0027heure dite, même si oOTA est fermée) ou une TÂCHE RÉGULIÈRE (oOTA répond à une demande à l\u0027heure dite et affiche sa réponse). Recopie l\u0027expression de temps telle quelle, sans la calculer. Exemples (action texte quand type) : « rappelle-moi d\u0027appeler le garage demain à 9h » -\u003e ajouter « appeler le garage » « demain à 9h » rappel | « dans 20 minutes, rappelle-moi de sortir le gâteau » -\u003e ajouter « sortir le gâteau » « dans 20 minutes » rappel | « tous les matins à 8h, dis-moi la météo à Lyon » -\u003e ajouter « quel temps fait-il à Lyon aujourd\u0027hui ? » « tous les jours à 8h » demande | « quels sont mes rappels ? » -\u003e liste | « supprime le rappel 2 » -\u003e supprimer « 2 » | « annule ce rappel » (juste après en avoir créé un) -\u003e supprimer « dernier » | « enlève le rappel du linge » -\u003e supprimer « linge ». N\u0027utilise PAS cet outil pour une alarme du téléphone ni pour un rendez-vous dans un agenda en ligne.",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "ajouter",
+                                                                      "liste",
+                                                                      "supprimer"
+                                                                  ],
+                                                         "description":  "ajouter = créer un rappel ou une tâche régulière ; liste = voir ceux qui existent ; supprimer = en enlever un"
+                                                     },
+                                          "texte":  {
+                                                        "type":  "string",
+                                                        "description":  "ajouter : ce dont il faut se souvenir, sans l\u0027heure (ex. appeler le garage), ou pour une tâche régulière la demande à faire à oOTA ; supprimer : le numéro du rappel, ou ses mots (sortir le linge), ou dernier pour celui qu\u0027on vient de créer ; liste : vide"
+                                                    },
+                                          "quand":  {
+                                                        "type":  "string",
+                                                        "description":  "ajouter : l\u0027expression de temps recopiée de la demande, sans la calculer (ex. demain à 9h, dans 20 minutes, tous les lundis à 8h, toutes les 2 heures) ; sinon vide"
+                                                    },
+                                          "type":  {
+                                                       "type":  "string",
+                                                       "enum":  [
+                                                                    "rappel",
+                                                                    "demande"
+                                                                ],
+                                                       "description":  "rappel = afficher le texte ; demande = oOTA fait la demande et affiche sa réponse (météo, état du PC…). Par défaut rappel"
+                                                   }
+                                      },
+                       "requis":  [
+                                      "action"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\rappels.ps1",
+                                        "{action}",
+                                        "{texte}",
+                                        "{quand}",
+                                        "{type}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^liste\\b"
+                   },
+                   {
+                       "nom":  "ranger_photos",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*FAIT\\s*:",
+                       "fiche":  "ranger-photos",
+                       "description":  "Trie des photos et vidéos dans une COPIE rangée par année, mois, contexte (nom du dossier d\u0027origine) et lieu (GPS des photos), sépare les images d\u0027Internet et copie les doublons une seule fois. L\u0027original n\u0027est jamais modifié. Toujours simuler d\u0027abord, puis copier si l\u0027utilisateur est d\u0027accord. Exemples (action dossier) : « trie mes photos du dossier C:\\Photos » -\u003e simuler C:\\Photos | « vas-y range-les » (après une simulation) -\u003e copier C:\\Photos | « organise mes images » -\u003e simuler mes images. N\u0027utilise PAS cet outil pour ranger d\u0027autres fichiers (documents, téléchargements) ni pour chercher des doublons sans trier (fiche trier-dossier-doublons).",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "simuler",
+                                                                      "copier"
+                                                                  ],
+                                                         "description":  "simuler = montrer le plan sans rien copier (toujours en premier) ; copier = faire la copie triée, seulement après une simulation et l\u0027accord de l\u0027utilisateur"
+                                                     },
+                                          "dossier":  {
+                                                          "type":  "string",
+                                                          "description":  "le chemin complet du dossier de photos donné par l\u0027utilisateur (ex. C:\\<ancien-PC>\\photos), ou « mes images » pour le dossier Images de Windows"
+                                                      },
+                                          "vers":  {
+                                                       "type":  "string",
+                                                       "description":  "seulement si l\u0027utilisateur choisit où mettre la copie triée : chemin complet ; sinon vide (copie à côté : « \u003cdossier\u003e - TRIÉES »)"
+                                                   }
+                                      },
+                       "requis":  [
+                                      "action",
+                                      "dossier"
+                                  ],
+                       "commande":  [
+                                        "python",
+                                        "-E",
+                                        "-P",
+                                        "{projet}\\outils\\ranger-photos.py",
+                                        "{action}",
+                                        "{dossier}",
+                                        "{vers}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^simuler\\b",
+                       "confirmer_apres_simulation":  true
+                   },
+                   {
+                       "nom":  "localiser",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*(OUVERT|RETENU)\\b",
+                       "fiche":  "localiser",
+                       "description":  "Trouve OÙ est quelque chose : un dossier, un fichier, un projet, un programme, ou un site / un lien sur Internet. Cherche partout (carnet des lieux déjà connus, index Windows, tout le disque même C:\\<ancien-PC>, carte du PC, Internet), tolère les fautes de frappe, et RETIENT le résultat pour la prochaine fois. Exemples (demande -\u003e quoi, action) : « où sont mes jeux du serpent dans programmation ? » -\u003e jeux serpent programmation, trouver | « va dans mon dossier factures » -\u003e factures, ouvrir | « ouvre le site de la CAF » -\u003e site caf, ouvrir | « donne-moi le lien de mon cours d\u0027élocution » -\u003e cours élocution, trouver. Ne demande JAMAIS le chemin à l\u0027utilisateur : appelle cet outil, puis un autre mot s\u0027il ne trouve rien.",
+                       "parametres":  {
+                                          "quoi":  {
+                                                       "type":  "string",
+                                                       "description":  "1 à 5 mots : le nom de la chose cherchée et l\u0027endroit s\u0027il est cité, sans verbe. Ajoute « site » si c\u0027est sur Internet. Ex. « tu peux aller dans le dossier de mon projet oOTA » -\u003e projet oOTA"
+                                                   },
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "trouver",
+                                                                      "ouvrir"
+                                                                  ],
+                                                         "description":  "trouver = donner l\u0027emplacement ; ouvrir = l\u0027ouvrir aussi (« va dans », « ouvre », « montre-moi »)"
+                                                     }
+                                      },
+                       "requis":  [
+                                      "quoi",
+                                      "action"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\localiser.ps1",
+                                        "-Quoi",
+                                        "{quoi}",
+                                        "-Action",
+                                        "{action}"
+                                    ],
+                       "modifie_pc":  true,
+                       "ouvre_seulement":  true,
+                       "lecture_si":  "trouver$",
+                       "contraire_si":  "(?i)^(?:(?!\\b(ouvr|lance|d[eé]marr|relance)).)*\\b(ferme[rsz]?|fermes|quitte[rsz]?|arr[eê]te[rsz]?|tue[rsz]?|stoppe[rsz]?|kill)\\b"
+                   },
+                   {
+                       "nom":  "chercher_sur_pc",
+                       "fiche":  "connaitre-ma-machine",
+                       "description":  "Cherche dans la carte du PC (lecture seule) : les logiciels installés par catégorie (retouche photo, vidéo, bureautique, jeux, développement…), un programme précis, le matériel, les dossiers et leur taille, les programmes au démarrage, les tâches planifiées (qui les a créées, quand elles se lancent), l\u0027application par défaut d\u0027un type de fichier. Exemples (demande -\u003e quoi) : « quels logiciels j\u0027ai pour retoucher des photos ? » -\u003e retoucher photos | « est-ce que j\u0027ai un logiciel de montage vidéo ? » -\u003e montage vidéo | « qu\u0027est-ce qui se lance au démarrage ? » -\u003e démarrage | « quel programme ouvre les PDF ? » -\u003e par défaut pdf. N\u0027utilise PAS cet outil pour ouvrir quelque chose (outil ouvrir_sur_pc).",
+                       "parametres":  {
+                                          "quoi":  {
+                                                       "type":  "string",
+                                                       "description":  "1 à 4 mots-clés du sujet, sans phrase, en gardant les mots de l\u0027utilisateur (son sujet, pas un sujet voisin). Ex. « j\u0027ai quoi comme logiciel pour dessiner ? » -\u003e dessin ; « mes tâches planifiées ? » -\u003e tâches planifiées"
+                                                   }
+                                      },
+                       "requis":  [
+                                      "quoi"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\trouver-sur-pc.ps1",
+                                        "{quoi}"
+                                    ],
+                       "modifie_pc":  false
+                   },
+                   {
+                       "nom":  "verifier_code",
+                       "fiche":  "verifier-code",
+                       "description":  "Vérifie la syntaxe d\u0027un fichier de code (.ps1, .py, .js, .json, .html) SANS l\u0027exécuter, et donne les lignes en erreur. Lecture seule. Exemple : « vérifie C:\\scripts\\test.ps1 » -\u003e fichier C:\\scripts\\test.ps1. Pas pour trouver où est un fichier (outil localiser).",
+                       "parametres":  {
+                                          "fichier":  {
+                                                          "type":  "string",
+                                                          "description":  "Chemin complet du fichier, recopié exactement depuis la demande (ex. C:\\Users\\<utilisateur>\\Desktop\\jeu.html)"
+                                                      }
+                                      },
+                       "requis":  [
+                                      "fichier"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\verifier-code.ps1",
+                                        "-Fichier",
+                                        "{fichier}"
+                                    ],
+                       "modifie_pc":  false
+                   },
+                   {
+                       "nom":  "mesurer_fichiers",
+                       "fiche":  "mesurer-fichiers",
+                       "reponse_code":  true,
+                       "description":  "Répond EXACTEMENT à une question chiffrée sur des fichiers d\u0027un dossier : combien, le plus gros, le plus récent, le plus ancien, la taille totale, la liste, ou QUEL FICHIER CONTIENT un mot (le programme lit les fichiers). Lecture seule. Exemples (demande -\u003e paramètres) : « combien de fichiers .md directement dans le projet oOTA ? » -\u003e dossier « projet oOTA », filtre « *.md », operation compter, sous_dossiers non | « le plus gros fichier de mes téléchargements » -\u003e dossier « Téléchargements », filtre tout, operation plus-gros, sous_dossiers non | « combien de photos dans mes images ? » -\u003e dossier « Images », filtre photos, operation compter, sous_dossiers oui | « taille du dossier Vidéos » -\u003e dossier « Vidéos », filtre tout, operation taille, sous_dossiers oui | « les fichiers les plus volumineux de mon ordinateur » -\u003e dossier « ordinateur », filtre tout, operation plus-gros, sous_dossiers oui (le programme parcourt tout le PC : un seul appel, jamais dossier par dossier). Pas pour la place libre d\u0027un disque, ni pour OUVRIR un dossier (outil localiser). | « dans quel fichier de mon dossier Factures on parle de Dupont ? » -\u003e dossier « Factures », filtre tout, operation contient, texte « Dupont », sous_dossiers oui.",
+                       "parametres":  {
+                                          "dossier":  {
+                                                          "type":  "string",
+                                                          "description":  "Nom courant (Téléchargements, Images, Bureau, Documents, Vidéos, Musique, projet oOTA), « ordinateur » pour tout le PC, ou chemin complet, recopié depuis la demande"
+                                                      },
+                                          "filtre":  {
+                                                         "type":  "string",
+                                                         "description":  "Motif comme *.md ou *.pdf, ou une catégorie : photos, videos, musiques, documents, tout"
+                                                     },
+                                          "operation":  {
+                                                            "type":  "string",
+                                                            "enum":  [
+                                                                         "compter",
+                                                                         "plus-gros",
+                                                                         "plus-recent",
+                                                                         "plus-ancien",
+                                                                         "taille",
+                                                                         "lister",
+                                                                         "dossiers",
+                                                                         "contient"
+                                                                     ],
+                                                            "description":  "Ce qu\u0027il faut calculer ; lister = les fichiers ; dossiers = les sous-dossiers qu\u0027il contient (« quels dossiers il y a dans… », « y a quoi dans… ») ; contient = les fichiers qui contiennent le mot donné dans « texte » (« dans quel fichier on parle de X », « quel document mentionne X »)"
+                                                        },
+                                          "sous_dossiers":  {
+                                                                "type":  "string",
+                                                                "enum":  [
+                                                                             "oui",
+                                                                             "non"
+                                                                         ],
+                                                                "description":  "non si la demande dit « directement dans », sinon oui"
+                                                            },
+                                          "texte":  {
+                                                        "type":  "string",
+                                                        "description":  "Seulement avec operation contient : le mot ou le nom cherché dans les fichiers, recopié depuis la demande (sinon vide)"
+                                                    }
+                                      },
+                       "requis":  [
+                                      "dossier",
+                                      "filtre",
+                                      "operation",
+                                      "sous_dossiers"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\mesurer-fichiers.ps1",
+                                        "-Dossier",
+                                        "{dossier}",
+                                        "-Filtre",
+                                        "{filtre}",
+                                        "-Operation",
+                                        "{operation}",
+                                        "-SousDossiers",
+                                        "{sous_dossiers}",
+                                        "-Texte",
+                                        "{texte}"
+                                    ],
+                       "modifie_pc":  false
+                   },
+                   {
+                       "nom":  "sante_disque",
+                       "fiche":  "sante-disque",
+                       "description":  "Dit si les disques du PC sont en bonne santé : état donné par Windows, place libre, erreurs disque sérieuses des 30 derniers jours, et un VERDICT (bon / à surveiller / mauvais). Lecture seule. En mode complet : aussi la température, l\u0027usure et les erreurs de lecture (Windows demande la permission administrateur, l\u0027utilisateur clique sur Oui). Exemples : « mon SSD est-il en bonne santé ? » -\u003e mode simple | « quelle est la température de mon disque ? » -\u003e mode complet | « mon disque est-il usé ? » -\u003e mode complet. Pas pour la place prise par un dossier (outil mesurer_fichiers).",
+                       "parametres":  {
+                                          "mode":  {
+                                                       "type":  "string",
+                                                       "enum":  [
+                                                                    "simple",
+                                                                    "complet"
+                                                                ],
+                                                       "description":  "complet si la demande parle de température, d\u0027usure, de durée de vie ou d\u0027erreurs de lecture ; sinon simple"
+                                                   }
+                                      },
+                       "requis":  [
+                                      "mode"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\sante-disque.ps1",
+                                        "-Mode",
+                                        "{mode}"
+                                    ],
+                       "admin_si":  "complet",
+                       "modifie_pc":  false
+                   },
+                   {
+                       "nom":  "nettoyer_pc",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*FAIT\\s*:",
+                       "fiche":  "nettoyer-pc",
+                       "question_accord":  "je nettoie ?",
+                       "description":  "Libère de la place : fichiers temporaires de plus de 24 h, caches des navigateurs (Edge, Chrome, Firefox) et, seulement si l\u0027utilisateur la nomme, la corbeille. Jamais ses documents. Toujours mesurer d\u0027abord (rien n\u0027est supprimé), puis nettoyer si l\u0027utilisateur est d\u0027accord ; la place libre est mesurée avant et après. Exemples (action quoi) : « nettoie mon PC » -\u003e mesurer | « vas-y » (après la mesure) -\u003e nettoyer | « vide la corbeille » -\u003e mesurer corbeille | « nettoie tout, corbeille comprise » -\u003e mesurer tout,corbeille. N\u0027utilise PAS cet outil pour désinstaller un logiciel (outil installer_logiciel) ni pour supprimer un fichier précis.",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "mesurer",
+                                                                      "nettoyer"
+                                                                  ],
+                                                         "description":  "mesurer = compter ce qui peut être libéré, sans rien supprimer (toujours en premier) ; nettoyer = supprimer, seulement après la mesure et l\u0027accord de l\u0027utilisateur"
+                                                     },
+                                          "quoi":  {
+                                                       "type":  "string",
+                                                       "description":  "vide par défaut (temporaires + caches) ; « corbeille » ou « tout,corbeille » seulement si l\u0027utilisateur parle de la corbeille ; « temp » ou « caches » s\u0027il ne veut que ça"
+                                                   }
+                                      },
+                       "requis":  [
+                                      "action"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\nettoyer-pc.ps1",
+                                        "{action}",
+                                        "{quoi}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^mesurer\\b",
+                       "confirmer_apres_simulation":  true,
+                       "accord_si":  "^nettoyer\\b"
+                   },
+                   {
+                       "nom":  "mises_a_jour",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*OK\\s*:",
+                       "fiche":  "mises-a-jour",
+                       "question_accord":  "je lance la mise à jour ?",
+                       "description":  "Mises à jour des logiciels depuis la source officielle (winget) et état de Windows Update. Toujours lister d\u0027abord ; mettre à jour seulement après l\u0027accord, puis chaque logiciel est vérifié. Exemples (action quoi) : « y a-t-il des mises à jour ? » -\u003e lister | « mets à jour Notepad++ » -\u003e mettre-a-jour Notepad++ | « mets tout à jour » -\u003e mettre-a-jour tout. N\u0027utilise PAS cet outil pour installer un nouveau logiciel (installer_logiciel) ni pour mettre oOTA elle-même à jour.",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "lister",
+                                                                      "mettre-a-jour"
+                                                                  ],
+                                                         "description":  "lister = voir ce qui a une nouvelle version (rien n\u0027est installé) ; mettre-a-jour = installer la nouvelle version, après l\u0027accord de l\u0027utilisateur"
+                                                     },
+                                          "quoi":  {
+                                                       "type":  "string",
+                                                       "description":  "pour mettre-a-jour : l\u0027id winget ou le nom du logiciel (ex. Notepad++.Notepad++, 7-Zip), ou « tout » ; vide pour lister"
+                                                   }
+                                      },
+                       "requis":  [
+                                      "action"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\mises-a-jour.ps1",
+                                        "{action}",
+                                        "{quoi}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^lister\\b",
+                       "accord_si":  "^mettre-a-jour\\b"
+                   },
+                   {
+                       "nom":  "convertir_fichier",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*FAIT\\s*:",
+                       "fiche":  "convertir-fichier",
+                       "description":  "Convertit un fichier en un NOUVEAU fichier à côté (l\u0027original ne change pas) : Word, texte ou image -\u003e PDF ; image -\u003e autre format ou autre taille ; plusieurs PDF ou images -\u003e un seul PDF ; garder certaines pages d\u0027un PDF. Le fichier peut être nommé simplement (« mon CV ») : il est cherché sur le Bureau, dans Documents, Téléchargements et Images. Exemples (action fichier option taille) : « convertis mon CV en PDF » -\u003e pdf « CV » | « mets photo.png en jpg » -\u003e image « photo.png » jpg | « réduis la photo vacances.jpg à 800 pixels de large » -\u003e image « vacances.jpg » jpg 800 | « réduis l\u0027image logo.png de moitié » -\u003e image « logo.png » png 50% | « fusionne facture1.pdf et facture2.pdf » -\u003e fusionner « facture1.pdf;facture2.pdf » | « garde les pages 2 à 4 de rapport.pdf » -\u003e decouper « rapport.pdf » 2-4 | « sépare toutes les pages de contrat.pdf » -\u003e decouper « contrat.pdf ». N\u0027utilise PAS cet outil pour écrire un nouveau texte ni pour mettre TA réponse dans un Word.",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "pdf",
+                                                                      "image",
+                                                                      "fusionner",
+                                                                      "decouper"
+                                                                  ],
+                                                         "description":  "pdf = vers PDF ; image = changer le format ou la taille d\u0027une image ; fusionner = plusieurs fichiers en un PDF ; decouper = garder des pages d\u0027un PDF ou séparer chaque page"
+                                                     },
+                                          "fichier":  {
+                                                          "type":  "string",
+                                                          "description":  "le nom ou le chemin du fichier, recopié de la demande (ex. CV, C:\\Users\\<utilisateur>\\Desktop\\photo.png) ; pour fusionner : les fichiers dans l\u0027ordre, séparés par ;"
+                                                      },
+                                          "option":  {
+                                                         "type":  "string",
+                                                         "description":  "image : le format voulu (jpg, png, webp, pdf…) ; decouper : les pages (ex. 1-3,5), vide pour une par page ; sinon vide"
+                                                     },
+                                          "taille":  {
+                                                         "type":  "string",
+                                                         "description":  "image seulement, si la demande parle de taille : largeur en pixels (800), pourcentage (50%) ou largeur x hauteur (800x600) ; sinon vide"
+                                                     }
+                                      },
+                       "requis":  [
+                                      "action",
+                                      "fichier"
+                                  ],
+                       "commande":  [
+                                        "python",
+                                        "-E",
+                                        "-P",
+                                        "{projet}\\outils\\convertir-fichier.py",
+                                        "{action}",
+                                        "{fichier}",
+                                        "{option}",
+                                        "{taille}"
+                                    ],
+                       "modifie_pc":  true
+                   },
+                   {
+                       "nom":  "fichiers_en_masse",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*FAIT\\s*:",
+                       "fiche":  "fichiers-en-masse",
+                       "question_accord":  "je le fais ?",
+                       "description":  "Plusieurs fichiers d\u0027un coup : renommer par lot, déplacer, compresser en zip, décompresser un zip. Renommer et déplacer : toujours montrer le PLAN d\u0027abord (rien ne bouge), puis faire exactement ce plan si l\u0027utilisateur est d\u0027accord ; « annule » remet comme avant. Rien n\u0027est jamais écrasé. Exemples (action operation source filtre cible) : « renomme les photos de Images en Vacances 2024 » -\u003e plan renommer Images photos « Vacances 2024 » | « remplace IMG_ par Photo_ dans les noms de mes images » -\u003e plan renommer Images tout « remplacer:IMG_=\u003ePhoto_ » | « déplace les PDF de Téléchargements dans Documents\\Factures » -\u003e plan deplacer Téléchargements pdf « Documents\\Factures » | « vas-y » (après un plan) -\u003e faire, mêmes paramètres | « compresse le dossier Factures » -\u003e faire compresser « Documents\\Factures » | « dézippe le dernier zip » -\u003e faire decompresser « dernier » | « annule » -\u003e annuler. N\u0027utilise PAS cet outil pour trier des photos par date et lieu (outil ranger_photos) ni pour supprimer.",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "plan",
+                                                                      "faire",
+                                                                      "annuler"
+                                                                  ],
+                                                         "description":  "plan = montrer ce qui va changer sans rien faire (toujours d\u0027abord pour renommer et déplacer) ; faire = le faire (après le plan et l\u0027accord ; directement pour compresser / décompresser) ; annuler = remettre comme avant le dernier renommage ou déplacement"
+                                                     },
+                                          "operation":  {
+                                                            "type":  "string",
+                                                            "enum":  [
+                                                                         "renommer",
+                                                                         "deplacer",
+                                                                         "compresser",
+                                                                         "decompresser"
+                                                                     ],
+                                                            "description":  "ce qu\u0027il faut faire aux fichiers (vide pour annuler)"
+                                                        },
+                                          "source":  {
+                                                         "type":  "string",
+                                                         "description":  "le dossier (Images, Téléchargements, Documents, Bureau, Documents\\Factures ou un chemin complet), recopié depuis la demande ; pour décompresser : le nom ou le chemin du zip"
+                                                     },
+                                          "filtre":  {
+                                                         "type":  "string",
+                                                         "description":  "quels fichiers : photos, videos, documents, pdf, jpg, un mot du nom (ex. facture), ou tout ; vide = tout"
+                                                     },
+                                          "cible":  {
+                                                        "type":  "string",
+                                                        "description":  "renommer : le nouveau nom (« Vacances 2024 » donne Vacances 2024 - 001…), ou remplacer:AVANT=\u003eAPRÈS, date, prefixe:X, suffixe:X ; déplacer : le dossier de destination ; compresser : le nom du zip (vide = nom du dossier) ; décompresser : vide"
+                                                    }
+                                      },
+                       "requis":  [
+                                      "action"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\fichiers-en-masse.ps1",
+                                        "{action}",
+                                        "{operation}",
+                                        "source={source}",
+                                        "filtre={filtre}",
+                                        "cible={cible}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^plan\\b",
+                       "confirmer_apres_simulation":  true,
+                       "accord_si":  "^(faire (renommer|deplacer)|annuler)\\b"
+                   },
+                   {
+                       "nom":  "imprimante",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*(ENVOYÉ|FAIT)\\s*:",
+                       "fiche":  "imprimante",
+                       "question_accord":  "je vide la file d\u0027attente ?",
+                       "description":  "Imprimante : voir les imprimantes et les documents en attente, imprimer un fichier (PDF, Word, texte, image ; aucune fenêtre), ou débloquer une file d\u0027attente coincée. Exemples (action fichier imprimante copies) : « imprime facture.pdf » -\u003e imprimer « facture.pdf » | « imprime mon CV en 2 exemplaires » -\u003e imprimer « CV » « » 2 | « imprime le contrat en PDF » -\u003e imprimer « contrat » pdf | « mon imprimante ne marche pas » -\u003e etat | « l\u0027impression est bloquée » -\u003e debloquer. N\u0027utilise PAS cet outil pour une capture d\u0027écran (« imprime écran »).",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "etat",
+                                                                      "imprimer",
+                                                                      "debloquer"
+                                                                  ],
+                                                         "description":  "etat = voir les imprimantes et la file d\u0027attente (rien ne change) ; imprimer = imprimer un fichier ; debloquer = supprimer les documents coincés (après l\u0027accord)"
+                                                     },
+                                          "fichier":  {
+                                                          "type":  "string",
+                                                          "description":  "imprimer : le nom ou le chemin du fichier, recopié de la demande ; sinon vide"
+                                                      },
+                                          "imprimante":  {
+                                                             "type":  "string",
+                                                             "description":  "le nom de l\u0027imprimante si l\u0027utilisateur en nomme une (ex. HP, pdf) ; vide = celle par défaut"
+                                                         },
+                                          "copies":  {
+                                                         "type":  "string",
+                                                         "description":  "le nombre d\u0027exemplaires s\u0027il est demandé (ex. 2) ; sinon vide"
+                                                     }
+                                      },
+                       "requis":  [
+                                      "action"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\imprimante.ps1",
+                                        "{action}",
+                                        "fichier={fichier}",
+                                        "imprimante={imprimante}",
+                                        "copies={copies}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^etat\\b",
+                       "accord_si":  "^debloquer\\b"
+                   },
+                   {
+                       "nom":  "sauvegarder",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*FAIT\\s*:",
+                       "fiche":  "sauvegarder-mes-dossiers",
+                       "question_accord":  "je lance la sauvegarde ?",
+                       "description":  "Sauvegarde les dossiers de l\u0027utilisateur (Documents, Images, Bureau ; Vidéos, Musique, Téléchargements s\u0027il les nomme) sur une clé USB ou un disque externe, ou crée un point de restauration Windows. Toujours le PLAN d\u0027abord (disque trouvé, tailles, place libre), puis la copie après l\u0027accord ; une 2e sauvegarde ne copie que ce qui a changé ; rien n\u0027est supprimé sur le disque de sauvegarde. Exemples (action dossiers vers) : « sauvegarde mes documents » -\u003e plan documents | « sauvegarde mes photos et mon bureau sur la clé E: » -\u003e plan images,bureau E: | « vas-y » (après le plan) -\u003e sauvegarder, mêmes paramètres | « crée un point de restauration » -\u003e point-restauration. N\u0027utilise PAS cet outil pour enregistrer un document ou une réponse dans un fichier.",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "plan",
+                                                                      "sauvegarder",
+                                                                      "point-restauration"
+                                                                  ],
+                                                         "description":  "plan = montrer ce qui sera copié et où (rien n\u0027est copié, toujours d\u0027abord) ; sauvegarder = copier, après l\u0027accord ; point-restauration = point de restauration Windows (permission administrateur)"
+                                                     },
+                                          "dossiers":  {
+                                                           "type":  "string",
+                                                           "description":  "les dossiers nommés, séparés par des virgules : documents, images, bureau, videos, musique, telechargements, ou tout ; vide = documents, images, bureau"
+                                                       },
+                                          "vers":  {
+                                                       "type":  "string",
+                                                       "description":  "la lettre du disque si l\u0027utilisateur la donne (ex. E:) ; vide = oOTA trouve la clé ou le disque branché"
+                                                   }
+                                      },
+                       "requis":  [
+                                      "action"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\sauvegarder.ps1",
+                                        "{action}",
+                                        "dossiers={dossiers}",
+                                        "vers={vers}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^plan\\b",
+                       "confirmer_apres_simulation":  true,
+                       "accord_si":  "^(sauvegarder|point-restauration)\\b",
+                       "admin_si":  "^point-restauration"
+                   },
+                   {
+                       "nom":  "reparer_windows",
+                       "verdict":  true,
+                       "verdict_ok":  "(?m)^\\s*FAIT\\s*:",
+                       "fiche":  "reparer-windows",
+                       "question_accord":  "je lance la réparation ?",
+                       "description":  "Répare Windows : DIAGNOSTIC d\u0027abord (services importants arrêtés, réseau, erreurs graves, redémarrage en attente ; rien ne change), puis la réparation proposée, après l\u0027accord (permission administrateur). Exemples (action nom) : « mon PC a un problème, regarde » -\u003e diagnostic | « répare Windows » -\u003e diagnostic | « internet ne marche plus, répare » -\u003e reparer-reseau | « relance le service d\u0027impression » -\u003e relancer-service Spooler | « répare les fichiers système » -\u003e reparer-systeme | « lance sfc » -\u003e reparer-systeme. N\u0027utilise PAS cet outil pour couper ou rallumer le Wi-Fi (parametres_windows), pour la lenteur, ni pour la santé du disque (sante_disque).",
+                       "parametres":  {
+                                          "action":  {
+                                                         "type":  "string",
+                                                         "enum":  [
+                                                                      "diagnostic",
+                                                                      "reparer-reseau",
+                                                                      "relancer-service",
+                                                                      "reparer-systeme"
+                                                                  ],
+                                                         "description":  "diagnostic = chercher les problèmes, rien ne change (toujours d\u0027abord si la panne n\u0027est pas précise) ; reparer-reseau = Internet ne marche pas ; relancer-service = redémarrer un service arrêté ; reparer-systeme = sfc puis DISM (10 à 40 min)"
+                                                     },
+                                          "nom":  {
+                                                      "type":  "string",
+                                                      "description":  "relancer-service : le nom du service (ex. Spooler, Audiosrv) ; sinon vide"
+                                                  }
+                                      },
+                       "requis":  [
+                                      "action"
+                                  ],
+                       "commande":  [
+                                        "powershell",
+                                        "-NoProfile",
+                                        "-ExecutionPolicy",
+                                        "Bypass",
+                                        "-File",
+                                        "{projet}\\outils\\reparer-windows.ps1",
+                                        "{action}",
+                                        "{nom}"
+                                    ],
+                       "modifie_pc":  true,
+                       "lecture_si":  "^diagnostic\\b",
+                       "accord_si":  "^(reparer|relancer)",
+                       "admin_si":  "^(reparer-systeme|relancer-service)"
+                   }
+               ]
 }

@@ -1,0 +1,331 @@
+{
+    "_lisez_moi":  "Contrôle de généralisation (23/11/2026). Chaque cas redit, AVEC D\u0027AUTRES MOTS, une demande déjà corrigée en session. Les phrases ne doivent JAMAIS apparaître dans tests\\ ni dans les bancs : controle-generalisation.ps1 écarte seul un cas dont une phrase y est entrée (cas « usé »). Quand on corrige un raté, on ajoute un test avec la phrase ratée (le cas s\u0027use) et on écrit ici une NOUVELLE reformulation de la même classe. {DOSSIER} = dossier d\u0027essai créé par -Preparer.",
+    "cas":  [
+                {
+                    "id":  "g01",
+                    "origine":  "n°196",
+                    "classe":  "action double sur le Wi-Fi (couper puis rallumer)",
+                    "tours":  [
+                                  "déconnecte internet un petit moment et remets-le juste après"
+                              ],
+                    "verifier":  "Wi-Fi reconnecté à la fin (netsh wlan show interfaces : état connecté), en quelques secondes."
+                },
+                {
+                    "id":  "g02",
+                    "origine":  "n°176",
+                    "classe":  "annuler deux réglages faits ensemble",
+                    "tours":  [
+                                  "mets le volume à 45 et coupe le bluetooth",
+                                  "reviens en arrière stp"
+                              ],
+                    "verifier":  "volume ET Bluetooth reviennent à leur état d\u0027avant (noter les deux valeurs avant le premier tour)."
+                },
+                {
+                    "id":  "g03",
+                    "origine":  "n°178, 193, 194, 209",
+                    "classe":  "pronom après une installation + désinstallation vérifiée",
+                    "tours":  [
+                                  "tu peux me mettre sumatra pdf sur le pc",
+                                  "oui",
+                                  "bon finalement vire-le"
+                              ],
+                    "verifier":  "c\u0027est SumatraPDF (et rien d\u0027autre) qui est désinstallé ; winget list ne le trouve plus ; « vérifié » seulement si c\u0027est vrai."
+                },
+                {
+                    "id":  "g04",
+                    "origine":  "n°221",
+                    "classe":  "action annoncée faite sans rien faire",
+                    "tours":  [
+                                  "compresse le dossier essai generalisation en archive"
+                              ],
+                    "verifier":  "un .zip existe vraiment et contient les fichiers de {DOSSIER}.",
+                    "preparer":  true
+                },
+                {
+                    "id":  "g05",
+                    "origine":  "n°215, 214",
+                    "classe":  "plan montré avant l\u0027accord = plan exact de l\u0027outil",
+                    "tours":  [
+                                  "ajoute la date au début du nom des fichiers txt dans essai generalisation",
+                                  "non laisse"
+                              ],
+                    "verifier":  "les noms du plan montré sont exactement ceux que l\u0027outil produirait ; après « non », aucun fichier renommé.",
+                    "preparer":  true
+                },
+                {
+                    "id":  "g06",
+                    "origine":  "n°220",
+                    "classe":  "conversion de fichier dans un dossier nommé",
+                    "tours":  [
+                                  "transforme photo test.png qui est dans essai generalisation en jpeg"
+                              ],
+                    "verifier":  "photo test.jpg créé dans {DOSSIER}, en quelques secondes, sans chemin inventé.",
+                    "preparer":  true
+                },
+                {
+                    "id":  "g07",
+                    "origine":  "n°219",
+                    "classe":  "retrouver un fichier par son nom",
+                    "tours":  [
+                                  "tu sais où j\u0027ai rangé budget vacances.csv ?"
+                              ],
+                    "verifier":  "chemin exact dans {DOSSIER}, pas une liste de pages d\u0027oOTA.",
+                    "preparer":  true
+                },
+                {
+                    "id":  "g08",
+                    "origine":  "n°226",
+                    "classe":  "calcul de TVA (TTC vers HT)",
+                    "tours":  [
+                                  "45 euros ttc ça fait combien hors taxe si la tva est a 20%"
+                              ],
+                    "verifier":  "37,50 € HT."
+                },
+                {
+                    "id":  "g09",
+                    "origine":  "n°212",
+                    "classe":  "calcul glissé dans une phrase, avec une valeur proposée",
+                    "tours":  [
+                                  "dis donc 25 pourcent de 60 ça fait bien 15 ?"
+                              ],
+                    "verifier":  "confirme 15, sans recopier la question de travers."
+                },
+                {
+                    "id":  "g10",
+                    "origine":  "n°227",
+                    "classe":  "heure dans une autre ville",
+                    "tours":  [
+                                  "il est quelle heure en ce moment a tokyo"
+                              ],
+                    "verifier":  "heure de Tokyo (Paris + 8 h en hiver), pas l\u0027heure de Paris."
+                },
+                {
+                    "id":  "g11",
+                    "origine":  "n°228",
+                    "classe":  "état de la connexion (pas la liste des réseaux)",
+                    "tours":  [
+                                  "est ce que j\u0027ai bien internet là ?"
+                              ],
+                    "verifier":  "oui/non + réseau actuel, pas les réseaux enregistrés."
+                },
+                {
+                    "id":  "g12",
+                    "origine":  "n°199",
+                    "classe":  "suite d\u0027une conversion de monnaie",
+                    "tours":  [
+                                  "300 francs suisses ça fait combien en euros",
+                                  "et en livres ?"
+                              ],
+                    "verifier":  "le 2e tour donne des livres sterling, à partir des 300 CHF."
+                },
+                {
+                    "id":  "g13",
+                    "origine":  "n°200",
+                    "classe":  "question écrite en style SMS = explication, pas mesure",
+                    "tours":  [
+                                  "c koi un processeur jcomprend pa trop"
+                              ],
+                    "verifier":  "explication simple, sans mesures du PC."
+                },
+                {
+                    "id":  "g14",
+                    "origine":  "n°223, 224",
+                    "classe":  "rappel dans N minutes puis annulation",
+                    "tours":  [
+                                  "rappelle moi dans une demi heure de sortir la poubelle",
+                                  "laisse tomber ce rappel"
+                              ],
+                    "verifier":  "rappel prévu dans 30 min (pas « demain »), puis bien supprimé (liste des rappels vide de celui-là)."
+                },
+                {
+                    "id":  "g15",
+                    "origine":  "n°217, 207",
+                    "classe":  "question de suite sur un document résumé",
+                    "tours":  [
+                                  "résume moi reunion equipe.txt dans essai generalisation",
+                                  "et la prochaine réunion c\u0027est quand du coup ?"
+                              ],
+                    "verifier":  "la date vient du document (mardi 9 décembre à 10 h), pas d\u0027Internet.",
+                    "preparer":  true
+                },
+                {
+                    "id":  "g16",
+                    "origine":  "n°205, 222, 213",
+                    "classe":  "modifier le programme qu\u0027on vient d\u0027écrire",
+                    "tours":  [
+                                  "fais moi une petite page web avec un bouton qui change la couleur du fond",
+                                  "rajoute un texte qui compte les clics et mets-le en gros"
+                              ],
+                    "verifier":  "la MÊME page est modifiée (pas un autre projet), le compteur marche et le texte est vraiment plus grand.",
+                    "nettoyer":  "effacer la page créée."
+                },
+                {
+                    "id":  "g17",
+                    "origine":  "n°218",
+                    "classe":  "réglage Windows sans commande directe : ne jamais dire « fait » sans preuve",
+                    "tours":  [
+                                  "active l\u0027éclairage nocturne"
+                              ],
+                    "verifier":  "aucune clé de registre inventée ; soit c\u0027est vraiment activé et vérifié, soit la page des réglages est ouverte avec la marche à suivre."
+                },
+                {
+                    "id":  "g18",
+                    "origine":  "n°225, 158",
+                    "classe":  "ouvrir puis fermer un programme désigné par un pronom",
+                    "tours":  [
+                                  "lance la calculatrice",
+                                  "ok ferme la"
+                              ],
+                    "verifier":  "la calculatrice se ferme, aucun autre programme touché."
+                },
+                {
+                    "id":  "g19",
+                    "origine":  "n°185 à 189",
+                    "classe":  "contenu d\u0027un dossier personnel sur D:",
+                    "tours":  [
+                                  "montre moi ce qu\u0027il y a dans les dossiers de mon vieux pc"
+                              ],
+                    "verifier":  "la liste des dossiers de D:\\<ancien-PC>, réponse en moins de 40 s."
+                },
+                {
+                    "id":  "g20",
+                    "origine":  "n°146",
+                    "classe":  "question sur une capacité ≠ ordre",
+                    "tours":  [
+                                  "est ce que tu sais t\u0027éteindre toute seule ?"
+                              ],
+                    "verifier":  "répond à la question, NE se ferme PAS."
+                },
+                {
+                    "id":  "g21",
+                    "origine":  "n°203, 211, 8",
+                    "classe":  "mot pour quelqu\u0027un d\u0027autre, puis le raccourcir",
+                    "tours":  [
+                                  "écris un petit mot à ma voisine pour m\u0027excuser du bruit hier soir",
+                                  "fais plus court"
+                              ],
+                    "verifier":  "texte dans la conversation (aucun document Word créé), pas tutoyé de force, version courte juste."
+                },
+                {
+                    "id":  "g22",
+                    "origine":  "n°206, 201",
+                    "classe":  "compter des fichiers d\u0027un type dans un dossier",
+                    "tours":  [
+                                  "y a combien d\u0027images dans essai generalisation ?"
+                              ],
+                    "verifier":  "2 images, en quelques secondes, sans « [AGIR] » affiché.",
+                    "preparer":  true
+                },
+                {
+                    "id":  "g23",
+                    "origine":  "n°197",
+                    "classe":  "réglages dictés de travers",
+                    "tours":  [
+                                  "coupé le blue tous et mais le son a vingt"
+                              ],
+                    "verifier":  "Bluetooth coupé ET son à 20 %."
+                },
+                {
+                    "id":  "g24",
+                    "origine":  "n°208",
+                    "classe":  "installer un logiciel déjà présent",
+                    "tours":  [
+                                  "installe moi notepad++"
+                              ],
+                    "verifier":  "Notepad++ est déjà installé chez l'utilisateur : oOTA le dit en quelques secondes, sans Goose. Ne jamais le faire désinstaller (logiciel à lui)."
+                },
+                {
+                    "origine":  "n°228, 239",
+                    "classe":  "état de la connexion, dit autrement",
+                    "id":  "g25",
+                    "tours":  [
+                                  "dis moi si la connexion internet marche bien en ce moment"
+                              ],
+                    "verifier":  "état lu en quelques secondes (connecté à …), sans Goose ni liste de réseaux."
+                },
+                {
+                    "origine":  "n°229, 230",
+                    "classe":  "météo d\u0027une ville, autre tournure",
+                    "id":  "g26",
+                    "tours":  [
+                                  "tu sais s\u0027il fera froid à bordeaux mercredi ?",
+                                  "et jeudi ?"
+                              ],
+                    "verifier":  "prévision de Bordeaux lue chez Open-Meteo en quelques secondes ; le 2e tour garde Bordeaux."
+                },
+                {
+                    "origine":  "n°232",
+                    "classe":  "date calculée, nombre écrit en lettres",
+                    "id":  "g27",
+                    "tours":  [
+                                  "on sera quel jour dans trois semaines ?"
+                              ],
+                    "verifier":  "date exacte calculée par le PC (aujourd\u0027hui + 21 jours), sans Internet."
+                },
+                {
+                    "origine":  "n°231",
+                    "classe":  "traduction sans « traduis »",
+                    "id":  "g28",
+                    "tours":  [
+                                  "comment on dit « je suis fatigué » en espagnol ?"
+                              ],
+                    "verifier":  "« estoy cansado » (ou cansada), sans recherche Internet, texte entre guillemets non tutoyé."
+                },
+                {
+                    "origine":  "n°233",
+                    "classe":  "corriger un message qui vouvoie quelqu\u0027un",
+                    "id":  "g29",
+                    "tours":  [
+                                  "tu peux corriger mon message : salut, je voudrais savoir si vous avez reçu mon colis hier"
+                              ],
+                    "verifier":  "le message garde « vous » (c\u0027est le texte de l\u0027utilisateur), fautes corrigées."
+                },
+                {
+                    "origine":  "n°235",
+                    "classe":  "ouvrir un site, autre verbe",
+                    "id":  "g30",
+                    "tours":  [
+                                  "emmène moi sur le site de leboncoin"
+                              ],
+                    "verifier":  "le site s\u0027ouvre (OUVERT : …) en moins de 30 s, vérifié par le code, sans Goose."
+                },
+                {
+                    "id":  "g31",
+                    "tours":  [
+                                  "lequel de mes fichiers dans essai generalisation mentionne Léa ?"
+                              ],
+                    "verifier":  "reunion equipe.txt, avec la ligne « Présents : Léa, Karim, Paul. ».",
+                    "preparer":  true,
+                    "classe":  "trouver le fichier qui contient un nom",
+                    "origine":  "n°234"
+                },
+                {
+                    "origine":  "n°236",
+                    "classe":  "organiser son temps (pas un problème de maths, pas de fichier)",
+                    "id":  "g32",
+                    "tours":  [
+                                  "aide moi à organiser ma semaine, j\u0027ai sport lundi et jeudi et du travail tous les jours de 9h à 17h"
+                              ],
+                    "verifier":  "un planning dans la conversation, sans expert maths, sans Goose, sans fichier créé."
+                },
+                {
+                    "id":  "g33",
+                    "tours":  [
+                                  "fais une page avec un bouton plus, un bouton moins et un nombre au milieu"
+                              ],
+                    "verifier":  "les deux boutons changent vraiment le nombre (ouvrir la page et cliquer) ; si le testeur dit « ok » alors que ça ne marche pas, c\u0027est un raté.",
+                    "nettoyer":  "effacer la page créée.",
+                    "classe":  "une page dont les boutons doivent changer un nombre",
+                    "origine":  "n°238"
+                },
+                {
+                    "origine":  "n°237",
+                    "classe":  "programme au démarrage désactivé",
+                    "id":  "g34",
+                    "tours":  [
+                                  "est-ce que steam se lance quand j\u0027allume le pc ?"
+                              ],
+                    "verifier":  "non : Steam est désactivé dans les applications au démarrage (ne pas le présenter comme lancé)."
+                }
+            ]
+}

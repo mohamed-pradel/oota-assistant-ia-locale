@@ -1493,7 +1493,8 @@ Describe 'Commandes : menu « ! », suggestion, aide (21/11/2026)' {
         @(Filtrer-Commandes '!zzz').Count | Should Be 0
     }
     It 'la suggestion suit le tri rapide, sans modèle, et donne la commande qui correspond' {
-        $s = Suggestion-Pour "c'est quoi la météo demain à Lyon"; $s.libelle | Should Be 'Internet'; $s.cmd | Should Be '!web'
+        $s = Suggestion-Pour "quel est le prix du bitcoin en ce moment"; $s.libelle | Should Be 'Internet'; $s.cmd | Should Be '!web'   # (23/11 : la météo a maintenant son outil)
+        (Suggestion-Pour "c'est quoi la météo demain à Lyon").libelle | Should Match 'meteo'
         (Suggestion-Pour 'corrige mon jeu du serpent').cmd | Should Be '!expert'
         $s = Suggestion-Pour 'imprime facture.pdf'; $s.libelle | Should Match "outil d'oOTA : imprimante"; $s.cmd | Should Be ''
         (Suggestion-Pour 'désactive le wifi').libelle | Should Match 'commande directe'
@@ -1642,5 +1643,140 @@ Describe 'Un élément désigné dans la liste qu''oOTA vient de donner (bilan d
     }
     It 'branché avant le tri, après les autres compléments' {
         [IO.File]::ReadAllText((Join-Path $projet 'assistant.ps1')) | Should Match 'if \(-not \$complete\) \{ \$complete = Element-De-Liste \$q \}'
+    }
+}
+Describe 'Session de test en vrai du 23/11 (midi) : sujets d''un assistant de tous les jours' {
+    It 'tutoiement : le texte entre « » (corrigé, traduit, rédigé pour quelqu''un) n''est jamais tutoyé' {
+        $script:redactionTiers = $false
+        Tutoyer 'Voici le texte corrigé : « Bonjour Madame, je vous écris pour vous informer. » Souhaitez-vous autre chose ?' | Should BeExactly 'Voici le texte corrigé : « Bonjour Madame, je vous écris pour vous informer. » Tu veux autre chose ?'
+        Tutoyer 'je vous écris pour vous informer.' $true | Should BeExactly 'je vous écris pour vous informer.'
+        Dans-Citation 'Voici : « Bonjour Madame,' | Should Be $true
+        Tutoyer 'Je vous écris demain.' | Should BeExactly "Je t'écris demain."
+    }
+    It 'un texte à corriger ou traduire reste celui de l''utilisateur (rédaction pour un tiers)' {
+        Est-Redaction-Tiers 'corrige les fautes de ce texte : bonjour madame, je vous écrit' | Should Be $true
+        Est-Redaction-Tiers 'corrige mon code python' | Should Be $false
+    }
+    It 'réécriture d''une suite : la matière après « : » ne compte pas, et les verbes d''ordre restent' {
+        Tete-De-Demande 'traduis moi en anglais : je serai en retard' | Should BeExactly 'traduis moi en anglais'
+        Garde-Les-Verbes 'traduis moi en anglais : je serai en retard' 'Je serai en retard de 10 minutes' | Should Be $false
+        Garde-Les-Verbes 'et ouvre-le' 'ouvre le fichier notes.txt' | Should Be $true
+    }
+    It 'dates calculées par le PC (jours fériés, dans N jours, jusqu''à une fête)' {
+        $auj = Get-Date -Year 2026 -Month 11 -Day 23
+        (Calculer-Date 'quelle date on sera dans 45 jours ?' $auj).texte | Should Match 'jeudi 7 janvier 2027'
+        (Calculer-Date "c'est quand le prochain jour férié ?" $auj).texte | Should Match 'Noël\*\*, le vendredi 25 décembre 2026 \(dans 32 jours\)'
+        (Calculer-Date "c'est combien de jours jusqu'à noël ?" $auj).texte | Should Match '32 jours'
+        (Calculer-Date "c'est quand l'ascension" $auj).texte | Should Match 'jeudi 6 mai 2027'
+        (Paques 2027).ToString('yyyy-MM-dd') | Should Be '2027-03-28'
+        Calculer-Date 'rappelle moi dans 3 jours de payer' $auj | Should BeNullOrEmpty
+        (Trier-Rapide "c'est quand le prochain jour férié ?").sujet | Should Be 'date'
+    }
+    It 'météo : reconnue, ville lue dans la phrase (sans les mots autour), pas de faux positif' {
+        (Lire-Meteo 'il va faire quel temps demain à lyon ?').ville | Should Be 'lyon'
+        (Lire-Meteo 'il va faire quel temps demain à lyon ?').quand | Should Be 'demain'
+        (Lire-Meteo 'météo de saint-étienne pour samedi').ville | Should Be 'saint-etienne'
+        (Lire-Meteo 'et ce week-end il va pleuvoir ?').quand | Should Be 'weekend'
+        Est-Meteo 'combien de temps dure le trajet' | Should Be $false
+        Est-Meteo 'quelle est la température de mon processeur' | Should Be $false
+        (Trier-Rapide 'tu crois que je dois prendre un parapluie demain').sujet | Should Be 'meteo'
+    }
+    It 'météo : sans ville dans la phrase, la ville de la question météo d''avant' {
+        $script:villeMeteo = $null
+        [void]$historique.Add(@{ role = 'assistant'; content = "voici la météo à Lyon (Auvergne-Rhône-Alpes, France), lue à l'instant chez Open-Meteo" })
+        (Lire-Meteo 'et samedi ?').ville | Should Be 'Lyon'
+        $historique.RemoveAt($historique.Count - 1)
+    }
+    It 'un planning de révision (même de maths) n''est pas un problème de maths' {
+        $c = [pscustomobject]@{ type = 'expert'; sujet = 'maths'; fiche = 'aucune' }
+        (Completer-Sujet $c 'fais moi un planning de révision pour mon examen de maths dans 2 semaines' '').type | Should Be 'simple'
+        $c = [pscustomobject]@{ type = 'expert'; sujet = 'maths'; fiche = 'aucune' }
+        (Completer-Sujet $c "résous l'équation 2x+3=7" '').sujet | Should Be 'maths'
+    }
+    It '« est-ce que j''ai bien internet ? » = l''état du réseau, « j''ai plus internet » = une panne' {
+        (Commandes-Directes "est ce que j'ai bien internet là ?").liste[0].params.valeur | Should Be 'etat'
+        @((Commandes-Directes "j'ai plus internet").liste).Count | Should Be 0
+    }
+    It 'ouvrir un site = localiser ; un mot dans des fichiers = mesurer-fichiers' {
+        (Trier-Rapide 'ouvre moi le site de la sncf').fiche | Should Be 'localiser'
+        (Trier-Rapide 'affiche la page de la caf').fiche | Should Be 'localiser'
+        (Trier-Rapide 'dans quel fichier de essai generalisation on parle de Karim ?').fiche | Should Be 'mesurer-fichiers'
+    }
+    It 'un paramètre facultatif vide retire aussi son nom de la commande' {
+        $o = [pscustomobject]@{ commande = @('powershell', '-File', 'x.ps1', '-Dossier', '{dossier}', '-Texte', '{texte}') }
+        $a = Arguments-Outil $o @{ dossier = 'Images'; texte = '' }
+        ($a -join ' ') | Should BeExactly '-File x.ps1 -Dossier Images'
+    }
+}
+
+Describe 'Rejeu en vrai du 23/11 (midi) : preuve d''ouverture, mot trouvé, organisation' {
+    It 'localiser « ouvrir » est prouvé par la sortie de l''outil (OUVERT : …), sans juge IA' {
+        $script:reponseVerdict = $false; $script:sortieOutilDerniere = "MEILLEUR RÉSULTAT : https://www.sncf-connect.com/ (site)`nOUVERT : https://www.sncf-connect.com/"
+        $r = Verifier-Action 'ouvre moi le site de la sncf' 'localiser' @(@{ quoi = 'site sncf'; action = 'ouvrir' })
+        $r.ok | Should Be $true; $r.raison | Should Match 'sncf-connect'
+        $script:sortieOutilDerniere = 'ÉCHEC à l''ouverture'
+        Verifier-Action 'ouvre moi le site de la sncf' 'localiser' @(@{ quoi = 'site sncf'; action = 'ouvrir' }) | Should BeNullOrEmpty
+    }
+    It 'mesurer_fichiers « contient » correspond à « dans quel fichier on parle de X »' {
+        $script:reponseVerdict = $false
+        (Verifier-Action 'dans quel fichier on parle de Karim ?' 'mesurer_fichiers' @(@{ operation = 'contient'; texte = 'Karim' })).ok | Should Be $true
+    }
+    It 'organiser son temps se répond dans la conversation, sauf si un fichier ou un rappel est demandé' {
+        (Trier-Rapide "fais moi un planning de révision pour mon examen de maths dans 2 semaines, j'ai 1h par jour").type | Should Be 'simple'
+        $c = Trier-Rapide 'fais moi un planning de révision dans un fichier word'   # null = l'aiguilleur décide (fichier demandé)
+        [string]$c.type | Should Not Be 'simple'
+    }
+    It 'le 4B (Besoin-Info) ne défait pas une décision « pas d''action sur le PC » des règles' {
+        [IO.File]::ReadAllText((Join-Path $projet 'assistant.ps1')) | Should Match '''pc''\s+\{ if \(\$c\.rapide\)'
+    }
+}
+
+Describe 'Session vitesse du 23/11 : consignes allégées, 8B compressé, rédactions courtes' {
+    It 'identité et réalisations seulement pour une question sur oOTA ; profil quand l''utilisateur parle de lui' {
+        Parle-D-Oota "c'est quoi ton plus gros défaut ?" | Should Be $true
+        Parle-D-Oota 'tu es qui ?' | Should Be $true
+        Parle-D-Oota 'traduis moi en anglais : je serai en retard' | Should Be $false
+        Parle-D-Oota 'tu peux me faire un planning de révision ?' | Should Be $false
+        Parle-D-Oota "Et Bobby, comment ça va ? Je croyais que t'avais disparu" | Should Be $true
+        Parle-D-Oota "traduis en anglais : je t'envoie le dossier demain" | Should Be $false
+        Parle-De-Moi 'fais moi un planning pour mon examen' | Should Be $true
+        Parle-De-Moi "c'est quoi la capitale de l'Australie" | Should Be $false
+    }
+    It '« en » ne fait une suite que comme pronom' {
+        'traduis moi en anglais' | Should Not Match $reSuite
+        'je pars en voiture demain' | Should Not Match $reSuite
+        "j'en veux un autre" | Should Match $reSuite
+        'tu en as trouvé combien ?' | Should Match $reSuite
+    }
+    It 'un SMS ou un message à écrire est une rédaction (pas un document Word) ; un fichier nommé ne l''est pas' {
+        Sujet-Expert 'écris un sms à mon frère pour lui dire que je passe le chercher à 18h' | Should Be 'redaction'
+        Sujet-Expert 'écris un message dans le fichier notes.txt' | Should Not Be 'redaction'
+    }
+    It 'un texte pour un proche le tutoie, pour un inconnu le vouvoie' {
+        Est-Pour-Un-Proche 'écris un sms à mon frère' | Should Be $true
+        Est-Pour-Un-Proche 'écris un mail à mon propriétaire' | Should Be $false
+        $script:redactionTiers = $true; $script:redactionProche = $true
+        @(Avec-Style @(@{ role = 'user'; content = 'x' }))[0].content | Should Match 'tutoie-le dans ce texte'
+        $script:redactionProche = $false
+        @(Avec-Style @(@{ role = 'user'; content = 'x' }))[0].content | Should Match 'la vouvoie'
+        $script:redactionTiers = $false
+    }
+    It 'le 8B compressé par défaut ; le cache du jour ne sert qu''à monter vers un modèle plus gros' {
+        $src = [IO.File]::ReadAllText((Join-Path $projet 'assistant.ps1'))
+        $src | Should Match "else \{ 'qwen3:8b-q3' \}"
+        $src | Should Match '\$script:echelle\.reponses -in \$candidatsReponses'
+    }
+}
+
+Describe 'Une fenêtre d''essai ne laisse rien dans la mémoire des réalisations (23/11)' {
+    It 'OOTA_ESSAI=1 : Noter-Realisation n''écrit rien' {
+        $ancien = $fichierRealisations; $fichierRealisations = Join-Path $TestDrive 'real.md'
+        $env:OOTA_ESSAI = '1'; Noter-Realisation 'page de test'; $env:OOTA_ESSAI = $null
+        Test-Path $fichierRealisations | Should Be $false
+        Noter-Realisation 'vraie page'; (Get-Content $fichierRealisations -Raw) | Should Match 'vraie page'
+        $fichierRealisations = $ancien
+    }
+    It 'l''outil d''essai lance la fenêtre avec OOTA_ESSAI=1' {
+        [IO.File]::ReadAllText((Join-Path $projet 'outils\essai-comme-utilisateur.ps1')) | Should Match 'OOTA_ESSAI = ''1'''
     }
 }
