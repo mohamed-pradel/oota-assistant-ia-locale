@@ -20,7 +20,15 @@ if ($Depot) {
         $trouve = @(gh repo list --limit 100 --json nameWithOwner --jq '.[].nameWithOwner' 2>$null | Where-Object { ($_ -split '/')[1] -ieq $Depot })
         if ($trouve.Count) { $Depot = $trouve[0] } else { Write-Output "ERREUR : dépôt « $Depot » introuvable dans tes dépôts GitHub (gh repo list)."; exit 1 }
     }
-    if (-not $Dossier) { $Dossier = Join-Path "$env:USERPROFILE\Projets" (($Depot -split '/')[1]) }
+    # 29/11/2026 (n°78) : Heretic avait été copié deux fois (Projets\heretic et Desktop\All projects\heretic). Une copie déjà présente
+    # ailleurs (même nom, même dépôt) est reprise au lieu d'en faire une deuxième.
+    if (-not $Dossier) {
+        $nomD = ($Depot -split '/')[1]
+        $existant = @("$env:USERPROFILE\Projets", (Join-Path ([Environment]::GetFolderPath('Desktop')) 'All projects'), [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('MyDocuments')) |
+            ForEach-Object { Join-Path $_ $nomD } | Where-Object { Test-Path (Join-Path $_ '.git') } |
+            Where-Object { (git -C $_ remote get-url origin 2>$null) -match [regex]::Escape($Depot) } | Select-Object -First 1
+        $Dossier = if ($existant) { $existant } else { Join-Path "$env:USERPROFILE\Projets" $nomD }
+    }
     if (-not (Test-Path (Join-Path $Dossier '.git'))) {
         New-Item -ItemType Directory -Force (Split-Path $Dossier) | Out-Null
         Write-Output "Copie du dépôt $Depot dans $Dossier …"
@@ -77,9 +85,41 @@ if ($package) {
         if ($s.dev) { $lancer = 'npm run dev' } elseif ($s.start) { $lancer = 'npm start' }
     } elseif ($p.scripts.build) { $etapes += 'npm run build   (fichiers CSS/JS du site)' }
 }
-if ((Lire 'requirements.txt') -or (Lire 'pyproject.toml')) {
+$configPy = @()
+$pyproject = Lire 'pyproject.toml'; $reqPy = Lire 'requirements.txt'; $setupPy = "$(Lire 'setup.py')`n$(Lire 'setup.cfg')"
+if ($reqPy -or $pyproject -or $setupPy.Trim()) {
     $types += 'Python'; $besoins['python'] = 'Python'
-    $etapes += $(if (Lire 'requirements.txt') { 'python -m pip install -r requirements.txt' } else { 'python -m pip install -e .' })
+    # 29/11/2026 (n°76 à 81, installation de Heretic du 24/11) : un outil Python en ligne de commande a été pris pour un site (port 8000),
+    # installé 3 fois dont une dans le Python de l'utilisateur, avec PyTorch sans carte graphique (« No GPU detected » ignoré), puis
+    # essayé avec un modèle trop gros pour la carte. Le repérage dit maintenant : les COMMANDES que le projet déclare, l'environnement
+    # propre au projet, la bonne version de PyTorch pour la carte, et quelle taille de modèle tient dedans.
+    $deps = "$reqPy`n$pyproject`n$setupPy"
+    $cmds = @()
+    foreach ($bloc in 'project\.scripts', 'tool\.poetry\.scripts') { if ($pyproject -and $pyproject -match "(?ms)^\[$bloc\]\s*\r?\n(.*?)(?=^\[|\z)") { $cmds += @([regex]::Matches($Matches[1], '(?m)^\s*"?([A-Za-z0-9_.-]+)"?\s*=') | ForEach-Object { $_.Groups[1].Value }) } }
+    $cmds += @([regex]::Matches($setupPy, '["'']?([A-Za-z0-9_.-]+)\s*=\s*[A-Za-z_][\w.]*:[A-Za-z_]\w*') | ForEach-Object { $_.Groups[1].Value })
+    $cmds = @($cmds | Select-Object -Unique)
+    $estWebPy = $deps -match '(?im)^\s*"?(flask|django|fastapi|streamlit|gradio|uvicorn)\b'
+    $venvPy = Join-Path $Dossier '.venv\Scripts\python.exe'
+    $etapes += "python -m venv .venv   (environnement propre à CE projet, dans son dossier : rien dans le Python de l'utilisateur ; $(if (Test-Path $venvPy) { 'il existe déjà : garde-le, ne le refais pas' } else { "il n'existe pas encore" }))"
+    if ($deps -match '(?im)^\s*"?torch\b|["\s,]torch[>=<~!\s"]') {
+        $gpu = try { (& nvidia-smi --query-gpu=name,memory.total --format=csv,noheader,nounits 2>$null | Select-Object -First 1) } catch { '' }
+        if ($gpu -and $gpu -match '^(.+?),\s*(\d+)') {
+            $nomGpu = $Matches[1].Trim(); $vramGo = [math]::Round([int]$Matches[2] / 1024, 1)
+            $etapes += '.venv\Scripts\python -m pip install torch --index-url https://download.pytorch.org/whl/cu126   (AVANT le reste : sinon pip prend PyTorch « +cpu », sans la carte graphique)'
+            $configPy += "carte graphique : $nomGpu, $vramGo Go. Taille de modèle qui tient, calcul compris : en 16 bits (bf16) environ 2,5 Go par milliard de paramètres, en 4 bits environ 1,2 Go ; ici au plus ~$([math]::Max(1, [math]::Floor($vramGo / 2.5 * 0.8)))B en 16 bits et ~$([math]::Floor($vramGo / 1.2 * 0.8))B en 4 bits (un 7B en bf16 = 14 Go de poids : ne tient pas). Choisis le modèle d'après ces chiffres, avec l'option 4 bits de l'outil s'il en a une"
+        } else { $configPy += "pas de carte NVIDIA vue (nvidia-smi) : PyTorch tournera sur le processeur, lentement" }
+        if ($pyproject -match '(?m)^\[tool\.uv') { $configPy += "le projet a des réglages uv (« [tool.uv] ») : « uv sync » impose son index (souvent PyTorch « +cpu ») ; installe avec le pip du .venv (étapes ci-dessous) ou « uv pip install --no-config »" }
+        if (Test-Path $venvPy) {
+            $t = (& $venvPy -c "import torch; print(torch.__version__, torch.cuda.is_available())" 2>$null | Select-Object -First 1)
+            $configPy += "PyTorch dans .venv : $(if ($t) { "$t$(if ($t -match 'False$') { ' -> PAS de carte graphique : réinstalle torch avec l''index cu126' })" } else { 'pas encore installé' })"
+        }
+        $etapes += 'vérifier la carte : .venv\Scripts\python -c "import torch; print(torch.cuda.is_available())"   (doit afficher True ; un avertissement « No GPU detected » dans une sortie veut dire False)'
+    }
+    $etapes += $(if ($reqPy) { '.venv\Scripts\python -m pip install -r requirements.txt' } else { '.venv\Scripts\python -m pip install -e .' })
+    if ($cmds.Count -and -not $estWebPy) {
+        $types += "programme en ligne de commande ($($cmds -join ', ')) : PAS un site, il n'a ni adresse ni port"
+        $lancer = ".venv\Scripts\$($cmds[0]).exe --help   (son aide dit quoi lui donner ; la partie « usage » du README montre des exemples)"
+    }
 }
 if (Test-Path (Join-Path $Dossier 'index.html')) { if (-not $types) { $types += 'page web simple' }; if (-not $lancer) { $lancer = 'Invoke-Item index.html (ouvrir dans le navigateur)' } }
 # Base de données (fichier .env : DATABASE_URL)
@@ -98,7 +138,7 @@ if ($env_ -and $env_ -match '(?m)DATABASE_URL\s*=\s*"?([a-z0-9]+):') {
 if (Test-Path (Join-Path $Dossier 'docker-compose.yml')) { $besoins['docker'] = 'Docker (facultatif : le projet a un docker-compose.yml)' }
 
 # Ce qui est déjà installé
-$present = [ordered]@{}; $manque = @(); $config = @()
+$present = [ordered]@{}; $manque = @(); $config = @($configPy)
 $verif = @{ php = { Outil php '-v' }; composer = { Outil composer '--version' }; symfony = { Outil symfony 'version' }; node = { Outil node '--version' }; python = { Outil python '--version' }; docker = { Outil docker '--version' }
             base = { if ($base -match 'sqlite') { 'rien à installer' } elseif ($base -match 'postgres') { Outil psql '--version' } else { $m = Outil mysql '--version'; if (-not $m) { $m = Outil mariadb '--version' }; if (-not $m -and (Get-Service -Name 'MySQL*', 'MariaDB*' -ErrorAction SilentlyContinue)) { 'service Windows présent' } else { $m } } } }
 foreach ($k in $besoins.Keys) {

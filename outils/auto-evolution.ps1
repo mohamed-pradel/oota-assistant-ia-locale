@@ -60,9 +60,11 @@ function Initialiser-Evolution([string]$Bac = $env:OOTA_EVOLUTION_BAC) {
         'tests\*', 'shell-utf8.cs', 'publier-github.ps1', 'sauvegardes\*', 'connaissances\evolutions*', 'connaissances\fiches-proposees\*', 'CONSIGNES.md', 'CLAUDE.md')
     # Fonctions d'assistant.ps1 qui SONT des garde-fous : une proposition de code ne peut pas y toucher
     $c.FonctionsGardes = @('Juger-Action', 'Juger-Reponse', 'Verifier-Action', 'Verifier-Annonces', 'Raison-Non-Prouvee', 'Tache-Prouvee',
-        'Succes-Sans-Preuve', 'Chiffres-Sans-Preuve', 'Demarrer-Gardien', 'Verifier-Lanceur', 'Proposer-Fiche', 'Commande-Evolution', 'Noter-Incident')
+        'Succes-Sans-Preuve', 'Chiffres-Sans-Preuve', 'Demarrer-Gardien', 'Verifier-Lanceur', 'Proposer-Fiche', 'Commande-Evolution', 'Noter-Incident',
+        # 28/11/2026 (refonte de l'aiguillage) : budget de la demande, surveillant de relance, juge et preuves du mode projet
+        'Nouveau-Budget', 'Budget-Restant', 'Budget-Depasse', 'Arreter-Budget', 'Peut-Relancer', 'Nb-Relances', 'Preuves-Pour-Juge', 'Verifier-Preuve', 'Budget-Projet')
     # Lignes de code garde-fou ailleurs (détecteur de boucle dans Lancer-Goose, corbeille, permission, auto-évolution, simulation)
-    $c.ReGardeLignes = '(?i)Juger-|Verifier-Action|memeTrois|pingPong|\$bouclee|Demarrer-Gardien|corbeille|permission|OOTA_DEBUT_TACHE|OOTA_DANS_GOOSE|deposes-par-goose|auto-evolution|Evolution|\$Simuler|Decision-Demandee'
+    $c.ReGardeLignes = '(?i)Juger-|Verifier-Action|memeTrois|pingPong|\$bouclee|Demarrer-Gardien|corbeille|permission|OOTA_DEBUT_TACHE|OOTA_DANS_GOOSE|deposes-par-goose|auto-evolution|Evolution|\$Simuler|Decision-Demandee|Budget-|budgetEpuise|Peut-Relancer|actionsDemande|\$repetee|Verifier-Preuve|modeProjet'
     $script:EvoConf = $c
 }
 Initialiser-Evolution
@@ -101,7 +103,8 @@ function Genre-Cible([string]$Chemin) {
     if ($p -ieq (Evo-Plein $c.Lecons)) { return (& $res 'lecons' '' 'lecons.md') }
     $relC = Evo-Sous $p $c.Connaissances
     if ($null -ne $relC -and $relC -match '^[^\\]+\.json$') { return (& $res 'carnet' '' $relC) }
-    if ($null -ne $rel -and ($rel -ieq 'assistant.ps1' -or $rel -match '^(?i)outils\\[^\\]+\.ps1$')) { return (& $res 'code' '' $rel) }
+    # 28/11/2026 : les modules d'assistant.ps1 (modules\*.ps1, refonte de l'aiguillage) sont du code comme lui : seulement en proposition
+    if ($null -ne $rel -and ($rel -ieq 'assistant.ps1' -or $rel -match '^(?i)(outils|modules)\\[^\\]+\.ps1$')) { return (& $res 'code' '' $rel) }
     return (& $res 'interdit' "« $p » n'est pas dans la liste blanche (fiches, carnets connaissances\*.json, rappel.md, lecons.md ; le code seulement en proposition)" $(if ($null -ne $rel) { $rel } else { $p }))
 }
 

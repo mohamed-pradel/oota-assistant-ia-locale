@@ -214,3 +214,17 @@ Describe 'Arrêter ou désactiver un service Windows demande la permission (20/1
         @(Permissions).Count | Should Be $avant
     }
 }
+Describe 'New-Item avec un chemin entre guillemets, comme Goose l''écrit (essai en vrai du 28/11)' {
+    $d = Join-Path $TestDrive 'guillemets'; New-Item -ItemType Directory -Force $d | Out-Null
+    It 'New-Item -Path "<chemin complet>" -ItemType Directory -Force | Out-String : le dossier est créé, sans erreur' {
+        $cible = Join-Path $d 'essai-oota'
+        $r = Lancer-CommeGoose "New-Item -Path `"$cible`" -ItemType Directory -Force | Out-String" $d
+        $r.sortie | Should Not Match 'IsPathRooted|non conformes'
+        Test-Path $cible | Should Be $true
+    }
+    It 'le refus de vider un fichier marche aussi avec un chemin entre guillemets' {
+        $f = Join-Path $d 'plein.txt'; Set-Content $f 'contenu' -Encoding UTF8
+        (Lancer-CommeGoose "New-Item -Path `"$f`" -ItemType File -Force" $d).sortie | Should Match 'REFUSÉ'
+        (Get-Content $f) | Should Be 'contenu'
+    }
+}

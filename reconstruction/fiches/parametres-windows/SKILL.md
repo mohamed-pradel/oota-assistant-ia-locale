@@ -1,6 +1,6 @@
 ---
 name: parametres-windows
-description: "Changer un réglage Windows : luminosité, volume, Bluetooth, Wi-Fi, point d'accès mobile (partage de connexion pour un téléphone), thème, souris, notifications, appli au démarrage… (« active / désactive / règle … »)."
+description: "Changer un réglage Windows : luminosité, volume, Bluetooth, Wi-Fi, point d'accès mobile (partage de connexion pour un téléphone), thème, mode nuit (éclairage nocturne), souris, notifications, appli au démarrage… (« active / désactive / règle … »)."
 ---
 
 # Paramètres Windows : utilise la boîte à outils
@@ -33,11 +33,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.age
 | vitesse de la souris | `souris-vitesse 15` (1 à 20) |
 | notifications off | `notifications off` |
 | afficher extensions / fichiers cachés | `extensions on` / `fichiers-caches on` |
-| appli au démarrage | `demarrage liste` puis `demarrage desactiver "Nom"` |
+| appli au démarrage | `demarrage liste` puis `demarrage "desactiver Steam"` (le nom vu dans la liste ; pour un ordre, la liste seule ne change rien) |
+| mode nuit, éclairage nocturne, lumière bleue | `eclairage-nocturne on` / `eclairage-nocturne off` (pas `theme`, qui est le mode sombre) |
 | fuseau horaire | `fuseau liste Paris` puis `fuseau "Romance Standard Time"` |
 | localisation / webcam / micro | `localisation off` / `webcam off` / `micro on` |
 | mode jeu | `mode-jeu on` |
-| tout le reste (éclairage nocturne, résolution, son par défaut, Windows Update…) | `ouvrir "éclairage nocturne"` |
+| tout le reste (résolution, son par défaut, Windows Update…) | `ouvrir "windows update"` |
 | voir tous les réglages | `etat` |
 | liste complète des actions | `liste` |
 

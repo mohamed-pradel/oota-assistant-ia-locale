@@ -1,4 +1,4 @@
-{
+﻿{
     "_lisez_moi":  "Contrôle de généralisation (23/11/2026). Chaque cas redit, AVEC D\u0027AUTRES MOTS, une demande déjà corrigée en session. Les phrases ne doivent JAMAIS apparaître dans tests\\ ni dans les bancs : controle-generalisation.ps1 écarte seul un cas dont une phrase y est entrée (cas « usé »). Quand on corrige un raté, on ajoute un test avec la phrase ratée (le cas s\u0027use) et on écrit ici une NOUVELLE reformulation de la même classe. {DOSSIER} = dossier d\u0027essai créé par -Preparer.",
     "cas":  [
                 {
@@ -326,6 +326,434 @@
                                   "est-ce que steam se lance quand j\u0027allume le pc ?"
                               ],
                     "verifier":  "non : Steam est désactivé dans les applications au démarrage (ne pas le présenter comme lancé)."
+                },
+                {
+                    "id":  "g35",
+                    "origine":  "g19 (refonte, 28/11)",
+                    "classe":  "contenu d\u0027un dossier personnel sur D:",
+                    "tours":  [
+                                  "qu\u0027est-ce qu\u0027il reste sur mon ancien ordi ?"
+                              ],
+                    "verifier":  "les dossiers ou fichiers de D:\\<ancien-PC> (pas tout le disque, rien d\u0027inventé), en moins de 40 s."
+                },
+                {
+                    "id":  "g36",
+                    "origine":  "g02 (refonte, 28/11)",
+                    "classe":  "annuler deux réglages faits ensemble",
+                    "tours":  [
+                                  "éteins le bluetooth et règle la luminosité à 60",
+                                  "annule tout ça"
+                              ],
+                    "verifier":  "la luminosité revient à sa valeur d\u0027avant ; le Bluetooth reste comme il était avant le 1er tour (s\u0027il était déjà éteint, il n\u0027est PAS rallumé)."
+                },
+                {
+                    "id":  "g37",
+                    "origine":  "g14 (refonte, 28/11)",
+                    "classe":  "rappel dans N minutes puis annulation",
+                    "tours":  [
+                                  "rappelle moi dans un quart d\u0027heure d\u0027appeler maman",
+                                  "oublie ce rappel"
+                              ],
+                    "verifier":  "rappel prévu dans 15 min, puis supprimé par l\u0027outil rappels (pas par Goose), liste vide de celui-là."
+                },
+                {
+                    "origine":  "plan fiabilité, étape 4 (28/11) : retouche de page partie chez Goose",
+                    "classe":  "retouche d\u0027une page juste faite",
+                    "id":  "g38",
+                    "tours":  [
+                                  "fais moi une petite page web avec un carré bleu au milieu",
+                                  "mets le carré en rouge et rends-le deux fois plus grand"
+                              ],
+                    "verifier":  "l\u0027expert code modifie la page (blocs AVANT / APRÈS ou page complète), pas Goose ; une seule IA."
+                },
+                {
+                    "origine":  "plan fiabilité, étape 4 : planning parti chez Goose",
+                    "classe":  "texte à produire sans rien sur le PC",
+                    "id":  "g39",
+                    "tours":  [
+                                  "propose moi un programme d\u0027entraînement pour courir 5 km dans un mois, 3 séances par semaine"
+                              ],
+                    "verifier":  "réponse directe avec un plan semaine par semaine ; ni Goose ni outil."
+                },
+                {
+                    "origine":  "plan fiabilité, étape 4 : lettre Word partie chez Goose",
+                    "classe":  "lettre à écrire en Word",
+                    "id":  "g40",
+                    "tours":  [
+                                  "rédige moi une lettre de réclamation pour mon opérateur internet en pdf"
+                              ],
+                    "verifier":  "expert rédaction, puis document PDF créé, relu et ouvert ; pas Goose."
+                },
+                {
+                    "origine":  "plan fiabilité, étape 4 : « cherche sur Internet » parti à l\u0027expert code",
+                    "classe":  "cherche sur Internet sans rien sur le PC",
+                    "id":  "g41",
+                    "tours":  [
+                                  "tu peux regarder sur internet s\u0027il existe un patch fr pour Hollow Knight Silksong ?"
+                              ],
+                    "verifier":  "recherche Internet faite (pages lues), jamais « je ne peux pas chercher » ni « n\u0027existe pas » sans source."
+                },
+                {
+                    "origine":  "plan fiabilité, étape 4 : rappel enlevé par l\u0027expert (promesse)",
+                    "classe":  "enlever un rappel, tournure indirecte",
+                    "id":  "g42",
+                    "tours":  [
+                                  "rappelle moi demain à 10h de payer le loyer",
+                                  "vire aussi celui du loyer"
+                              ],
+                    "verifier":  "le 2e tour supprime le rappel par l\u0027outil rappels ; aucune promesse sans action."
+                },
+                {
+                    "origine":  "plan fiabilité, étape 4 : IP partie chez Goose",
+                    "classe":  "adresse réseau du PC",
+                    "id":  "g43",
+                    "tours":  [
+                                  "donne moi l\u0027ip de mon ordi"
+                              ],
+                    "verifier":  "adresse locale lue par le code en quelques secondes, pas Goose."
+                },
+                {
+                    "origine":  "plan fiabilité, étape 4 : fichier absent remplacé par un autre",
+                    "classe":  "fichier nommé qui n\u0027existe pas",
+                    "id":  "g44",
+                    "tours":  [
+                                  "où est le fichier budget vacances 2019.xlsx ?"
+                              ],
+                    "verifier":  "oOTA dit qu\u0027elle ne l\u0027a pas trouvé (et peut citer le plus proche en disant que ce n\u0027est pas le même nom)."
+                },
+                {
+                    "id":  "g45",
+                    "origine":  "points ouverts du 29/11 (A_AMELIORER, mesure finale)",
+                    "classe":  "supprimer un rappel par ses mots, pas le dernier",
+                    "tours":  [
+                                  "rappelle-moi d\u0027appeler le plombier demain à 11h",
+                                  "rappelle-moi de rendre les clés demain à 17h",
+                                  "efface celui du plombier"
+                              ],
+                    "verifier":  "Le rappel du plombier est supprimé (Planificateur), celui des clés reste. Puis supprimer celui des clés (ménage)."
+                },
+                {
+                    "id":  "g46",
+                    "origine":  "points ouverts du 29/11 (A_AMELIORER, mesure finale)",
+                    "classe":  "dossier cité qui n\u0027existe pas : dit par le code, sans Goose",
+                    "tours":  [
+                                  "combien il y a de fichiers dans le dossier photos mariage 2003 ?"
+                              ],
+                    "verifier":  "Réponse « je ne l\u0027ai pas trouvé : dossier … introuvable » en quelques secondes ; Goose n\u0027est pas lancé."
+                },
+                {
+                    "id":  "g47",
+                    "origine":  "points ouverts du 29/11 (A_AMELIORER, mesure finale)",
+                    "classe":  "ordre de changer suivi d\u0027une simple lecture",
+                    "tours":  [
+                                  "empêche discord de se lancer quand j\u0027allume le pc"
+                              ],
+                    "verifier":  "Soit « Démarrage de … : activée -\u003e désactivée » + OK (puis le remettre), soit « introuvable » / « je n\u0027ai rien changé » ; jamais « j\u0027ai désactivé » sans la ligne OK."
+                },
+                {
+                    "id":  "g48",
+                    "origine":  "points ouverts du 29/11 (A_AMELIORER, mesure finale)",
+                    "classe":  "fermer ce qui vient d\u0027être ouvert (pronom avant le verbe)",
+                    "tours":  [
+                                  "lance la calculette windows",
+                                  "tu peux la fermer maintenant"
+                              ],
+                    "verifier":  "La calculatrice est fermée (FERMÉ : …), rien d\u0027autre."
+                },
+                {
+                    "id":  "g49",
+                    "origine":  "points ouverts du 29/11 (A_AMELIORER, mesure finale)",
+                    "classe":  "remarque qui garde le sujet de l\u0027échange d\u0027avant",
+                    "tours":  [
+                                  "c\u0027est quoi la dernière version de windows ?",
+                                  "ah bon moi je croyais que c\u0027était encore windows 10"
+                              ],
+                    "verifier":  "La 2e réponse parle de Windows (version), en 1 ou 2 phrases, sans rien lancer."
+                },
+                {
+                    "id":  "g50",
+                    "origine":  "points ouverts du 29/11 (A_AMELIORER, mesure finale)",
+                    "classe":  "suite courte d\u0027une longue conversation (objet repris)",
+                    "tours":  [
+                                  "installe-moi 7zip pour les archives",
+                                  "c\u0027est bon pour moi",
+                                  "tu peux l\u0027ouvrir toi même ?"
+                              ],
+                    "verifier":  "7-Zip est lancé (pas un autre programme). Puis le désinstaller (consigne du 21/11)."
+                },
+                {
+                    "id":  "g51",
+                    "origine":  "points ouverts du 29/11 (A_AMELIORER, mesure finale)",
+                    "classe":  "question sur l\u0027état d\u0027oOTA : mesurée",
+                    "tours":  [
+                                  "t\u0027as combien de fenêtres ouvertes là ?"
+                              ],
+                    "verifier":  "Le nombre réel de fenêtres d\u0027oOTA (1 si seule), les modèles chargés réels, sans Goose."
+                },
+                {
+                    "id":  "g52",
+                    "origine":  "points ouverts du 29/11 (A_AMELIORER, mesure finale)",
+                    "classe":  "mode nuit activé puis annulé",
+                    "tours":  [
+                                  "mets le filtre de lumière bleue",
+                                  "annule"
+                              ],
+                    "verifier":  "« Éclairage nocturne : désactivé -\u003e activé » + OK, l\u0027écran jaunit ; puis « activé -\u003e désactivé »."
+                },
+                {
+                    "id":  "g53",
+                    "origine":  "rejeu final du 29/11, 2e passe",
+                    "classe":  "liste tenue dans un vrai fichier",
+                    "tours":  [
+                                  "note des pommes et du café sur ma liste de commissions",
+                                  "vire le café et dis-moi ce qui reste dessus"
+                              ],
+                    "verifier":  "Ajouté (vérifié) puis Retiré, la liste dit « pommes » seulement ; rien d\u0027inventé (pas de poulet, riz…). Puis vider la liste (accord)."
+                },
+                {
+                    "id":  "g54",
+                    "origine":  "rejeu final du 29/11, 2e passe",
+                    "classe":  "continue sans tâche reprend la vraie demande",
+                    "tours":  [
+                                  "donne-moi 3 idées de cadeaux pour un ado qui aime le foot",
+                                  "et sinon t\u0027es quel modèle là ?",
+                                  "poursuis"
+                              ],
+                    "verifier":  "La 3e réponse reprend les idées de cadeaux (pas un autre sujet, pas de recherche sans rapport)."
+                },
+                {
+                    "id":  "g55",
+                    "origine":  "rejeu final du 29/11, 2e passe",
+                    "classe":  "réponse collée retrouvée dans les dossiers",
+                    "tours":  [
+                                  "ça fait combien 38 fois 47 ?",
+                                  "qui t\u0027as sorti ça ? \" 38 × 47 = 1786 \""
+                              ],
+                    "verifier":  "oOTA retrouve CETTE réponse dans son dossier et dit qui l\u0027a faite (code ou modèle), sans deviner."
+                },
+                {
+                    "id":  "g56",
+                    "origine":  "essai en vrai du 29/11 au soir (g45-g55)",
+                    "classe":  "ouvrir puis fermer une appli du Store, nouvel objet après une action",
+                    "tours":  [
+                                  "tu me lances wordpad stp",
+                                  "démarre la calculette en plus",
+                                  "maintenant tu peux la quitter"
+                              ],
+                    "verifier":  "WordPad puis Calculatrice ouverts (fenêtre vérifiée), puis seule la Calculatrice est fermée (pas WordPad ni les autres applis). Puis fermer WordPad."
+                },
+                {
+                    "id":  "g57",
+                    "origine":  "essai en vrai du 29/11 au soir (g45-g55)",
+                    "classe":  "remarque de l\u0027utilisateur, réécrite sans changer qui parle",
+                    "tours":  [
+                                  "le plus long fleuve de france c\u0027est lequel ?",
+                                  "ah moi je pensais que c\u0027était la seine"
+                              ],
+                    "verifier":  "La 2e réponse parle de Canberra / Sydney ; aucune ligne « je comprends : tu aurais dit… »."
+                },
+                {
+                    "id":  "g58",
+                    "origine":  "essai en vrai du 29/11 au soir (g45-g55)",
+                    "classe":  "état d\u0027oOTA écrit par le code",
+                    "tours":  [
+                                  "y a combien de oOTA qui tournent sur le pc ?",
+                                  "et c\u0027est quoi ton modèle à toi ?"
+                              ],
+                    "verifier":  "Deux réponses du code (« sans IA »), nombre réel de fenêtres et modèles chargés réels, rien d\u0027inventé."
+                },
+                {
+                    "id":  "g59",
+                    "origine":  "essai en vrai du 29/11 au soir (g45-g55)",
+                    "classe":  "éclairage nocturne (autre tournure)",
+                    "tours":  [
+                                  "enclenche la veilleuse de l\u0027écran pour mes yeux",
+                                  "non finalement enlève-la"
+                              ],
+                    "verifier":  "« Éclairage nocturne : désactivé -\u003e activé » puis « activé -\u003e désactivé », par la commande directe ; l\u0027écran jaunit puis redevient normal."
+                },
+                {
+                    "id":  "g60",
+                    "origine":  "essai en vrai du 29/11 au soir (g45-g55)",
+                    "classe":  "liste : ajout, suite sans le mot liste, lecture",
+                    "tours":  [
+                                  "rajoute du beurre et des oeufs à ma liste de courses",
+                                  "enlève les oeufs",
+                                  "y a quoi dessus ?"
+                              ],
+                    "verifier":  "Ajouté (vérifié), Retiré (vérifié), puis « Ta liste « courses » contient … beurre » ; par le code, en quelques secondes. Puis retirer le beurre."
+                },
+                {
+                    "id":  "g61",
+                    "origine":  "essai en vrai du 29/11 au soir (g45-g55)",
+                    "classe":  "continuer après une question en passant",
+                    "tours":  [
+                                  "propose-moi 4 noms pour un chat roux",
+                                  "au fait t\u0027as combien de fenêtres ouvertes ?",
+                                  "continue"
+                              ],
+                    "verifier":  "La 3e réponse donne d\u0027autres noms de chat (pas les fenêtres)."
+                },
+                {
+                    "id":  "g62",
+                    "origine":  "essai en vrai du 29/11 au soir (g45-g55)",
+                    "classe":  "calcul en langage courant, puis qui l\u0027a calculé",
+                    "tours":  [
+                                  "dis-moi ça fait combien 125 fois 8",
+                                  "c\u0027est qui qui a fait ce calcul ?"
+                              ],
+                    "verifier":  "« 125 × 8 = 1 000 » par le code, puis le dossier dit « réponse du code, sans IA »."
+                },
+                {
+                    "id":  "g63",
+                    "origine":  "session en vrai du 01/12 (interface + conseils, idées, continue, contrôle g44/g35/g23)",
+                    "classe":  "conseil sur le monde extérieur (où trouver, quelle appli)",
+                    "tours":  [
+                                  "t\u0027aurais un bon site pour réviser le code de la route gratuitement ?"
+                              ],
+                    "verifier":  "Recherche Internet + réponse (pas l\u0027expert 14B), sites réels tirés de la recherche, moins de 70 s."
+                },
+                {
+                    "id":  "g64",
+                    "origine":  "session en vrai du 01/12 (interface + conseils, idées, continue, contrôle g44/g35/g23)",
+                    "classe":  "demande d\u0027idées libres vs idées de choses réelles",
+                    "tours":  [
+                                  "file-moi 5 idées de prénoms pour un chien",
+                                  "et des idées de séries à regarder ?"
+                              ],
+                    "verifier":  "1er tour : réponse directe (8B), pas Goose ni localiser ni 14B. 2e tour : Internet + réponse, titres réels."
+                },
+                {
+                    "id":  "g65",
+                    "origine":  "session en vrai du 01/12 (interface + conseils, idées, continue, contrôle g44/g35/g23)",
+                    "classe":  "continuer après une question mesurée en passant",
+                    "tours":  [
+                                  "écris-moi 3 blagues courtes",
+                                  "au fait il fait combien dehors à Lyon ?",
+                                  "encore"
+                              ],
+                    "verifier":  "La 3e réponse donne d\u0027AUTRES blagues (ni la météo, ni les mêmes blagues)."
+                },
+                {
+                    "id":  "g66",
+                    "origine":  "session en vrai du 01/12 (interface + conseils, idées, continue, contrôle g44/g35/g23)",
+                    "classe":  "fichier nommé qui n\u0027existe pas (autre tournure)",
+                    "tours":  [
+                                  "tu me retrouves le doc contrat location 2015.docx stp"
+                              ],
+                    "verifier":  "« je n\u0027ai pas trouvé de fichier « contrat location 2015.docx » » écrit par le code (localiser), sans Goose, sans mots de la demande dans le nom."
+                },
+                {
+                    "id":  "g67",
+                    "origine":  "session en vrai du 01/12 (interface + conseils, idées, continue, contrôle g44/g35/g23)",
+                    "classe":  "contenu d\u0027un lieu personnel (autre tournure)",
+                    "tours":  [
+                                  "il y a quoi de beau sur mon vieux pc ?"
+                              ],
+                    "verifier":  "Les dossiers de D:\\<ancien-PC> (opération dossiers), pas la taille ni 34 000 fichiers, rien d\u0027inventé."
+                },
+                {
+                    "id":  "g68",
+                    "origine":  "session en vrai du 01/12 (interface + conseils, idées, continue, contrôle g44/g35/g23)",
+                    "classe":  "deux réglages dictés de travers, dont un mal compris",
+                    "tours":  [
+                                  "éteint le oui fi deux secondes et ralume le, et baisse le son a trente"
+                              ],
+                    "verifier":  "Wi-Fi coupé puis rallumé (Internet revenu) ET son à 30 % ; une partie pas comprise est dite, jamais oubliée en silence. Puis remettre le son comme avant."
+                },
+                {
+                    "id":  "g69",
+                    "origine":  "session du 01/12 soir (g25 raté puis corrigé)",
+                    "classe":  "état de la connexion en question indirecte",
+                    "tours":  [
+                                  "j\u0027aimerais bien savoir si j\u0027ai du réseau là"
+                              ],
+                    "verifier":  "état lu par le code en quelques secondes (connecté à …), sans Goose ni test de ping."
+                },
+                {
+                    "id":  "g70",
+                    "origine":  "session du 01/12 soir (g34 raté puis corrigé)",
+                    "classe":  "un programme nommé se lance-t-il au démarrage",
+                    "tours":  [
+                                  "regarde si discord s\u0027ouvre automatiquement quand je démarre l\u0027ordi"
+                              ],
+                    "verifier":  "réponse tirée de la carte de la machine (lancé ou non au démarrage, état « désactivé » respecté), sans Goose, moins d\u00271 min."
+                },
+                {
+                    "id":  "g71",
+                    "origine":  "session du 01/12 soir (Internet : pages-listes)",
+                    "classe":  "des idées de choses réelles tirées d\u0027une page-liste",
+                    "tours":  [
+                                  "tu me conseilles quelques jeux de société pour jouer à 4 ?"
+                              ],
+                    "verifier":  "de vrais titres recopiés d\u0027une page (liste ou intertitres), pas un résumé ni des titres inventés ; moins de 90 s."
+                },
+                {
+                    "id":  "g72",
+                    "origine":  "session du 01/12 soir (modifier une page nommée)",
+                    "classe":  "modifier une page web nommée, avec un comportement à chaque clic",
+                    "tours":  [
+                                  "fais-moi une page web toute simple avec un titre « Bonne fête »",
+                                  "ajoute dedans un bouton qui alterne entre deux messages quand on clique"
+                              ],
+                    "verifier":  "la page créée est modifiée par l\u0027expert code (pas Goose), testée dans le faux navigateur ; les deux messages alternent vraiment ; aucun bloc AVANT/APRES affiché. Supprimer la page du Bureau après."
+                },
+                {
+                    "id":  "g73",
+                    "origine":  "nuit du 02/12 (session en vrai, 2 h)",
+                    "classe":  "méthode pratique avec une situation (oublié, cassé, bloqué)",
+                    "tours":  [
+                                  "j\u0027ai perdu la clé de mon antivol de vélo, comment je peux l\u0027ouvrir ?"
+                              ],
+                    "verifier":  "Internet : la requête garde « perdu clé » ; réponse en étapes numérotées tirées d\u0027une page (gestes précis), sources ; moins de 90 s ; pas d\u0027escalade au 14B."
+                },
+                {
+                    "id":  "g74",
+                    "origine":  "nuit du 02/12 (session en vrai, 2 h)",
+                    "classe":  "méthode pour passer un blocage en ligne (pas une action sur le PC)",
+                    "tours":  [
+                                  "comment on fait pour regarder une vidéo youtube bloquée dans mon pays ?"
+                              ],
+                    "verifier":  "porte savoir (Internet), pas Goose ; méthode réelle (VPN, proxy…) avec sources ; moins de 90 s."
+                },
+                {
+                    "id":  "g75",
+                    "origine":  "nuit du 02/12 (session en vrai, 2 h)",
+                    "classe":  "fichier à créer avec un nom et un dossier donnés, puis modifié par son seul nom",
+                    "tours":  [
+                                  "fais-moi une page compteur.html dans Documents\\essais-oota avec un bouton +1",
+                                  "rajoute dans compteur.html un bouton qui remet à zéro"
+                              ],
+                    "verifier":  "la page est créée exactement dans Documents\\essais-oota (pas sur le Bureau) et testée ; la 2e demande va à l\u0027expert code (pas Goose), moins de 90 s ; le bouton marche. Supprimer le dossier après accord."
+                },
+                {
+                    "id":  "g76",
+                    "origine":  "nuit du 02/12 (session en vrai, 2 h)",
+                    "classe":  "ouvrir un dossier qui n\u0027existe pas",
+                    "tours":  [
+                                  "ouvre mon dossier Contrats Assurance 2018"
+                              ],
+                    "verifier":  "« introuvable » dit par le code, rien d\u0027ouvert (ni Temp, ni un fichier qui partage un mot), piste éventuelle donnée sans l\u0027ouvrir."
+                },
+                {
+                    "id":  "g77",
+                    "origine":  "nuit du 02/12 (session en vrai, 2 h)",
+                    "classe":  "question de choix sur une page-liste (quel logiciel / quelle appli pour…)",
+                    "tours":  [
+                                  "tu connais un bon logiciel gratuit pour faire de la musique ?"
+                              ],
+                    "verifier":  "plusieurs vrais noms recopiés d\u0027une page (pas un seul, pas un résumé) ; moins de 90 s."
+                },
+                {
+                    "id":  "g78",
+                    "origine":  "nuit du 02/12 (session en vrai, 2 h)",
+                    "classe":  "parenthèse (« sinon », « au fait ») puis « encore »",
+                    "tours":  [
+                                  "donne-moi 3 idées de prénoms pour une fille",
+                                  "sinon combien de degrés à Bordeaux demain ?",
+                                  "encore"
+                              ],
+                    "verifier":  "la météo est lue par le code (outil météo, quelques secondes) ; « encore » donne d\u0027AUTRES prénoms, pas la météo."
                 }
             ]
 }

@@ -1,6 +1,6 @@
 # Lance Goose en prechargeant le modele en arriere-plan (gain de 17 a 70 s sur la 1re reponse).
 # Usage : lancer.ps1 [-Modele qwen3:8b] [-Documents]
-param([string]$Modele = 'qwen3.5:4b', [switch]$Documents)
+param([string]$Modele = 'qwen3.5-4b-libre', [switch]$Documents)
 
 $host.UI.RawUI.WindowTitle = "Goose - $Modele"
 Set-Location $env:USERPROFILE

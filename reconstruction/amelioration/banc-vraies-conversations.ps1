@@ -88,7 +88,7 @@ foreach ($sc in $scenarios) {
     # dans un terminal neuf -> « mets tout ? jour », 4 cas ratés pour rien). Les tours passent par un fichier UTF-8 lu par cmd « < ».
     $fEntree = Join-Path $env:TEMP "oota_banc_entree_$PID.txt"; [IO.File]::WriteAllText($fEntree, $entree + "`n", (New-Object Text.UTF8Encoding $false))
     $ancienSortie = [Console]::OutputEncoding; try { [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false } catch {}
-    try { $sortie = (cmd /c "powershell -NoProfile -ExecutionPolicy Bypass -File `"$assistant`" -Simuler < `"$fEntree`"" | Out-String) -replace '\x1b\[[0-9;]*m', '' }
+    try { $sortie = (cmd /c "chcp 65001>nul & powershell -NoProfile -ExecutionPolicy Bypass -File `"$assistant`" -Simuler < `"$fEntree`"" | Out-String) -replace '\x1b\[[0-9;]*m', '' }
     finally { try { [Console]::OutputEncoding = $ancienSortie } catch {}; Remove-Item -LiteralPath $fEntree -ErrorAction SilentlyContinue }
     $s = [math]::Round($chrono.Elapsed.TotalSeconds)
     # 21/11/2026 : l'invite « Toi » de Read-Host ne passe pas dans la sortie capturée (le découpage d'avant prenait TOUTE la sortie,

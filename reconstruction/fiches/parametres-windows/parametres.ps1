@@ -184,7 +184,9 @@ PERSONNALISATION
 EXPLORATEUR
   extensions <on|off>   (afficher les extensions)    fichiers-caches <on|off>   redemarrer-explorateur
 APPLICATIONS
-  demarrage <liste | desactiver "Nom" | activer "Nom">
+  demarrage <liste | desactiver "Nom" | activer "Nom">   (ou en un seul mot : demarrage "desactiver Nom")
+AFFICHAGE
+  eclairage-nocturne <on|off|etat>   (mode nuit, filtre de lumière bleue)
 HEURE ET LANGUE
   fuseau <liste [mot] | Id>          format-regional <fr-FR|ar-MA|en-US...>
 JEUX / CONFIDENTIALITÉ
@@ -355,10 +357,54 @@ switch -regex ($Action.ToLower()) {
     $etat = { param($n) $b = Lire $ok $n; if ($b -and ($b[0] % 2) -eq 1) { 'désactivée' } else { 'activée' } }
     if (-not $Valeur -or $Valeur -eq 'liste') { $entrees | ForEach-Object { "{0,-12} {1}" -f (& $etat $_.Name), $_.Name }
         "(Applications installées pour tous les utilisateurs : nécessite admin, voir ouvrir 'démarrage')"; break }
-    $cible = $entrees | Where-Object Name -match [regex]::Escape($Option) | Select-Object -First 1; if (-not $cible) { throw "Application de démarrage introuvable : $Option" }
+    # 29/11/2026 (mesure finale) : oOTA passe action + valeur seulement (« demarrage "desactiver Steam" ») : le nom restait dans
+    # $Valeur, $Option était vide, et un nom vide correspondait à la PREMIÈRE application de la liste. Le nom est séparé ici, et un nom
+    # vide n'est jamais accepté.
+    if (-not $Option -and $Valeur -match '^\s*((?:d[ée]s)?activ\w*|on|off|enl[eè]ve\w*|retire\w*)\s+(.+)$') { $Valeur = $Matches[1]; $Option = $Matches[2].Trim(' "''') }
+    if ($Valeur -match '^(off|enl|retir)') { $Valeur = 'desactiver' } elseif ($Valeur -eq 'on') { $Valeur = 'activer' }
+    # 29/11/2026 (soir, cas g45-g55) : « demarrage Discord » (le verbe perdu) était refusé ; un nom seul = on lit son état.
+    if (-not $Option -and $Valeur -notmatch '^((d[ée]s)?activ|etat$)') { $Option = $Valeur.Trim(' "'''); $Valeur = 'etat' }
+    if (-not $Option.Trim()) { throw "dis-moi quelle application (ex. demarrage `"desactiver Steam`"). Applications au démarrage : $(($entrees.Name) -join ', ')" }
+    $cible = $entrees | Where-Object { $_.Name -match [regex]::Escape($Option) -or "$($_.Value)" -match [regex]::Escape($Option) } | Select-Object -First 1
+    if (-not $cible) {
+        $ailleurs = @('HKLM:\Software\Microsoft\Windows\CurrentVersion\Run', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run') | ForEach-Object { (Get-ItemProperty $_ -ErrorAction SilentlyContinue).PSObject.Properties | Where-Object { $_.Name -notlike 'PS*' -and ($_.Name -match [regex]::Escape($Option) -or "$($_.Value)" -match [regex]::Escape($Option)) } }
+        if ($ailleurs) { "À FAIRE PAR L'UTILISATEUR : « $(@($ailleurs)[0].Name) » démarre pour tous les utilisateurs du PC : le changer demande les droits administrateur. Ouvre la page « Applications au démarrage » (ouvrir démarrage) et décoche-la. Dis-le-lui franchement (pas « c'est désactivé »)."; break }
+        # 29/11/2026 (soir) : une application absente du démarrage ne se lance pas toute seule : pour « empêche X de se lancer »,
+        # c'est la réponse (rien à changer), pas un échec qui envoyait Goose tourner en rond. Le dossier « Démarrage » est regardé aussi.
+        $dossierDem = [Environment]::GetFolderPath('Startup')
+        $raccourci = @(Get-ChildItem $dossierDem -File -ErrorAction SilentlyContinue | Where-Object { $_.BaseName -match [regex]::Escape($Option) }) | Select-Object -First 1
+        if ($raccourci) { "À FAIRE PAR L'UTILISATEUR : « $($raccourci.BaseName) » démarre par un raccourci du dossier Démarrage ($dossierDem). Ouvre la page « Applications au démarrage » (ouvrir démarrage) et décoche-la."; break }
+        if ($Valeur -match '^(d[ée]s|etat)') { "Rien à changer : « $Option » ne se lance pas au démarrage de Windows (applications au démarrage : $(($entrees.Name) -join ', '))."; break }
+        throw "Application de démarrage introuvable : $Option (au démarrage : $(($entrees.Name) -join ', '))"
+    }
+    if ($Valeur -match '^etat') { "Démarrage de $($cible.Name) : $(& $etat $cible.Name)"; break }
     $avant = & $etat $cible.Name
     $octets = [byte[]](@($(if ($Valeur -match 'desact|désact') { 3 } else { 2 })) + @(0) * 11)
     Ecrire $ok $cible.Name $octets 'Binary'; Rapport "Démarrage de $($cible.Name)" $avant (& $etat $cible.Name)
+  }
+
+  # 29/11/2026 (A_AMELIORER : « mets l'écran en mode nuit » -> la page s'ouvrait seulement). Windows garde ce réglage dans un bloc
+  # binaire du registre (format non documenté, connu de la communauté) : allumé = octet 18 à 0x15 et « 10 00 » inséré à l'octet 23 ;
+  # éteint = 0x13 sans ces deux octets ; l'horodatage (octets 10 à 14, entier à longueur variable) doit avancer pour que Windows
+  # applique le changement. Une copie du bloc est gardée avant ; un format inattendu n'est jamais modifié (on ouvre la page à la place).
+  '^(eclairage-nocturne|mode-nuit|nightlight)$' {
+    $k = if ($env:OOTA_CLE_ECLAIRAGE) { $env:OOTA_CLE_ECLAIRAGE } else { 'HKCU:\Software\Microsoft\Windows\CurrentVersion\CloudStore\Store\DefaultAccount\Current\default$windows.data.bluelightreduction.bluelightreductionstate\windows.data.bluelightreduction.bluelightreductionstate' }
+    if (-not (Test-Path $k)) { throw "réglage introuvable : ouvre une fois la page (ouvrir `"éclairage nocturne`") pour que Windows le crée" }
+    $etatE = { $b = [byte[]](Get-ItemProperty $k).Data; if ($b.Length -gt 25 -and $b[18] -eq 0x15 -and $b[23] -eq 0x10 -and $b[24] -eq 0x00) { 'activé' } elseif ($b.Length -gt 23 -and $b[18] -eq 0x13) { 'désactivé' } else { 'inconnu' } }
+    $avant = & $etatE
+    if (-not $Valeur -or $Valeur -eq 'etat') { "Éclairage nocturne : $avant"; break }
+    $veut = OnOff $Valeur
+    if ($avant -eq 'inconnu') { throw "format du réglage inattendu : je n'y touche pas. Utilise : ouvrir `"éclairage nocturne`"" }
+    if ($veut -eq ($avant -eq 'activé')) { Rapport 'Éclairage nocturne' $avant $avant; break }
+    $d = [byte[]](Get-ItemProperty $k).Data
+    $sauve = Join-Path $env:LOCALAPPDATA 'oOTA\eclairage-nocturne-avant.bin'; New-Item -ItemType Directory -Force (Split-Path $sauve) | Out-Null; [IO.File]::WriteAllBytes($sauve, $d)
+    $l = New-Object 'System.Collections.Generic.List[byte]'; $l.AddRange($d)
+    if ($veut) { $l[18] = 0x15; $l.InsertRange(23, [byte[]](0x10, 0x00)) } else { $l[18] = 0x13; $l.RemoveRange(23, 2) }
+    $t = [long][DateTimeOffset]::UtcNow.ToUnixTimeSeconds()
+    for ($i = 0; $i -lt 5; $i++) { $o = $t -band 0x7F; $t = $t -shr 7; if ($i -lt 4) { $o = $o -bor 0x80 }; $l[10 + $i] = [byte]$o }
+    Set-ItemProperty -Path $k -Name Data -Value ([byte[]]$l.ToArray()) -Type Binary
+    Start-Sleep -Milliseconds 600
+    Rapport 'Éclairage nocturne' $avant (& $etatE)
   }
 
   '^fuseau$' {

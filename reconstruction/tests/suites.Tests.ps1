@@ -55,6 +55,14 @@ Describe 'Ce qui ne doit PAS reprendre la tâche' {
         $script:accordAttendu = $true; Preparer $histoTache
         try { Suite-De-Tache 'oui' | Should BeNullOrEmpty } finally { $script:accordAttendu = $false }
     }
+    # 29/11/2026 (mesure finale) : oOTA relancée entre les deux messages (accordAttendu perdu), question d'accord qui partage des mots avec la tâche
+    It '« vas-y » à la question d''accord écrite par le code, même sans accordAttendu et avec des mots communs à la tâche' {
+        $script:accordAttendu = $false
+        Preparer ($histoTache + @(@{ role = 'user'; content = 'renomme les fichiers du projet' }, @{ role = 'assistant'; content = "Mon capitaine, je vais renommer les fichiers du projet. Ça ne se défait pas facilement : je le fais ?"; source = 'pc' }))
+        Suite-De-Tache 'vas-y' | Should BeNullOrEmpty
+        Preparer ($histoTache + @(@{ role = 'assistant'; content = "Mon capitaine, voici exactement ce que je vais faire (rien n'est encore fait) : compresser 7 fichier(s) du projet. Je lance ?"; source = 'pc' }))
+        Suite-De-Tache 'oui vas y' | Should BeNullOrEmpty
+    }
     It 'une tâche de plus de 12 h ne revient pas' {
         Preparer $histoTache; $script:tache.maj = (Get-Date).AddHours(-13).ToString('o')
         Suite-De-Tache 'continue' | Should BeNullOrEmpty

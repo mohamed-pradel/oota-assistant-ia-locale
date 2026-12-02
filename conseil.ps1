@@ -20,7 +20,7 @@ param(
     [string]$Contexte,   # fin de la conversation en cours (envoyée par oOTA), pour comprendre les questions de suite
     [switch]$Web, [switch]$Expert, [switch]$Rapide, [switch]$Details,
     [switch]$PourOota,   # 21/11/2026 : appelé par oOTA : seule la réponse sort (oOTA la nettoie et l'affiche), pas le cadre
-    [string]$AgentGPU = 'qwen3.5:4b',
+    [string]$AgentGPU = 'qwen3.5-4b-libre',   # 27/11/2026 : le 4B passé par Heretic (moins de refus)
     [string]$AgentCPU = 'gemma4:e2b-it-qat',
     [int]$MaxMots = 250
 )

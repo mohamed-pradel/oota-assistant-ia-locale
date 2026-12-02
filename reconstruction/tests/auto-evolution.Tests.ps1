@@ -61,6 +61,12 @@ Describe 'Auto-évolution : liste blanche et garde-fous' {
         $null = Preparer-Bac
         (Genre-Cible (Join-Path $env:APPDATA 'Block\goose\config\.goosehints')).genre | Should Be 'gardefou'
     }
+    It 'refonte (28/11) : un module d''assistant.ps1 (modules\*.ps1) est du code : seulement en proposition ; budget, surveillant et preuves sont des garde-fous' {
+        $bac = Preparer-Bac
+        (Genre-Cible "$bac\projet\modules\dossier.ps1").genre | Should Be 'code'
+        foreach ($f in 'Budget-Depasse', 'Peut-Relancer', 'Verifier-Preuve', 'Preuves-Pour-Juge') { $script:EvoConf.FonctionsGardes -contains $f | Should Be $true }
+        'if ($repetee) {' | Should Match $script:EvoConf.ReGardeLignes
+    }
     It 'code : jamais appliqué, seulement proposé (diff + fichier proposé), le vrai fichier ne change pas' {
         $bac = Preparer-Bac
         $f = "$bac\projet\assistant.ps1"; $avant = [IO.File]::ReadAllText($f)

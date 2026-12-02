@@ -97,6 +97,9 @@ Copy-Item "$skills\*" "$r\fiches\" -Recurse -Force
 # scripts d'oOTA et de l'équipe (ajouté le 11/11/2026 : experts.json, outils.json, orthographe.cs, bac_a_sable.py…)
 # 20/11/2026 : + installer.ps1, Installer-oOTA.cmd, shell-utf8.cs (la copie d'installer.ps1 datait du 15/11 : jamais rafraîchie)
 Copy-Item (Join-Path $projet '*') $r -Include 'assistant.ps1', 'conseil.ps1', 'lancer.ps1', 'oota_identite.md', 'orthographe.cs', 'experts.json', 'outils.json', 'installer.ps1', 'Installer-oOTA.cmd', 'shell-utf8.cs' -Force
+# 28/11/2026 (refonte de l'aiguillage) : assistant.ps1 charge des modules (modules\*.ps1) : sans eux, la copie ne démarre plus
+New-Item -ItemType Directory -Force "$r\modules" | Out-Null
+Get-ChildItem (Join-Path $projet 'modules\*') -File -Include '*.ps1' | Copy-Item -Destination "$r\modules\" -Force
 New-Item -ItemType Directory -Force "$r\equipe" | Out-Null
 Get-ChildItem (Join-Path $projet 'equipe\*') -File -Include '*.py', '*.json', '*.html', '*.ps1', '*.md' | Copy-Item -Destination "$r\equipe\" -Force
 # outils d'oOTA (12/11/2026 : carte de la machine). La carte elle-même (connaissances\) n'est pas copiée : propre à ce PC, régénérée en 25 s.

@@ -86,6 +86,13 @@ if ($disques.Count) {
 $chemin = $null
 foreach ($k in $connus.Keys) { if ($norm -match $k) { $chemin = $connus[$k]; break } }
 if (-not $chemin -and (Test-Path -LiteralPath $d -PathType Container)) { $chemin = (Resolve-Path -LiteralPath $d).Path }
+# 28/11/2026 (soir, rejeu des vraies demandes) : « Documents/essai oOTA 22-11 » -> introuvable, alors que le dossier existe : un nom
+# courant SUIVI d'un sous-dossier (« Documents\x », « Bureau/x », « mes documents\x ») n'était reconnu qu'écrit seul.
+if (-not $chemin -and $d -match '[\\/]' -and $d -notmatch '^[A-Za-z]:') {
+    $parts = @(($d -replace '/', '\').Split('\') | Where-Object { $_.Trim() })
+    $tete = ($parts[0].Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '').ToLower() -replace '^(mon|ma|mes|le|la|les|dossier|repertoire)\s+', ''
+    foreach ($k in $connus.Keys) { if ($tete -match $k) { $essai = Join-Path $connus[$k] (($parts | Select-Object -Skip 1) -join '\'); if (Test-Path -LiteralPath $essai -PathType Container) { $chemin = (Resolve-Path -LiteralPath $essai).Path }; break } }
+}
 if (-not $chemin) {
     $loc = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'localiser.ps1') -Quoi $d -Rapide 2>$null | Out-String)
     if ($loc -match 'MEILLEUR RÉSULTAT : (.+?)\s+\(dossier') { $chemin = $Matches[1].Trim() }

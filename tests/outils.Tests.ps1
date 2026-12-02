@@ -19,6 +19,9 @@ Describe 'mesurer-fichiers.ps1 : le programme compte, pas le modèle' {
         $s = Lancer-Outil 'mesurer-fichiers.ps1' @{ Dossier = $d; Operation = 'compter' }
         $s | Should Match 'RÉSULTAT : 2 fichier'; $s | Should Match 'sous-dossiers.*3 fichier'
     }
+    It 'un nom courant suivi d''un sous-dossier (« projet/modules », « projet\modules ») est trouvé (rejeu du 28/11 : « Documents/essai… »)' {
+        foreach ($x in 'projet/modules', 'projet\modules') { Lancer-Outil 'mesurer-fichiers.ps1' @{ Dossier = $x; Operation = 'compter' } | Should Match ([regex]::Escape("Dossier : $(Join-Path (Split-Path $ici) 'modules')")) }
+    }
     It 'compter avec les sous-dossiers = 3' { Lancer-Outil 'mesurer-fichiers.ps1' @{ Dossier = $d; Operation = 'compter'; SousDossiers = 'oui' } | Should Match 'RÉSULTAT : 3 fichier' }
     It 'filtre .txt = 2' { Lancer-Outil 'mesurer-fichiers.ps1' @{ Dossier = $d; Operation = 'compter'; SousDossiers = 'oui'; Filtre = '.txt' } | Should Match 'RÉSULTAT : 2 fichier' }
     It 'plus gros = gros.bin (293 Ko), puis moyen.txt' {
@@ -101,12 +104,27 @@ Describe 'Serveur MCP « pc » (mcp-pc.ps1) : ce que Goose voit' {
     It 'initialize répond avec le nom « pc »' { $rep[1].result.serverInfo.name | Should Be 'pc' }
     It 'les 6 outils sont proposés' {
         $noms = @($rep[2].result.tools | ForEach-Object name)
-        foreach ($n in 'localiser', 'mesurer_fichiers', 'inspecter_projet', 'lancer_en_fond', 'tester_page', 'php_extensions') { $noms -contains $n | Should Be $true }
+        foreach ($n in 'localiser', 'mesurer_fichiers', 'inspecter_projet', 'lancer_en_fond', 'tester_page', 'php_extensions', 'qui_a_repondu') { $noms -contains $n | Should Be $true }
     }
     It 'chaque outil a une description et un schéma' { foreach ($t in $rep[2].result.tools) { $t.description | Should Not BeNullOrEmpty; $t.inputSchema.type | Should Be 'object' } }
     It 'tools/call mesurer_fichiers lance le vrai script (2 fichiers)' { $rep[3].result.content[0].text | Should Match 'RÉSULTAT : 2 fichier'; $rep[3].result.isError | Should Be $false }
     It 'un outil inventé -> erreur claire' { $rep[4].result.isError | Should Be $true; $rep[4].result.content[0].text | Should Match 'Outil inconnu' }
     It 'une méthode inconnue -> erreur JSON-RPC -32601' { $rep[5].error.code | Should Be -32601 }
+}
+
+Describe 'qui-a-repondu.ps1 (refonte, étape B) : qui a fait quoi, lu dans le dossier, jamais deviné' {
+    $f = Join-Path $TestDrive 'parcours.jsonl'
+    $l1 = '{"numero":4,"demande":"ferme ping","categorie":"action","duree_s":3.2,"etapes":[{"quoi":"decision","qui":"aiguillage (code)","verdict":"direct"},{"quoi":"outil","nom":"fermer_programme","qui":"outil fermer_programme","ok":true,"verdict":"réussi","sortie_courte":"FERMÉ ping"},{"quoi":"juge","sans_ia":true,"ok":true,"qui":"code","verdict":"accepté"}]}'
+    $l2 = '{"demande":"banc","banc":true,"etapes":[{"quoi":"goose","modele":"qwen3:8b","commandes":["a"]}]}'
+    [IO.File]::WriteAllText($f, "$l1`n$l2`n", (New-Object Text.UTF8Encoding $false))
+    It 'la dernière vraie demande (le banc est ignoré) : outil, vérifié par le code' {
+        $s = Lancer-Outil 'qui-a-repondu.ps1' @{ Fichier = $f }
+        $s | Should Match 'Demande n°4 « ferme ping »'
+        $s | Should Match 'outil fermer_programme — réussi'
+        $s | Should Match 'En bref : outil fermer_programme · vérifié par le code · 3 s'
+        $s | Should Not Match 'banc'
+    }
+    It 'fichier absent : le dit, sans rien inventer' { Lancer-Outil 'qui-a-repondu.ps1' @{ Fichier = (Join-Path $TestDrive 'absent.jsonl') } | Should Match 'AUCUNE DEMANDE NOTÉE' }
 }
 
 Describe 'Outils qui lisent le PC (lecture seule)' {
@@ -122,6 +140,19 @@ Describe 'Outils qui lisent le PC (lecture seule)' {
     It 'trouver-sur-pc.ps1 : « calculatrice » -> calc' {
         if (-not (Test-Path (Join-Path (Split-Path $ici) 'connaissances\carte_machine.md'))) { Set-TestInconclusive 'pas de carte de la machine'; return }
         Lancer-Outil 'trouver-sur-pc.ps1' @{ Quoi = 'calculatrice' } | Should Match '(?i)calc'
+    }
+    It 'trouver-sur-pc.ps1 : l''aide d''un programme ne passe pas devant le programme (« 7-Zip Help », cas g50 du 29/11)' {
+        $c = Join-Path $TestDrive 'carte.md'
+        Set-Content $c -Encoding UTF8 -Value @(
+            '- APPLI Zorglub Help — compression — lancer : Start-Process "C:\zz\zorglub.chm"',
+            '- APPLI Zorglub File Manager — compression — lancer : Start-Process "C:\zz\zfm.exe"')
+        $env:OOTA_CARTE = $c
+        try {
+            $s = (Lancer-Outil 'trouver-sur-pc.ps1' @{ Quoi = 'zorglub' }) -join "`n"
+            ($s -split "`n" | Where-Object { $_ -match '^\[' } | Select-Object -First 1) | Should Match 'File Manager'
+            $s2 = (Lancer-Outil 'trouver-sur-pc.ps1' @{ Quoi = 'aide zorglub' }) -join "`n"
+            ($s2 -split "`n" | Where-Object { $_ -match '^\[' } | Select-Object -First 1) | Should Match 'Help'
+        } finally { Remove-Item Env:\OOTA_CARTE -ErrorAction SilentlyContinue }
     }
     It 'php-extensions.ps1 -Lister : liste sans rien changer' {
         if (-not (Get-Command php -ErrorAction SilentlyContinue) -and -not (Test-Path 'C:\Program Files\PHP\php.exe')) { Set-TestInconclusive 'PHP absent'; return }
@@ -245,6 +276,11 @@ Describe 'rappels.ps1 : rappels et tâches régulières (idée n°24)' {
     $m = '2026-11-17T18:45:00'   # mardi 17/11/2026, 18 h 45
     $lire = { param($quand) $s = Lancer-Outil 'rappels.ps1' @{ Action = 'analyser'; Quand = $quand; Maintenant = $m }; if ($s -match '^\{') { $s | ConvertFrom-Json } else { $s } }
     It 'dans 20 minutes -> 19 h 05 aujourd''hui' { (& $lire 'dans 20 minutes').lisible | Should Be 'le 17/11/2026 à 19 h 05' }
+    It 'contrôle g14 (28/11) : demi-heure, quart d''heure, trois quarts d''heure' {
+        (& $lire 'dans une demi heure').lisible | Should Be 'le 17/11/2026 à 19 h 15'
+        (& $lire "dans un quart d'heure").lisible | Should Be 'le 17/11/2026 à 19 h 00'
+        (& $lire "dans trois quarts d'heure").lisible | Should Be 'le 17/11/2026 à 19 h 30'
+    }
     It 'demain à 9h -> 18/11 à 9 h' { (& $lire 'demain à 9h').lisible | Should Be 'le 18/11/2026 à 09 h 00' }
     It 'à 18h30 déjà passé -> demain' { (& $lire 'à 18h30').lisible | Should Be 'le 18/11/2026 à 18 h 30' }
     It 'ce soir -> 20 h aujourd''hui' { (& $lire 'ce soir').lisible | Should Be 'le 17/11/2026 à 20 h 00' }
@@ -280,6 +316,17 @@ Describe 'rappels.ps1 : rappels et tâches régulières (idée n°24)' {
             $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'rappels.ps1') supprimer 1 2>&1) -join "`n"
             $s | Should Match 'Supprimé'
             Get-ScheduledTask -TaskName 'oOTA - essai des tests 1' -ErrorAction SilentlyContinue | Should BeNullOrEmpty
+        }
+        It 'supprimer par ses mots (29/11) : « celui pour appeler le proprio » enlève le bon, pas le dernier créé' {
+            $f = Join-Path $o 'rappels.ps1'
+            & powershell -NoProfile -ExecutionPolicy Bypass -File $f ajouter 'appeler le propriétaire' 'demain à 10h' 2>&1 | Out-Null
+            & powershell -NoProfile -ExecutionPolicy Bypass -File $f ajouter 'sortir le linge' 'demain à 18h' 2>&1 | Out-Null
+            $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File $f supprimer 'celui pour appeler le proprio' 2>&1) -join "`n"
+            $s | Should Match 'Supprimé.*propriétaire'
+            $l = Lancer-Outil 'rappels.ps1' @{ Action = 'liste' }
+            $l | Should Match 'sortir le linge'; $l | Should Not Match 'propriétaire'
+            (& powershell -NoProfile -ExecutionPolicy Bypass -File $f supprimer 'le dentiste' 2>&1) -join "`n" | Should Match "ÉCHEC : aucun rappel ne parle"
+            (& powershell -NoProfile -ExecutionPolicy Bypass -File $f supprimer 'linge' 2>&1) -join "`n" | Should Match 'Supprimé.*linge'
         }
         Get-ScheduledTask -TaskName 'oOTA - essai des tests *' -ErrorAction SilentlyContinue | Unregister-ScheduledTask -Confirm:$false
         Remove-Item Env:\OOTA_RAPPELS, Env:\OOTA_RAPPELS_PREFIXE, Env:\OOTA_RAPPEL_SANS_FENETRE -ErrorAction SilentlyContinue
@@ -609,6 +656,53 @@ Describe 'localiser.ps1 : à note égale, le dossier parent passe devant son sou
     }
 }
 
+Describe 'localiser.ps1 : mots équivalents et nom exact (contrôle de généralisation g19, 28/11)' {
+    It '« mon vieux zorgpc » trouve le lieu connu comme « ancien zorgpc » ; un FICHIER au nom exact ne passe pas devant un dossier' {
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux-equiv.json'
+        $vieux = Join-Path $TestDrive 'Old zorgpc'; New-Item -ItemType Directory -Force $vieux | Out-Null
+        $fich = Join-Path $TestDrive 'zorgphoto.gif'; Set-Content $fich 'x'; $dos = Join-Path $TestDrive 'mes zorgphoto'; New-Item -ItemType Directory -Force $dos | Out-Null
+        $carnet = [ordered]@{ lieux = @([ordered]@{ nom = 'ancien zorgpc'; chemin = $vieux; type = 'dossier'; mots = @('ancien', 'zorgpc') },
+                                       [ordered]@{ nom = 'zorgphoto.gif'; chemin = $fich; type = 'fichier'; mots = @('zorgphoto') },
+                                       [ordered]@{ nom = 'mes zorgphoto'; chemin = $dos; type = 'dossier'; mots = @('zorgphoto') }) }
+        [IO.File]::WriteAllText($env:OOTA_CARNET, ($carnet | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $true))
+        try {
+            $s1 = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'mon vieux zorgpc' -SansRetenir -Rapide 2>&1 | Out-String)
+            $s2 = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'mes zorgphoto' -SansRetenir -Rapide 2>&1 | Out-String)
+        } finally { Remove-Item Env:\OOTA_CARNET }
+        $s1 | Should Match ([regex]::Escape("MEILLEUR RÉSULTAT : $vieux "))
+        $s2 | Should Match ([regex]::Escape("MEILLEUR RÉSULTAT : $dos "))
+    }
+}
+
+Describe 'localiser.ps1 : un nom écrit tel quel (lettres doublées, tirets) et un dossier tout neuf (28/11 soir, plan fiabilité)' {
+    It '« dossier essai-zorgoota sur mon bureau » -> ce dossier, pas un fichier qui contient seulement « zorgoota »' {
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux-tiret.json'
+        $bur = Join-Path $TestDrive 'Bureau-essai'; $vrai = Join-Path $bur 'essai-zorgoota'
+        New-Item -ItemType Directory -Force $vrai | Out-Null; Set-Content (Join-Path $bur 'zorgoota_jeu_serpent.html') 'x'
+        $env:OOTA_LIEUX_PROCHES = $bur
+        try { $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'dossier essai-zorgoota sur mon bureau' -SansRetenir 2>&1 | Out-String) }
+        finally { Remove-Item Env:\OOTA_CARNET, Env:\OOTA_LIEUX_PROCHES }
+        $s | Should Match ([regex]::Escape("MEILLEUR RÉSULTAT : $vrai "))
+    }
+}
+
+Describe 'localiser.ps1 : un mot APPRIS ne passe pas devant le vrai nom, et une erreur apprise se désapprend (refonte H, 28/11)' {
+    It '« dossier zorgheretic » -> le dossier qui s''appelle zorgheretic, pas le projet qui avait appris ce mot ; puis le mot est retiré du projet' {
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux-appris.json'
+        $proj = Join-Path $TestDrive 'Projet Zorg'; $vrai = Join-Path $TestDrive 'zorgheretic'; New-Item -ItemType Directory -Force $proj, $vrai | Out-Null
+        $carnet = [ordered]@{ lieux = @([ordered]@{ nom = 'projet zorg'; chemin = $proj; type = 'dossier'; mots = @('projet', 'zorg', 'zorgheretic') },
+                                       [ordered]@{ nom = 'zorgheretic'; chemin = $vrai; type = 'dossier'; mots = @('zorgheretic') }) }
+        [IO.File]::WriteAllText($env:OOTA_CARNET, ($carnet | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $true))
+        try {
+            $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'dossier zorgheretic' -Rapide 2>&1 | Out-String)
+            $apres = [IO.File]::ReadAllText($env:OOTA_CARNET, [Text.Encoding]::UTF8) | ConvertFrom-Json
+        } finally { Remove-Item Env:\OOTA_CARNET }
+        $s | Should Match ([regex]::Escape("MEILLEUR RÉSULTAT : $vrai "))
+        $s | Should Match 'carnet corrigé'
+        @(@($apres.lieux | Where-Object { $_.chemin -eq $proj })[0].mots) -contains 'zorgheretic' | Should Be $false
+    }
+}
+
 # 22/11/2026 (test en vrai) : le journal mélangeait UTF-16 (winget) et UTF-8 : « FIN code=… » jamais reconnu, « EN COURS » pour toujours
 Describe 'installer.ps1 -Etat : la fin d''une installation est reconnue même dans un journal mal encodé' {
     It 'octet nul devant « FIN code=0 » -> TERMINÉ' {
@@ -731,5 +825,57 @@ Describe 'mesurer-fichiers « contient » et testeur de page « compteur de clic
         $js = Join-Path (Split-Path $ici) 'equipe\tester_web.js'
         ((& node $js $mauvais) | ConvertFrom-Json).statut | Should Be 'echec'
         ((& node $js $bon) | ConvertFrom-Json).statut | Should Be 'ok'
+    }
+}
+
+Describe 'localiser.ps1 -Action ouvrir : n''ouvre pas une chose d''un autre genre que celle demandée (02/12 nuit)' {
+    It '« dossier zorgfacture » : seul un FICHIER porte ce nom -> ÉCHEC introuvable, rien d''ouvert' {
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux-genre.json'
+        $f = Join-Path $TestDrive 'zorgfacture.pdf'; Set-Content $f 'x'
+        $carnet = [ordered]@{ lieux = @([ordered]@{ nom = 'zorgfacture'; chemin = $f; type = 'fichier'; mots = @('zorgfacture') }) }
+        [IO.File]::WriteAllText($env:OOTA_CARNET, ($carnet | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $true))
+        try { $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'dossier zorgfacture' -SansRetenir -Rapide -Action ouvrir 2>&1 | Out-String) } finally { Remove-Item Env:\OOTA_CARNET }
+        $s | Should Match 'ÉCHEC : dossier « zorgfacture » introuvable'
+        $s | Should Not Match 'OUVERT :'
+    }
+}
+Describe 'texte-image.ps1 : le texte d''une image, par la reconnaissance de Windows (chantier 5, 02/12)' {
+    It 'une image fabriquée avec un texte français accentué est relue ; un fichier qui n''est pas une image est refusé' {
+        Add-Type -AssemblyName System.Drawing
+        $img = Join-Path $TestDrive 'facture test.png'
+        $b = New-Object Drawing.Bitmap 1200, 260; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::White); $g.TextRenderingHint = 'AntiAlias'
+        $g.DrawString("Facture à régler avant le 15 décembre`nMontant : 87,50 euros", (New-Object Drawing.Font 'Arial', 30), [Drawing.Brushes]::Black, 30, 30); $b.Save($img, [Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $b.Dispose()
+        $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'texte-image.ps1') -Fichier $img 2>&1 | Out-String)
+        if ($s -match '^ÉCHEC : la reconnaissance de texte de Windows n.est pas disponible') { $s | Should Match 'Paramètres' }   # PC sans la langue (bac à sable)
+        else {
+            $s | Should Match '^TEXTE LU : facture test\.png \(\d+ lignes'
+            $s | Should Match 'régler avant le 15 décembre'
+            $s | Should Match '87,50'
+        }
+        $txt = Join-Path $TestDrive 'notes.txt'; Set-Content $txt 'x'
+        (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'texte-image.ps1') -Fichier $txt 2>&1 | Out-String) | Should Match "ÉCHEC : « notes\.txt » n'est ni une image ni un PDF"
+    }
+}
+Describe 'localiser.ps1 : vitesse pour un dossier introuvable (02/12, 25 s -> 14 s)' {
+    It 'un DOSSIER ou un FICHIER nommé ne se cherche pas sur Internet ; un site, si' {
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux-vide.json'
+        [IO.File]::WriteAllText($env:OOTA_CARNET, '{"lieux":[]}', (New-Object Text.UTF8Encoding $true))
+        try {
+            $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'le dossier Zorgplombier Qwyx 2019' -SansRetenir 2>&1 | Out-String)
+        } finally { Remove-Item Env:\OOTA_CARNET }
+        $s | Should Match 'dans : .*carte du PC'
+        $s | Should Not Match '; Internet'
+    }
+    It 'index du disque : seul le NOM compte, et le nom qui a tous les mots passe devant 900 noms qui n''en ont qu''un' {
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux-vide2.json'
+        [IO.File]::WriteAllText($env:OOTA_CARNET, '{"lieux":[]}', (New-Object Text.UTF8Encoding $true))
+        $bon = Join-Path $TestDrive 'Zorgfactures Qwyxplombier'; New-Item -ItemType Directory -Force $bon | Out-Null
+        $lignes = @(1..900 | ForEach-Object { "$TestDrive\zorgfacture-$_.pdf" }) + @("$TestDrive\Zorgfactures Qwyxplombier\rien.txt", "$TestDrive\Qwyxplombier-parent\autre.txt", $bon)
+        $env:OOTA_INDEX_DISQUE = Join-Path $TestDrive 'index.txt'
+        [IO.File]::WriteAllLines($env:OOTA_INDEX_DISQUE, [string[]]$lignes, (New-Object Text.UTF8Encoding $false))
+        try { $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'dossier Zorgfactures Qwyxplombier' -SansRetenir 2>&1 | Out-String) }
+        finally { Remove-Item Env:\OOTA_CARNET, Env:\OOTA_INDEX_DISQUE }
+        $s | Should Match ('MEILLEUR RÉSULTAT : ' + [regex]::Escape($bon))
+        $s | Should Match 'index du disque \(90[0-9] candidats'
     }
 }

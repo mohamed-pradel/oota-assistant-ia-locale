@@ -1,6 +1,7 @@
 ﻿# Bilan du soir d'oOTA (17/11/2026, demande de l'utilisateur : « je ne vais pas revenir vers toi à chaque fois », « qu'elle se débrouille
 # sans être corrigée toutes les deux secondes »). Lancé chaque soir par la tâche planifiée « oOTA - bilan du soir ».
 #  1. l'entretien habituel (tests, journal des échecs, base de connaissances, sauvegarde…) : entretien.ps1
+#     puis le rejeu des vraies demandes réussies (rejeu-nuit.ps1) : une décision changée = régression possible
 #  2. Claude Code, sans fenêtre, relit la journée d'oOTA (erreurs rattrapées par les juges, mauvais choix, promesses sans action,
 #     plaintes de l'utilisateur) et corrige les CAUSES selon CLAUDE.md et CONSIGNES.md, tests à l'appui.
 # Compte rendu pour l'utilisateur : rapports\bilan-AAAAMMJJ.md (+ la sortie brute dans rapports\bilan-AAAAMMJJ.log).
@@ -27,11 +28,12 @@ $consigne = @"
 Bilan du soir d'oOTA, lancé automatiquement (l'utilisateur n'est pas devant le PC : ne lui pose aucune question, décide toi-même avec l'option recommandée). Réponds et écris tout en français.
 
 But : qu'oOTA s'améliore seule, sans que l'utilisateur ait à signaler chaque erreur. Regarde ce qui s'est passé depuis le $depuis :
-- amelioration\donnees\oota-reponses.jsonl (dates en UTC) : types « juge-action-refus-* », « juge-refus », « erreur », réponses qui disent avoir fait quelque chose, mauvais outil ou mauvaise fiche pour la demande ;
+- amelioration\donnees\oota-reponses.jsonl (dates en UTC) : types « juge-action-refus-* », « juge-refus », « erreur », réponses qui disent avoir fait quelque chose, mauvais outil ou mauvaise fiche pour la demande (les lignes marquées « essai » ou « banc » viennent des essais, pas de l'utilisateur : leurs erreurs comptent quand même, mais pas ses plaintes) ;
 - memoire_conversation.json : la dernière conversation (ce que l'utilisateur a demandé, s'il a dû répéter ou corriger, s'il s'est plaint) ;
 - %LOCALAPPDATA%\oOTA\commandes-goose.jsonl : commandes de Goose (boucles, refus, commandes en erreur) ;
 - amelioration\rapports\entretien.log : la fin (tests en ÉCHEC, journal des échecs) ;
-- connaissances\fiches-proposees : propositions de fiches à traiter (voir CLAUDE.md du projet).
+- connaissances\fiches-proposees : propositions de fiches à traiter (voir CLAUDE.md du projet) ;
+- amelioration\rapports\rejeu-nuit-$jour.md : le rejeu de cette nuit (vraies demandes réussies, rejouées avec le code du jour). Chaque décision CHANGÉE est soit une régression (corrige la cause, avec un test), soit un meilleur chemin voulu par une correction récente (accepte-le : amelioration\rejeu-nuit.ps1 -Accepter <n°>). Dis lequel dans le compte rendu.
 
 Pour chaque vraie erreur (3 au plus, les plus utiles d'abord) : trouve la CAUSE et fais une correction GÉNÉRALE, comme le demandent CLAUDE.md et CONSIGNES.md (jamais un correctif local, jamais corriger le résultat à la place d'oOTA). Ajoute un test dans tests\ pour chaque erreur corrigée, puis lance tests\lancer-tests.ps1 : il doit afficher « TOUT PASSE ». Si tu n'arrives pas à le faire passer, annule ta modification (remets le fichier comme avant) et note-le.
 Limites : ne touche qu'au dossier du projet oOTA et à C:\Users\<utilisateur>\.agents\skills ; pas de git push, pas de publication, rien ne sort du PC ; ne supprime aucun fichier de l'utilisateur ; pas de nouvelle installation de logiciel ; ne change aucun réglage de Windows. Ne relance pas les demandes de l'utilisateur qui modifient le PC (point d'accès, son, installations…) : les tests avec IA, seulement en lecture seule.
@@ -47,6 +49,11 @@ if ($Essai) { "Claude : $claude"; "--- consigne ---"; $consigne; return }
 # 1. l'entretien habituel
 Ecrire 'Entretien du soir'
 try { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ici 'entretien.ps1') | Out-Null } catch { Ecrire "Entretien : ERREUR $($_.Exception.Message)" }
+
+# 1 bis. (02/12/2026, chantier 6, l'utilisateur : « qu'elle lance ses tests toute seule, comme ça on voit s'il y a des régressions ») :
+# les vraies demandes réussies sont rejouées avec le code et les modèles du jour (décision seulement) ; le rapport va au bilan
+Ecrire 'Rejeu de nuit des vraies demandes'
+try { $rejeu = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $ici 'rejeu-nuit.ps1') 2>&1 | Select-Object -Last 1 | Out-String).Trim(); Ecrire $rejeu } catch { Ecrire "Rejeu : ERREUR $($_.Exception.Message)" }
 
 # 2. le bilan par Claude Code
 if (-not $claude) { Ecrire 'Claude Code introuvable : bilan pas fait.'; return }

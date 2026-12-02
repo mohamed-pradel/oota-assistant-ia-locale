@@ -42,6 +42,14 @@ function Analyser-Quand([string]$quand, [datetime]$now) {
     if ($null -eq $h -and $q -match '\bmatin\b') { $h = 9 } elseif ($null -eq $h -and $q -match '\bsoir\b') { $h = 20 } elseif ($null -eq $h -and $q -match '\bapres-midi\b') { $h = 14 }
     if ($null -ne $h -and ($h -gt 23 -or $mn -gt 59)) { return $null }
 
+    # 28/11/2026 (contrôle de généralisation g14) : « dans une demi heure » -> « je ne comprends pas », puis Goose (170 s).
+    # Les fractions d'heure courantes : demi-heure, quart d'heure, trois quarts d'heure.
+    if ($q -match "\bdans (une |un )?(demi|quart|trois quarts?)[- ]?d?.?heure\b") {
+        $mins = switch -regex ($Matches[2]) { '^demi' { 30 } '^trois' { 45 } default { 15 } }
+        $r.debut = $now.AddMinutes($mins)
+        $r.lisible = "le $($r.debut.ToString('dd/MM/yyyy')) à $($r.debut.ToString('HH')) h $($r.debut.ToString('mm'))"
+        return [pscustomobject]$r
+    }
     # « dans 20 minutes », « dans 2 h », « dans 1 heure et demie »
     if ($q -match '\bdans (\d+|une?|deux|trois|quatre|cinq|dix|quinze|trente) ?(secondes?|s|minutes?|min|mn|heures?|h|jours?)\b(?: et demie?)?') {
         $nb = switch ($Matches[1]) { { $_ -match '^\d+$' } { [int]$_ } 'un' { 1 } 'une' { 1 } 'deux' { 2 } 'trois' { 3 } 'quatre' { 4 } 'cinq' { 5 } 'dix' { 10 } 'quinze' { 15 } 'trente' { 30 } }
@@ -150,15 +158,28 @@ switch ($Action) {
         # 23/11/2026 (test en vrai, n°224) : « en fait annule ce rappel » juste après l'avoir créé -> « Quel numéro veux-tu annuler ? »,
         # puis Goose 4 min qui a conclu à tort « il n'a jamais été créé ». Sans numéro : « dernier » (ou « ce rappel ») = le dernier
         # créé ; sinon les mots du rappel (« sortir le linge »). Plusieurs possibles : on le dit, rien n'est supprimé.
+        # 29/11/2026 (mesure finale) : « supprime celui pour appeler le proprio » -> « celui » faisait prendre le DERNIER rappel, et
+        # « proprio » ne trouvait pas « propriétaire ». Les mots passent d'abord : le rappel qui en partage le plus (mot entier ou mêmes
+        # 5 premières lettres) est choisi ; « dernier / ce / celui » ne sert que s'il n'y a aucun mot, ou si aucun rappel ne correspond.
         if (-not $Id -and $l.Count) {
             $t = Sans-Accents $Texte
-            if (-not $t.Trim() -or $t -match '\b(dernier|derniere|ce|cet|celui|celui-la|ca)\b') { $Id = [string](@($l | Sort-Object { [int]$_.id }) | Select-Object -Last 1).id }
-            else {
-                $mots = @([regex]::Matches($t, '[a-z0-9]{3,}') | ForEach-Object { $_.Value } | Where-Object { $_ -notin 'rappel', 'les', 'des', 'une', 'pour', 'mon', 'mes' })
-                $c = @($l | Where-Object { $tx = Sans-Accents $_.texte; @($mots | Where-Object { $tx -match "\b$([regex]::Escape($_))" }).Count -eq $mots.Count -and $mots.Count })
-                if ($c.Count -eq 1) { $Id = [string]$c[0].id }
-                elseif ($c.Count -gt 1) { "À PRÉCISER : plusieurs rappels correspondent à « $Texte » : $(($c | ForEach-Object { Afficher $_ }) -join ' ; '). Rien n'a été supprimé."; exit 1 }
+            $vides = 'rappel', 'rappels', 'les', 'des', 'une', 'pour', 'mon', 'mes', 'celui', 'celle', 'dernier', 'derniere', 'aussi', 'vide', 'supprime', 'supprimer', 'enleve', 'enlever', 'efface', 'effacer', 'annule', 'annuler', 'retire', 'retirer', 'vire', 'virer', 'qui', 'que', 'est', 'aux', 'avec', 'sur', 'dans', 'stp'
+            $mots = @([regex]::Matches($t, '[a-z0-9]{3,}') | ForEach-Object { $_.Value } | Where-Object { $_ -notin $vides })
+            $deictique = -not $t.Trim() -or $t -match '\b(dernier|derniere|ce|cet|celui|celui-la|ca|vide)\b'
+            $c = @()
+            if ($mots.Count) {
+                $scores = foreach ($r0 in $l) {
+                    $motsR = @([regex]::Matches((Sans-Accents "$($r0.texte) $($r0.quand)"), '[a-z0-9]{3,}') | ForEach-Object { $_.Value })
+                    $n = @($mots | Where-Object { $m0 = $_; @($motsR | Where-Object { $_ -eq $m0 -or ($m0.Length -ge 5 -and $_.Length -ge 5 -and $_.Substring(0, 5) -eq $m0.Substring(0, 5)) }).Count }).Count
+                    [pscustomobject]@{ r = $r0; n = $n }
+                }
+                $meilleur = ($scores | Measure-Object n -Maximum).Maximum
+                if ($meilleur -gt 0) { $c = @($scores | Where-Object { $_.n -eq $meilleur } | ForEach-Object { $_.r }) }
             }
+            if ($c.Count -eq 1) { $Id = [string]$c[0].id }
+            elseif ($c.Count -gt 1) { "À PRÉCISER : plusieurs rappels correspondent à « $Texte » : $(($c | ForEach-Object { Afficher $_ }) -join ' ; '). Rien n'a été supprimé."; exit 1 }
+            elseif ($deictique -and -not $mots.Count) { $Id = [string](@($l | Sort-Object { [int]$_.id }) | Select-Object -Last 1).id }
+            elseif ($mots.Count) { "ÉCHEC : aucun rappel ne parle de « $Texte ». Rappels : $(($l | ForEach-Object { Afficher $_ }) -join ' ; '). Rien n'a été supprimé."; exit 1 }
         }
         $r = $l | Where-Object { $_.id -eq $Id }
         if (-not $r) { "ÉCHEC : pas de rappel n° $Id. $(if ($l.Count) { 'Rappels : ' + (($l | ForEach-Object { Afficher $_ }) -join ' ; ') } else { 'Aucun rappel.' })"; exit 1 }

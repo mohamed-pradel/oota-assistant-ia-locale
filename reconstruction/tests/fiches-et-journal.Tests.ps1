@@ -77,6 +77,7 @@ Describe 'Outillage du projet : série de tests et copie reconstruction\ (revue 
     It 'la sauvegarde rafraîchit dans reconstruction\ l''installeur et tous les scripts des outils (pas seulement les .ps1)' {
         $t = [IO.File]::ReadAllText((Join-Path $projet 'amelioration\sauvegarde.ps1'), [Text.Encoding]::UTF8)
         foreach ($n in 'installer.ps1', 'Installer-oOTA.cmd', 'shell-utf8.cs', 'assistant.ps1') { $t | Should Match ([regex]::Escape("'$n'")) }
+        $t | Should Match ([regex]::Escape("'modules\*'"))   # 28/11 (refonte) : assistant.ps1 charge modules\*.ps1, sans eux la copie ne démarre pas
         $ligne = ($t -split "`n" | Where-Object { $_ -match "outils\\\*'\) -File -Include" }) -join ''
         foreach ($ext in @(Get-ChildItem (Join-Path $projet 'outils') -File | ForEach-Object { $_.Extension.ToLower() } | Select-Object -Unique)) {
             $ligne | Should Match ([regex]::Escape("'*$ext'"))
@@ -110,6 +111,22 @@ Describe 'Fiches de Claude cachées à Goose (problème n°123, 20/11/2026)' {
             "$profil\.goose\skills\fiche-a" | Should Not Exist
             "$appdata\Block\goose\config\skills\fiche-a" | Should Not Exist
         } finally { Remove-Item $bac -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+    It 'installer.ps1 déclare vraiment la liste des modèles fabriqués (27/11 : elle était collée dans un commentaire)' {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $projet 'installer.ps1'), [ref]$null, [ref]$null)
+        $aff = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$modelesFabriques' }, $true))
+        $aff.Count | Should Be 1
+        foreach ($m in 'qwen3.5:4b-32k', 'qwen3:8b-q3', 'qwen3.5-4b-libre-32k', 'qwen3-8b-libre') { "$($aff[0].Right)" | Should Match ([regex]::Escape("'$m'")) }
+    }
+    It 'le 8B par défaut : le 8B Heretic s''il est installé, sinon qwen3:8b-q3 (02/12)' {
+        $t = [IO.File]::ReadAllText((Join-Path $projet 'assistant.ps1'), [Text.Encoding]::UTF8)
+        $t | Should Match "elseif \(\`$libre8Installe\) \{ 'qwen3-8b-libre' \} else \{ 'qwen3:8b-q3' \}"
+        $t | Should Match 'library\\qwen3-8b-libre\\latest'
+    }
+    It 'le modèle rapide par défaut : le 4B Heretic s''il est installé, sinon le 4B d''origine (jamais un modèle absent)' {
+        $t = [IO.File]::ReadAllText((Join-Path $projet 'assistant.ps1'), [Text.Encoding]::UTF8)
+        $t | Should Match "\{ 'qwen3\.5-4b-libre-32k' \} else \{ 'qwen3\.5:4b-32k' \}"
+        $t | Should Match "manifests-v2\\ollama\.com"
     }
     It 'installer.ps1 lance le masquage (une installation neuve cache aussi les fiches de Claude)' {
         [IO.File]::ReadAllText((Join-Path $projet 'installer.ps1'), [Text.Encoding]::UTF8) | Should Match "outils\\masquer-fiches-claude\.ps1"

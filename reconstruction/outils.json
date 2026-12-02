@@ -5,7 +5,7 @@
                        "nom":  "parametres_windows",
                        "verdict":  true,
                        "fiche":  "parametres-windows",
-                       "description":  "Change ou lit UN réglage de Windows, puis montre « Avant -\u003e Après ». Exemples (action valeur) : luminosite 40 | volume +10 | volume 50 | muet on | theme sombre | bluetooth off | wifi etat | mode-avion on | veille 0 | ecran-extinction 5 | notifications off | barre-alignement gauche | souris-vitesse 15 | demarrage liste | webcam off | ouvrir \"éclairage nocturne\" | etat. « Ouvre les paramètres de X » ou « ouvre la page X » = action ouvrir avec valeur X (ex. ouvrir bluetooth), jamais etat. N\u0027utilise PAS cet outil pour installer un logiciel, ni pour la mise en veille toute la nuit (outil mise_en_veille).",
+                       "description":  "Change ou lit UN réglage de Windows, puis montre « Avant -\u003e Après ». Exemples (action valeur) : luminosite 40 | volume +10 | volume 50 | muet on | theme sombre | bluetooth off | wifi etat | mode-avion on | veille 0 | ecran-extinction 5 | notifications off | barre-alignement gauche | souris-vitesse 15 | demarrage liste | demarrage \"desactiver Steam\" | eclairage-nocturne on | webcam off | ouvrir \"windows update\" | etat. « mode nuit », « éclairage nocturne », « filtre de lumière bleue » = eclairage-nocturne on / off (pas theme, qui est le mode sombre). « Ouvre les paramètres de X » ou « ouvre la page X » = action ouvrir avec valeur X (ex. ouvrir bluetooth), jamais etat. N\u0027utilise PAS cet outil pour installer un logiciel, ni pour la mise en veille toute la nuit (outil mise_en_veille).",
                        "parametres":  {
                                           "action":  {
                                                          "type":  "string",
@@ -31,6 +31,7 @@
                                                                       "wifi-deconnecter",
                                                                       "point-acces",
                                                                       "theme",
+                                                                      "eclairage-nocturne",
                                                                       "transparence",
                                                                       "fond-ecran",
                                                                       "barre-alignement",
@@ -56,7 +57,7 @@
                                                      },
                                           "valeur":  {
                                                          "type":  "string",
-                                                         "description":  "la valeur, sans phrase : on | off | etat | un nombre (40) | +10 | -10 | sombre | clair | gauche | centre | liste | le nom de la page pour ouvrir. Ex. « monte le son de 10 » -\u003e +10 ; « luminosité à 40 % » -\u003e 40 ; « affiche les extensions des fichiers » -\u003e on ; « le wifi est-il activé ? » -\u003e etat. Laisse vide si action vaut etat ou liste."
+                                                         "description":  "la valeur, sans phrase : on | off | etat | un nombre (40) | +10 | -10 | sombre | clair | gauche | centre | liste | le nom de la page pour ouvrir. Ex. « monte le son de 10 » -\u003e +10 ; « luminosité à 40 % » -\u003e 40 ; « affiche les extensions des fichiers » -\u003e on ; « le wifi est-il activé ? » -\u003e etat. Pour demarrage : desactiver suivi du nom de l'application, ou activer suivi du nom (« enlève Steam du démarrage » -> desactiver Steam) ; liste pour seulement les voir. Laisse vide si action vaut etat ou liste."
                                                      }
                                       },
                        "requis":  [
@@ -328,7 +329,7 @@
                        "verdict":  true,
                        "verdict_ok":  "(?m)^\\s*(C\u0027est noté \\(vérifié|Supprimé \\(vérifié)",
                        "fiche":  "rappels",
-                       "description":  "Crée, liste ou supprime un RAPPEL (une fenêtre s\u0027affiche à l\u0027heure dite, même si oOTA est fermée) ou une TÂCHE RÉGULIÈRE (oOTA répond à une demande à l\u0027heure dite et affiche sa réponse). Recopie l\u0027expression de temps telle quelle, sans la calculer. Exemples (action texte quand type) : « rappelle-moi d\u0027appeler le garage demain à 9h » -\u003e ajouter « appeler le garage » « demain à 9h » rappel | « dans 20 minutes, rappelle-moi de sortir le gâteau » -\u003e ajouter « sortir le gâteau » « dans 20 minutes » rappel | « tous les matins à 8h, dis-moi la météo à Lyon » -\u003e ajouter « quel temps fait-il à Lyon aujourd\u0027hui ? » « tous les jours à 8h » demande | « quels sont mes rappels ? » -\u003e liste | « supprime le rappel 2 » -\u003e supprimer « 2 » | « annule ce rappel » (juste après en avoir créé un) -\u003e supprimer « dernier » | « enlève le rappel du linge » -\u003e supprimer « linge ». N\u0027utilise PAS cet outil pour une alarme du téléphone ni pour un rendez-vous dans un agenda en ligne.",
+                       "description":  "Crée, liste ou supprime un RAPPEL (une fenêtre s\u0027affiche à l\u0027heure dite, même si oOTA est fermée) ou une TÂCHE RÉGULIÈRE (oOTA répond à une demande à l\u0027heure dite et affiche sa réponse). Recopie l\u0027expression de temps telle quelle, sans la calculer. Exemples (action texte quand type) : « rappelle-moi d\u0027appeler le garage demain à 9h » -\u003e ajouter « appeler le garage » « demain à 9h » rappel | « dans 20 minutes, rappelle-moi de sortir le gâteau » -\u003e ajouter « sortir le gâteau » « dans 20 minutes » rappel | « tous les matins à 8h, dis-moi la météo à Lyon » -\u003e ajouter « quel temps fait-il à Lyon aujourd\u0027hui ? » « tous les jours à 8h » demande | « quels sont mes rappels ? » -\u003e liste | « supprime le rappel 2 » -\u003e supprimer « 2 » | « annule ce rappel », « laisse tomber ce rappel », « oublie ce rappel » (juste après en avoir créé un) -\u003e supprimer « dernier » | « enlève le rappel du linge » -\u003e supprimer « linge ». N\u0027utilise PAS cet outil pour une alarme du téléphone ni pour un rendez-vous dans un agenda en ligne.",
                        "parametres":  {
                                           "action":  {
                                                          "type":  "string",
@@ -374,6 +375,54 @@
                        "modifie_pc":  true,
                        "lecture_si":  "^liste\\b"
                    },
+{
+            "nom":  "listes",
+            "verdict":  true,
+            "reponse_verdict":  true,
+            "verdict_ok":  "(?m)^\\s*(Ajouté|Retiré|Rien (retiré|de nouveau)|Ta liste)",
+            "fiche":  "listes",
+            "description":  "Tient les LISTES de l\u0027utilisateur dans un vrai fichier (liste de courses par défaut, ou une autre : choses à faire, idées cadeaux…) : ajouter, retirer, voir, vider. Chaque changement est relu. Exemples (action elements liste) : « ajoute du pain et du lait à ma liste de courses » -\u003e ajouter « pain, lait » courses | « rajoute des œufs dessus » (juste après) -\u003e ajouter « œufs » courses | « enlève le lait » -\u003e retirer « lait » courses | « qu\u0027est-ce qu\u0027il y a sur ma liste ? » -\u003e voir | « mets appeler Karim dans ma liste de choses à faire » -\u003e ajouter « appeler Karim » « choses à faire ». N\u0027utilise PAS cet outil pour un rappel à une heure (outil rappels) ni pour lister des fichiers ou des programmes.",
+            "parametres":  {
+                               "action":  {
+                                              "type":  "string",
+                                              "enum":  [
+                                                           "ajouter",
+                                                           "retirer",
+                                                           "voir",
+                                                           "vider",
+                                                           "noms"
+                                                       ],
+                                              "description":  "ajouter / retirer des éléments ; voir = ce que contient la liste ; vider = tout enlever ; noms = quelles listes existent"
+                                          },
+                               "elements":  {
+                                                "type":  "string",
+                                                "description":  "ajouter / retirer : les éléments recopiés de la demande, séparés par des virgules (ex. pain, lait) ; sinon vide"
+                                            },
+                               "liste":  {
+                                             "type":  "string",
+                                             "description":  "le nom de la liste, recopié de la demande (ex. choses à faire) ; courses par défaut"
+                                         }
+                           },
+            "requis":  [
+                           "action"
+                       ],
+            "commande":  [
+                             "powershell",
+                             "-NoProfile",
+                             "-ExecutionPolicy",
+                             "Bypass",
+                             "-File",
+                             "{projet}\\outils\\listes.ps1",
+                             "{action}",
+                             "{elements}",
+                             "{liste}"
+                         ],
+            "modifie_pc":  true,
+            "lecture_si":  "^(voir|noms)\\b",
+            "accord_si":  "^vider\\b",
+            "phrase_accord":  "vider ta liste « {liste} »",
+            "question_accord":  "je la vide ?"
+        },
                    {
                        "nom":  "ranger_photos",
                        "verdict":  true,
@@ -417,6 +466,7 @@
                    },
                    {
                        "nom":  "localiser",
+                       "reponse_lieu":  true,
                        "verdict":  true,
                        "verdict_ok":  "(?m)^\\s*(OUVERT|RETENU)\\b",
                        "fiche":  "localiser",
@@ -509,7 +559,7 @@
                        "nom":  "mesurer_fichiers",
                        "fiche":  "mesurer-fichiers",
                        "reponse_code":  true,
-                       "description":  "Répond EXACTEMENT à une question chiffrée sur des fichiers d\u0027un dossier : combien, le plus gros, le plus récent, le plus ancien, la taille totale, la liste, ou QUEL FICHIER CONTIENT un mot (le programme lit les fichiers). Lecture seule. Exemples (demande -\u003e paramètres) : « combien de fichiers .md directement dans le projet oOTA ? » -\u003e dossier « projet oOTA », filtre « *.md », operation compter, sous_dossiers non | « le plus gros fichier de mes téléchargements » -\u003e dossier « Téléchargements », filtre tout, operation plus-gros, sous_dossiers non | « combien de photos dans mes images ? » -\u003e dossier « Images », filtre photos, operation compter, sous_dossiers oui | « taille du dossier Vidéos » -\u003e dossier « Vidéos », filtre tout, operation taille, sous_dossiers oui | « les fichiers les plus volumineux de mon ordinateur » -\u003e dossier « ordinateur », filtre tout, operation plus-gros, sous_dossiers oui (le programme parcourt tout le PC : un seul appel, jamais dossier par dossier). Pas pour la place libre d\u0027un disque, ni pour OUVRIR un dossier (outil localiser). | « dans quel fichier de mon dossier Factures on parle de Dupont ? » -\u003e dossier « Factures », filtre tout, operation contient, texte « Dupont », sous_dossiers oui.",
+                       "description":  "Répond EXACTEMENT à une question chiffrée sur des fichiers d\u0027un dossier : combien, le plus gros, le plus récent, le plus ancien, la taille totale, la liste, ou QUEL FICHIER CONTIENT un mot (le programme lit les fichiers). Lecture seule. Exemples (demande -\u003e paramètres) : « combien de fichiers .md directement dans le projet oOTA ? » -\u003e dossier « projet oOTA », filtre « *.md », operation compter, sous_dossiers non | « le plus gros fichier de mes téléchargements » -\u003e dossier « Téléchargements », filtre tout, operation plus-gros, sous_dossiers oui (un fichier rangé dans un sous-dossier est aussi dans les téléchargements) | « combien de photos dans mes images ? » -\u003e dossier « Images », filtre photos, operation compter, sous_dossiers oui | « taille du dossier Vidéos » -\u003e dossier « Vidéos », filtre tout, operation taille, sous_dossiers oui | « les fichiers les plus volumineux de mon ordinateur » -\u003e dossier « ordinateur », filtre tout, operation plus-gros, sous_dossiers oui (le programme parcourt tout le PC : un seul appel, jamais dossier par dossier). Pas pour la place libre d\u0027un disque, ni pour OUVRIR un dossier (outil localiser). | « dans quel fichier de mon dossier Factures on parle de Dupont ? » -\u003e dossier « Factures », filtre tout, operation contient, texte « Dupont », sous_dossiers oui.",
                        "parametres":  {
                                           "dossier":  {
                                                           "type":  "string",
@@ -539,7 +589,7 @@
                                                                              "oui",
                                                                              "non"
                                                                          ],
-                                                                "description":  "non si la demande dit « directement dans », sinon oui"
+                                                                "description":  "non si la demande dit « directement » ou « sans les sous-dossiers » ou « sans sous-dossiers » ou « à la racine », sinon oui"
                                                             },
                                           "texte":  {
                                                         "type":  "string",

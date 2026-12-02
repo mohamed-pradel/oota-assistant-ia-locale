@@ -99,6 +99,8 @@ Le script peut être relancé sans risque : ce qui est déjà installé est gard
    `paraphrase-multilingual` (carnet des commandes), le 8B compressé `hf.co/unsloth/Qwen3-8B-GGUF:Q3_K_M` ; puis fabrique
    **`qwen3.5:4b-32k`** (le modèle principal d'oOTA, `reconstruction\Modelfile-qwen3.5-4b-32k`) et `qwen3:8b-q3` (copie du 8B compressé : depuis le 23/11/2026, le modèle des réponses courantes, plus rapide car il tient presque entier sur une carte de 6 Go ; aussi l'expert code en mode modification).
    Les chemins `C:\Users\<utilisateur>` des scripts du projet sont aussi adaptés au PC.
+   S'il trouve des modèles libres fabriqués avec Heretic (`..\heretic\modeles\Modelfile-*` à côté de leur fichier `.gguf`),
+   il les ajoute aussi à Ollama (voir « Modèles libres » plus bas) ; sinon oOTA garde les modèles d'origine.
 9. **Raccourci** « oOTA » sur le Bureau, avec le logo.
 
 ## Essayer l'installation sur un Windows neuf (Bac à sable Windows)
@@ -118,6 +120,38 @@ goose --version; ollama --version; ollama list
 & ".\assistant.ps1" -Test -Question "Combien de jeux j'ai ?"     # doit choisir la fiche lister-jeux-installes
 ```
 Après une première question, `ollama ps` doit montrer `qwen3.5:4b` à **100 % GPU** (si la carte a 6 Go ou plus).
+
+## Modèles libres (Heretic), facultatif
+
+Les modèles d'origine refusent ou contournent beaucoup de demandes pourtant légitimes : recherches sur Internet un peu
+sensibles, savoir-faire pratique (« j'ai oublié le code de mon cadenas »), histoires sans filtre. oOTA peut utiliser à la place
+des **modèles libres**. Ce sont les mêmes modèles, passés par [Heretic](https://github.com/p-e-w/heretic), un outil qui
+retire les refus en changeant le moins possible le modèle.
+
+Exemple, le 4B : 3 % de refus au test de Heretic au lieu de 99 %.
+
+Sur le PC de développement :
+- `qwen3.5-4b-libre-32k` est le modèle rapide d'oOTA quand il est installé ;
+- `!libre <demande>` fait répondre directement le modèle libre ;
+- quand un modèle refuse, esquive ou fait la morale, la demande est redonnée au modèle libre.
+
+Sans modèle libre, rien ne casse : oOTA prend les modèles d'origine.
+
+**Le 8B libre** (`qwen3-8b-libre`, depuis le 02/12/2026) remplace `qwen3:8b-q3` pour les réponses courantes et les recherches sur
+Internet quand il est installé. Avec une carte de 6 Go, Heretic ne peut pas traiter un 8B lui-même. On prend donc un Qwen3-8B déjà
+passé par Heretic, publié avec ses mesures (`saidutta69/Qwen3-8B-heretic` : 10 refus sur 100 au lieu de 100) :
+`heretic-outils\installer-8b-libre.ps1` le télécharge, vérifie son empreinte, le compresse comme le 8B d'origine et l'ajoute à Ollama.
+Sur un banc à l'aveugle de 19 demandes, il refusait ou esquivait 1 demande légitime sur 12 au lieu de 3, pour une qualité égale.
+
+Pour fabriquer un modèle soi-même (carte NVIDIA de 6 Go : modèles d'environ 4B, compressés en 4 bits ; compter une nuit par modèle) :
+1. `git clone https://github.com/p-e-w/heretic` **à côté** du dossier d'oOTA, puis copier dedans les scripts de `heretic-outils\`.
+2. Dans ce dossier, créer son environnement : `uv venv --python 3.12`, puis PyTorch pour CUDA
+   (`uv pip install --no-config torch --index-url https://download.pytorch.org/whl/cu126`), puis `uv pip install --no-config --no-sources -e .`.
+   Vérifier `torch.cuda.is_available()` = True ; « No GPU detected » doit être corrigé avant d'aller plus loin.
+3. `.\lancer-heretic.ps1 -Modele "Qwen/Qwen3.5-4B" -Nuit` : il télécharge le modèle, fait tous les essais, puis `choisir-essai.py`
+   garde le meilleur compromis (au plus 10 % de refus, modèle le moins abîmé).
+4. `.\convertir-pour-ollama.ps1 -Dossier modeles\Qwen3.5-4B-heretic -Nom qwen3.5-4b-libre -Modelfile modeles\Modelfile-qwen3.5-4b-libre`
+   (il faut aussi llama.cpp dans `..\outils-llama.cpp` : voir les pièges notés en tête du script), puis relancer `installer.ps1`.
 
 ## Facultatif
 

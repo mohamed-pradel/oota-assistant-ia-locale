@@ -22,6 +22,11 @@ Résultat : 5 lignes [numéro] titre, puis le lien et un résumé.
 powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.agents\skills\recherche-web\recherche.ps1" -Url "https://lien-choisi" -Taille 8000
 ```
 
+Pour une question qui attend une liste (idées, « les meilleurs », top 10), ajoute `-Titres` : la fin de la page donne ses intertitres, souvent les éléments de la liste.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.agents\skills\recherche-web\recherche.ps1" -Url "https://lien-choisi" -Taille 8000 -Titres
+```
+
 ## Étape 3 — Répondre
 - Réponds avec les informations trouvées, en citant le ou les liens utilisés.
 - Si les résumés de l'étape 1 suffisent, ne lis pas la page.
@@ -33,3 +38,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.age
 - « Aucun résultat » : reformule avec moins de mots ; si rien n'est trouvé, dis-le, n'invente pas.
 - Mets toujours la recherche entre guillemets.
 - Page de connexion ou CAPTCHA : donne le lien à l'utilisateur et arrête-toi.
+- Page vide ou presque (site fait en JavaScript, « vérification de sécurité ») : lis le résultat suivant de l'étape 1.
+- Pour une liste, recopie les noms tels qu'ils sont écrits dans la page, parce qu'un résumé perd les titres.
