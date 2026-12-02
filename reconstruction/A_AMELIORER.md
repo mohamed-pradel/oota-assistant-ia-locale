@@ -8,7 +8,12 @@ Consigne de l'utilisateur (28/11/2026, soir) : pendant les essais, Claude note c
 - **Compte rendu de Goose inexact** (02/12 nuit) : minuteur « affiche HH:MM » (c'est MM:SS) ; après la fin, « Démarrer » ne remet pas 5 min (le testeur ne rejoue pas une 2e partie d'un minuteur). Piste : le testeur relance après la fin pour toute page à bouton de départ.
 - **Extraction Internet : le 4B échoue souvent au 1er essai** (01/12 soir) : mesurer sur 10 questions de liste combien passent au 4B depuis n°292 et n°324-326.
 - **Éclairage nocturne : voir l'écran de ses yeux.** Activé puis coupé en vrai le 29/11 au soir (relu dans le registre : octet 18 = 0x15 puis 0x13), mais une capture ne montre pas ce filtre : l'utilisateur doit dire si l'écran jaunit vraiment (« mets le mode nuit »). Si non : le changer une fois à la main, comparer les octets.
-- **À décider avec l'utilisateur** : supprimer les fichiers d'essai `Documents\essais-oota\` (minuteur, chrono, chrono2) et `Bureau\chronomètre.html` ; garder ou non la règle « aucun dieu » dans les blagues d'oOTA (appliquée le 02/12, n°312).
+- **À décider avec l'utilisateur** : garder ou non la règle « aucun dieu » dans les blagues d'oOTA (appliquée le 02/12, n°312). (Fichiers d'essai supprimés le 02/12 avec son accord.)
+
+## Noté le 02/12/2026 (midi, essais de la fenêtre)
+- **« donne moi 12 prénoms de garçon, un par ligne » -> expert 14B** (54 s) ; même chose pour « donne moi 3 conseils pour mieux dormir » (73 s) : une liste simple à écrire devrait être une réponse directe (8B). Piste : la règle « texte à produire » ne connaît pas « donne-moi N … ».
+- **Le 8B répète des éléments dans une longue liste** (35 animaux : les mêmes 9 revenaient) : piste : le code retire les doublons d'une liste numérotée et le dit, ou redemande les éléments manquants.
+- **Ctrl+clic sur un chemin** : la séquence de lien est vérifiée (test) et Windows Terminal la souligne, mais le clic lui-même n'a pas été simulé : à essayer par l'utilisateur.
 
 ## Noté le 02/12/2026 (chantiers 4 et 5)
 - **Résumé d'un document par le 8B** : « envoyée au service clients » (c'est le service clients qui l'envoie), et un « [p. 2] » seul à la fin. Piste : relire la consigne de résumé, citer la page DANS le point.

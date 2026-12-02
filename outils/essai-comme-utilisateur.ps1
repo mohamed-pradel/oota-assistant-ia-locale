@@ -14,6 +14,7 @@
 #        tape la phrase, attend que l'invite « Toi » revienne, affiche seulement le NOUVEAU texte et la durée (+ capture-<n>.png).
 #        Une fenêtre « oOTA demande ta permission » qui s'ouvre pendant le tour est signalée et refusée (bouton Non).
 #   outils\essai-comme-utilisateur.ps1 -Echap                 appuie sur Échap dans la fenêtre (arrête le travail en cours)
+#   outils\essai-comme-utilisateur.ps1 -Capture               une capture de la fenêtre, sans rien taper (pendant qu'oOTA travaille)
 #   outils\essai-comme-utilisateur.ps1 -Fermer                tape « quitter », ferme la fenêtre, donne le dossier des captures et du texte
 #   ($env:OOTA_ESSAI_ETAT change l'emplacement du fichier d'état : sert aux tests)
 # Résultat : dossier %TEMP%\oota-essai-<heure>\ (capture-1.png…, sortie.txt) ; le chemin est affiché à la fin.
@@ -27,7 +28,8 @@ param(
     [Parameter(ParameterSetName = 'Dire', Mandatory = $true)][string]$Dire,
     [Parameter(ParameterSetName = 'Echap', Mandatory = $true)][switch]$Echap,
     [Parameter(ParameterSetName = 'Touches', Mandatory = $true)][string]$Touches,   # 21/11 : taper SANS Entrée ({TAB} {HAUT} {BAS} {ENTREE} {ECHAP} {F1}), puis capture
-    [Parameter(ParameterSetName = 'Fermer', Mandatory = $true)][switch]$Fermer
+    [Parameter(ParameterSetName = 'Fermer', Mandatory = $true)][switch]$Fermer,
+    [Parameter(ParameterSetName = 'Capture', Mandatory = $true)][switch]$Capture   # 02/12 : une capture sans rien taper (pendant qu'oOTA travaille)
 )
 $ErrorActionPreference = 'Stop'
 $racine = Split-Path -Parent $PSScriptRoot
@@ -123,12 +125,12 @@ Add-Type -Namespace OotaEssai -Name Clavier -MemberDefinition @"
 if (-not [OotaEssai.Clavier]::AttachConsole($Proc)) { exit 2 }
 $hIn = [OotaEssai.Clavier]::CreateFileW('CONIN$', [uint32]3221225472, 3, [IntPtr]::Zero, 3, 0, [IntPtr]::Zero)
 $evts = New-Object System.Collections.ArrayList
-# (21/11/2026) -SansEntree : les touches spéciales s'écrivent {TAB} {HAUT} {BAS} {ENTREE} {ECHAP} {F1} {EFFACER} {GAUCHE} {DROITE} {DEBUT} {FIN} {SUPPR} {CTRLEFFACER} ; rien n'est validé à la fin
-$speciales = @{ TAB = @(9, [char]9); HAUT = @(38, [char]0); BAS = @(40, [char]0); ENTREE = @(13, [char]13); ECHAP = @(27, [char]27); F1 = @(112, [char]0); EFFACER = @(8, [char]8); CTRLC = @(67, [char]3); GAUCHE = @(37, [char]0); DROITE = @(39, [char]0); DEBUT = @(36, [char]0); FIN = @(35, [char]0); SUPPR = @(46, [char]0); CTRLEFFACER = @(8, [char]127, 8) }   # 01/12 : flèches, Début, Fin, Suppr, Ctrl+Effacer (3e nombre = touches Ctrl)
+# (21/11/2026) -SansEntree : les touches spéciales s'écrivent {TAB} {HAUT} {BAS} {ENTREE} {ECHAP} {F1} {EFFACER} {GAUCHE} {DROITE} {DEBUT} {FIN} {SUPPR} {CTRLEFFACER} {CTRLL} ; rien n'est validé à la fin
+$speciales = @{ TAB = @(9, [char]9); HAUT = @(38, [char]0); BAS = @(40, [char]0); ENTREE = @(13, [char]13); ECHAP = @(27, [char]27); F1 = @(112, [char]0); EFFACER = @(8, [char]8); CTRLC = @(67, [char]3); GAUCHE = @(37, [char]0); DROITE = @(39, [char]0); DEBUT = @(36, [char]0); FIN = @(35, [char]0); SUPPR = @(46, [char]0); CTRLEFFACER = @(8, [char]127, 8); CTRLL = @(76, [char]12, 8) }   # 01/12 : flèches, Début, Fin, Suppr, Ctrl+Effacer (3e nombre = touches Ctrl)
 $touches = New-Object System.Collections.ArrayList
 if ($Echap) { [void]$touches.Add(@(27, [char]27)) }
 else {
-    foreach ($m in [regex]::Matches($Texte, '\{(TAB|HAUT|BAS|ENTREE|ECHAP|F1|EFFACER|CTRLC|GAUCHE|DROITE|DEBUT|FIN|SUPPR|CTRLEFFACER)\}|[\s\S]')) { if ($m.Groups[1].Success) { [void]$touches.Add($speciales[$m.Groups[1].Value]) } else { $c = [char]$m.Value; [void]$touches.Add(@($(if ($c -eq "`r") { 13 } else { 0 }), $c)) } }
+    foreach ($m in [regex]::Matches($Texte, '\{(TAB|HAUT|BAS|ENTREE|ECHAP|F1|EFFACER|CTRLC|GAUCHE|DROITE|DEBUT|FIN|SUPPR|CTRLEFFACER|CTRLL)\}|[\s\S]')) { if ($m.Groups[1].Success) { [void]$touches.Add($speciales[$m.Groups[1].Value]) } else { $c = [char]$m.Value; [void]$touches.Add(@($(if ($c -eq "`r") { 13 } else { 0 }), $c)) } }
     if (-not $SansEntree) { [void]$touches.Add(@(13, [char]13)) }
 }
 foreach ($t in $touches) {
@@ -202,7 +204,7 @@ if ($PSCmdlet.ParameterSetName -eq 'Ouvrir') {
     } else { "prête (« Toi » affiché)" }
     return
 }
-if ($PSCmdlet.ParameterSetName -in 'Dire', 'Echap', 'Fermer', 'Touches') {
+if ($PSCmdlet.ParameterSetName -in 'Dire', 'Echap', 'Fermer', 'Touches', 'Capture') {
     $e = Lire-Etat
     $dos = $e.dos; $journal = $e.journal; $proc = [int]$e.proc; $h = [int64]$e.h; $tapeur = $e.tapeur
     if ($PSCmdlet.ParameterSetName -eq 'Fermer') {
@@ -213,6 +215,7 @@ if ($PSCmdlet.ParameterSetName -in 'Dire', 'Echap', 'Fermer', 'Touches') {
     }
     if (-not (Get-Process -Id $proc -ErrorAction SilentlyContinue)) { throw "la fenêtre d'oOTA est fermée (processus $proc) : -Fermer puis -Ouvrir" }
     if ($Echap) { Taper -Echap; "Échap envoyé"; return }
+    if ($Capture) { $image = Join-Path $dos "pendant-$(Get-Date -Format 'HHmmss').png"; Capturer $h $image; "capture : $image"; return }   # (rien n'est tapé)
     if ($PSCmdlet.ParameterSetName -eq 'Touches') {   # menu, suggestion : on regarde l'écran sans rien envoyer
         Taper $Touches -SansEntree; Start-Sleep -Milliseconds 900
         $e.tour = [int]$e.tour + 1; Ecrire-Etat $e

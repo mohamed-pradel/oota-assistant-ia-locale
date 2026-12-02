@@ -732,6 +732,29 @@ goose skills list
 - Création de ce **journal** et du dossier `reconstruction\`.
 
 <!-- NOUVELLES ENTRÉES CI-DESSOUS : une section par session de travail, format « ### JJ/MM/AAAA : titre » -->
+### 02/12/2026 (midi) : la fenêtre d'oOTA plus agréable (`modules\affichage.ps1`, les 10 points de l'utilisateur) ; essais physiques avec captures
+- **Demande de l'utilisateur** : « je veux que ce soit un terminal, mais agréable à utiliser ». Les 10 points proposés sont acceptés (« tu n'oublies rien, avec des tests physiques »).
+- **Méthode** : tout passe par le Write-Host d'oOTA (déjà réécrit pour les icônes), sans toucher aux centaines d'appels. Seulement dans une vraie fenêtre : ni test, ni banc, ni `-Question`, ni SSH (`Affichage-Actif`). Les fonctions sont pures, donc testables sans console : `tests\affichage.Tests.ps1`, 15 tests.
+- **Les 10 points, vérifiés en vrai (captures `%TEMP%\oota-essai-20261202_12*`)** :
+  1. Retour à la ligne entre deux mots, selon la largeur (`Plier-Morceau`). Avant : « un t / ournevis ».
+  2. Listes : la suite d'un point s'aligne sous son texte, et « 3.Salade » devient « 3. Salade ».
+  3. Une marge de 2 espaces pour la réponse, une fine ligne entre deux échanges, « Toi » en couleur.
+  4. Pendant le travail, une seule ligne d'état mise à jour sur place (« ⠇ Lecture de la page : … · 19 s ») au lieu des lignes grises empilées. L'onglet tourne aussi (« ⠇ oOTA · 21 s · Lecture… »), et `!details` montre toutes les étapes.
+  5. Infos (modèle chargé, voix, micro, mode, durée de la dernière réponse) sur la ligne de séparation, juste au-dessus de « Toi ». **Une barre vraiment fixe en bas a été essayée** (zone de défilement réservée) : la console de PowerShell fait défiler l'écran sans respecter cette zone. La barre disparaissait dès la 1re réponse et la position de la saisie était faussée. Abandonnée.
+  6. Ctrl+C sur une ligne vide copie la dernière réponse, sans les marques du Markdown (vérifié dans le presse-papiers ; deux fois = fermer, comme avant). Ctrl+L efface l'écran en gardant la ligne tapée. Tab complète un nom de fichier (« zorgt » → « zorgtest-tab.txt ») ; sinon le menu « Qui répond ? ».
+  7. Les chemins de fichiers qui existent deviennent des liens (séquence OSC 8, soulignés par Windows Terminal, Ctrl+clic). Le clic lui-même n'a pas été simulé.
+  8. ↑ retrouve les demandes des jours d'avant (`%LOCALAPPDATA%\oOTA\saisies.txt`, 200 au plus, jamais un mot de passe ou une carte ; pas « quitter »).
+  9. Une réponse plus longue que l'écran s'arrête : « ── Entrée : la suite · Échap : tout le reste ── ». Pendant la pause, le veilleur (Échap = stop) laisse le clavier.
+  10. `!theme sombre | doux | contraste`, retenu d'une fois sur l'autre (`%LOCALAPPDATA%\oOTA\interface.json`). Le thème d'origine a été remis après les essais.
+- **Erreurs trouvées par les essais physiques, corrigées** :
+  - (a) la transcription de PowerShell (lue par l'outil d'essai) n'enregistre une ligne qu'à un vrai retour : chaque fin de ligne est écrite à part ;
+  - (b) la saisie qui remplit EXACTEMENT la ligne laisse le curseur au bout (passage à la ligne en attente). `Redessiner-Saisie` croyait l'écran défilé et réécrivait la question par-dessus la ligne du dessus (« Toi : » effacé). Ce défaut existait déjà, il se voyait plus avec la ligne d'infos : `Lignes-Saisie` ;
+  - (c) un texte tapé pendant le travail revenait en double (« voici unvoici… ») : les échos de saisie ne passent plus par le pliage ;
+  - (d) en bas de l'écran, le petit logo (image) faisait défiler Windows Terminal à l'insu de PowerShell : le logo restait seul sur sa ligne. On fait la place d'abord. Ce défaut aussi existait avant ;
+  - (e) « 17 × 23 = **391** » : le gras des réponses écrites par le code s'affiche ;
+  - (f) ↑ comme toute première touche était ignorée quand le micro est disponible.
+- **Outil d'essai** : `-Capture` (une capture sans rien taper, pendant le travail) et la touche `{CTRLL}`.
+- **Vu en passant, noté** (A_AMELIORER) : « 12 prénoms de garçon, un par ligne » part à l'expert 14B ; le 8B répète des éléments dans une liste de 35.
 ### 02/12/2026 (matin) : chantier 2 « le 8B passé par Heretic » (`qwen3-8b-libre`) ; 2 erreurs trouvées en vrai (n°336, 337)
 - **Demande de l'utilisateur** : « tu peux passer le 8B dans Heretic ». Les blagues ne l'intéressent pas : les modèles libres doivent aller beaucoup plus loin, surtout dans la recherche Internet.
 - **Pourquoi pas Heretic sur ce PC** : un 8B, même compressé en 4 bits, plus les calculs des essais, dépasse les 6 Go de la carte (n°81 : ~4B au plus).
@@ -755,7 +778,7 @@ goose skills list
      Rejoué : 83 s, la bonne page (« enfermé dehors sans clé »), de vraies méthodes, par le 8B libre.
   2. Demandes courantes : 3 idées de repas en 30 s (8B libre) ; SMS au frère par gemma4, inchangé.
 - **Tests** : 3 (fonctions, fiches-et-journal). Les faux « modèles installés » des tests suivent `$modele8b`.
-- **Fichier gardé** : le Q8_0 téléchargé (8,7 Go, `heretic\modeles\Qwen3-8B-heretic-saidutta69\`) ne sert plus. Il n'est pas supprimé sans l'accord de l'utilisateur.
+- **Ménage (accord de l'utilisateur, 02/12 : « oui tu peux supprimer »)** : supprimés le Q8_0 téléchargé (8,7 Go ; README et fichiers `reproduce` gardés pour la provenance), `Documents\essais-oota\` (minuteur, chrono, chrono2, courrier.png, scan-facture.pdf) et `Bureau\chronomètre.html`. 69 Go libres sur C:.
 ### 02/12/2026 (matin) : chantier 6 « rejeu de nuit des vraies demandes » (`amelioration\rejeu-nuit.ps1`) ; 1re régression trouvée et corrigée (n°335)
 - **Demande de l'utilisateur** : « qu'oOTA lance ses tests toute seule, comme ça on voit s'il y a des régressions ».
 - **Ce qui existait** : les tests sans IA (le code) et le bilan du soir (Claude relit les erreurs de la journée). Rien ne vérifiait que les MODÈLES, avec le code du jour, prennent encore le bon chemin pour les vraies phrases de l'utilisateur.

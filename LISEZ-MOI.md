@@ -105,6 +105,15 @@ Raccourci **oOTA** sur le Bureau (ou **oOTA (super IA)** dans ce dossier, script
 Le tableau des experts est dans `experts.json` (modifiable sans toucher au script).
 **L'équipe d'IA (5 agents) a été retirée le 16/11/2026** : au banc « grosses tâches », elle faisait moins bien qu'un seul expert sur le code et à peine mieux sur un conseil, en 4 à 8 fois plus de temps (`amelioration\rapports\banc-equipe-20261116_1436.md`). Un « deuxième avis » plus léger (un autre modèle relit, l'expert corrige) a été essayé ensuite : +1 point sur 30 pour 2,4 fois plus de temps (`banc-equipe-20261116_1617.md`), retiré aussi.
 Forcer un choix en début de message : `!simple`, `!expert`, `!web`, `!conseil`, `!goose`, `!8b`, `!docs`, `!libre` (le modèle libre, passé par Heretic, répond sans refus de règles), `!modele <nom>`. Exemple : `!conseil quel téléphone acheter ?`
+**Dans la fenêtre** (02/12/2026) :
+- les réponses se replient entre deux mots, avec une marge ;
+- pendant le travail, une seule ligne d'état se met à jour, et `!details` donne toutes les étapes ;
+- la ligne au-dessus de « Toi » donne le modèle chargé, la voix et la durée de la dernière réponse ;
+- **Ctrl+C** sur une ligne vide copie la dernière réponse, **Ctrl+L** efface l'écran, **Tab** complète un nom de fichier, **↑** retrouve aussi les demandes des jours d'avant ;
+- **Ctrl+clic** sur un chemin l'ouvre ;
+- une réponse plus longue que l'écran s'arrête : Entrée pour la suite, Échap pour tout le reste ;
+- `!theme sombre | doux | contraste` change les couleurs.
+
 `!habitudes` (ou « qu'est-ce que je te demande le plus souvent ? ») : ce que tu redemandes souvent ; ces demandes vont plus vite (oOTA reprend ce qui a marché la dernière fois), et « la météo » sans ville prend ta ville habituelle.
 Tape `nouveau` pour repartir de zéro, `quitter` pour fermer. L'assistant garde le fil de la conversation, et Goose reprend la même session d'une action à l'autre.
 

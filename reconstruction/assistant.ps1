@@ -1022,6 +1022,7 @@ function Write-Host {
         if ($MyInvocation.ScriptName -and $PSCommandPath -and $MyInvocation.ScriptName -ne $PSCommandPath) { Microsoft.PowerShell.Utility\Write-Host @p; return }
         if ($Object -is [Collections.IList] -and $Object.Count -eq 1) { $Object = $Object[0]; $p.Object = $Object }
         if ($Object -is [string] -and $Object -and $script:surnom -ne 'mon capitaine') { $Object = Adapter-Surnom $Object; $p.Object = $Object }   # idée n°75
+        if ($Object -is [string] -and $Object -and (Affichage-Actif) -and (Est-Message-Avancement $Object $p)) { Ecrire-Console (Signes-oOTA $Object) $p; return }   # ligne d'état (02/12)
         if ($Object -is [string] -and $Object) {
             $m = [regex]::Match($Object, '^(\s*)(⚠️?|✔|✘|↻|↩|→|▸|◉)\s')   # (pas ✓ : il sert dans les cases des tableaux, qui doivent garder leur largeur)
             if ($m.Success -and (Signes-Actifs)) {
@@ -1031,13 +1032,19 @@ function Write-Host {
                     ([char]0x25C9) { $i = Icone-Console modeles; if ($i) { $i } else { "$($script:eA)[1;38;2;0;255;231m$($m.Groups[2].Value)$($script:eA)[0m" } }
                     default { "$($script:eA)[1;38;2;0;255;231m$($m.Groups[2].Value)$($script:eA)[0m" }
                 }
-                Microsoft.PowerShell.Utility\Write-Host ($m.Groups[1].Value + $sig) -NoNewline
+                # (le signe finit par « remise à zéro des couleurs » : il s'écrit à part, puis la ligne avec sa couleur)
+                if (Affichage-Actif) { Ecrire-Console ($m.Groups[1].Value + $sig) @{ NoNewline = $true; ForegroundColor = $(if ($p.ContainsKey('ForegroundColor')) { $p.ForegroundColor } else { [ConsoleColor]::Gray }) } }
+                else { Microsoft.PowerShell.Utility\Write-Host ($m.Groups[1].Value + $sig) -NoNewline }
                 $p.Object = ' ' + (Signes-oOTA $Object.Substring($m.Length))
             } else { $p.Object = Signes-oOTA $Object }
         }
+        # 02/12/2026 : dans une vraie fenêtre, l'écriture passe par modules\affichage.ps1 (lignes pliées entre deux mots, marge,
+        # ligne d'état, liens, thème, pause des longues réponses) ; ailleurs (tests, bancs, -Question), comme avant
+        if (Affichage-Actif) { Ecrire-Console $p.Object $p; return }
         Microsoft.PowerShell.Utility\Write-Host @p
     }
 }
+. (Join-Path $PSScriptRoot 'modules\affichage.ps1')   # 02/12/2026 : le confort de la fenêtre (10 points de l'utilisateur)
 # Rendu du Markdown dans la console : tableau encadré et aligné, titres et **gras** en couleur, listes à puces.
 # Avant, la console affichait « | --- | --- | » et les « ** » tels quels : « ça ne ressemble à rien » (l'utilisateur, 14/11).
 function Afficher-Texte([string]$t) {
@@ -4489,9 +4496,9 @@ function Fin-De-Travail($chrono) {
     $der = @($historique | Where-Object { $_.role -eq 'assistant' } | Select-Object -Last 1)
     $txt = if ($der) { ([string]$der[0].content -replace '[*#`|]', '' -replace '\s+', ' ').Trim() } else { '' }
     if ($duree -gt 90) {
-        Titre-Fenetre "fini ✓ ($([math]::Round($duree / 60, 1)) min)"
+        $script:titreFin = "fini ✓ ($([math]::Round($duree / 60, 1)) min)"; Titre-Fenetre $script:titreFin
         Notifier "oOTA a fini ($([math]::Round($duree / 60)) min)" $(if ($txt) { $txt } else { 'Ta demande est terminée.' })
-    } else { Titre-Fenetre '' }
+    } else { $script:titreFin = ''; Titre-Fenetre '' }
 }
 function Titre-Fenetre([string]$t) { if ($Question) { return }; try { $host.UI.RawUI.WindowTitle = $(if ($t) { "oOTA · $t" } else { 'oOTA' }) } catch {} }
 function Notifier([string]$titre, [string]$texte) {
@@ -6814,10 +6821,11 @@ $commandesOota = @(
     [pscustomobject]@{ c = '!docs';    g = 'Qui répond'; arg = 'demande'; d = 'agit en lisant tes documents (Bureau, Documents, Téléchargements)' }
     [pscustomobject]@{ c = '!libre';   g = 'Qui répond'; arg = 'demande'; d = 'le modèle libre (passé par Heretic) répond directement, sans refus de règles' }
     [pscustomobject]@{ c = '!modele';  g = 'Qui répond'; arg = 'nom puis demande'; d = 'un modèle précis répond (ex. !modele qwen3:14b …)' }
+    [pscustomobject]@{ c = '!theme'; g = 'oOTA'; arg = 'sombre, doux ou contraste'; d = 'les couleurs de la fenêtre (retenues pour la prochaine fois)' }
     [pscustomobject]@{ c = '!habitudes'; g = 'Mémoire'; arg = ''; d = 'ce que tu me demandes le plus souvent (ces demandes vont plus vite : je reprends ce qui a marché)' }
     [pscustomobject]@{ c = '!qualite'; g = 'Qui répond'; arg = '';  d = 'pour toute la conversation : mes experts répondent aux questions de fond (plus lent) ; encore une fois = mode rapide' }
     [pscustomobject]@{ c = '!retiens'; g = 'Mémoire';    arg = 'info sur toi'; d = 'je retiens une info sur toi pour toujours' }
-    [pscustomobject]@{ c = '!details'; g = 'Mémoire';    arg = '';  d = 'voir le travail de Goose (commandes lancées)' }
+    [pscustomobject]@{ c = '!details'; g = 'Mémoire';    arg = '';  d = 'toutes les étapes de la dernière demande (la ligne d''état les résume) et le travail de Goose' }
     [pscustomobject]@{ c = 'nouveau';  g = 'Mémoire';    arg = '';  d = 'oublier la conversation et repartir de zéro' }
     [pscustomobject]@{ c = '!voix';    g = 'Voix';       arg = '';  d = 'allumer / couper la voix qui lit mes réponses (comme F4)' }
     [pscustomobject]@{ c = '!micro';   g = 'Voix';       arg = '';  d = 'ouvrir / couper le micro (comme F2)' }
@@ -6877,7 +6885,7 @@ function Texte-Aide {
         foreach ($c in @($commandesOota | Where-Object { $_.g -eq $g })) { [void]$l.Add(("    {0,-28}{1}" -f ($c.c + $(if ($c.arg) { " <$($c.arg)>" })), $c.d)) }
     }
     [void]$l.Add('  Touches')
-    foreach ($x in @(@('!', 'menu des commandes (↑↓ choisir, Tab compléter, Entrée valider, Échap fermer)'), @('Tab', 'choisir qui répond ; Espace en coche plusieurs : oOTA choisit l''ordre (chercher, répondre, débattre)'), @('F3 maintenue', 'parler : le texte s''écrit, Entrée pour l''envoyer'), @('F4', 'voix qui lit mes réponses'), @('F2', 'micro toujours ouvert'), @('Échap ou stop', 'm''arrêter pendant que je travaille'), @('F1', 'cette aide'))) { [void]$l.Add(("    {0,-28}{1}" -f $x[0], $x[1])) }
+    foreach ($x in @(@('!', 'menu des commandes (↑↓ choisir, Tab compléter, Entrée valider, Échap fermer)'), @('Tab', 'complète un nom de fichier ou de dossier commencé ; sinon choisir qui répond (Espace en coche plusieurs)'), @('↑ ↓', 'tes demandes d''avant, même celles des jours d''avant'), @('Ctrl+C (ligne vide)', 'copie ma dernière réponse ; deux fois = fermer oOTA'), @('Ctrl+L', 'efface l''écran'), @('Ctrl+clic', 'ouvre un fichier ou un lien d''une réponse'), @('Entrée / Échap', 'pendant une longue réponse : la suite / tout le reste'), @('F3 maintenue', 'parler : le texte s''écrit, Entrée pour l''envoyer'), @('F4', 'voix qui lit mes réponses'), @('F2', 'micro toujours ouvert'), @('Échap ou stop', 'm''arrêter pendant que je travaille'), @('F1', 'cette aide'))) { [void]$l.Add(("    {0,-28}{1}" -f $x[0], $x[1])) }
     ($l -join "`n")
 }
 function Afficher-Aide { Write-Host ""; foreach ($x in ((Texte-Aide) -split "`n")) { if ($x -match '^  \S') { Write-Host $x -ForegroundColor Cyan } else { Write-Host $x -ForegroundColor DarkGray } } }
@@ -6902,6 +6910,12 @@ function Lignes-Menu($choix, [int]$sel, [int]$largeur, [string]$titre = '', [swi
 }
 # Redessine la saisie à partir de sa position de départ, puis la suggestion grise OU le menu, et efface ce qui restait en dessous.
 # Si le menu dépasse le bas de la fenêtre, l'écran défile d'abord : la position de départ est corrigée d'autant.
+# combien de lignes plus bas que son début se trouve le curseur après avoir écrit $n caractères depuis la colonne $gauche
+function Lignes-Saisie([int]$gauche, [int]$n, [int]$larg) {
+    $fin = $gauche + $n
+    if ($n -gt 0 -and $fin -gt 0 -and $fin % $larg -eq 0) { return [math]::Floor($fin / $larg) - 1 }   # passage à la ligne en attente
+    return [math]::Floor($fin / $larg)
+}
 function Redessiner-Saisie($etat) {
     $e = [char]27
     try {
@@ -6909,7 +6923,10 @@ function Redessiner-Saisie($etat) {
         [Console]::SetCursorPosition($etat.gauche, $etat.haut)
         [Console]::Write($etat.texte.ToString() + "$e[K")
         $finL = [Console]::CursorLeft; $finH = [Console]::CursorTop
-        $attendu = [math]::Floor(($etat.gauche + $etat.texte.Length) / $larg)
+        # 02/12/2026 (essai physique) : quand le texte remplit EXACTEMENT la ligne, la console garde le curseur au bout de cette ligne
+        # (passage à la ligne « en attente ») : il n'est pas encore sur la ligne suivante. Sans en tenir compte, oOTA croyait que
+        # l'écran avait défilé, remontait d'une ligne et réécrivait la saisie par-dessus la ligne du dessus (« Toi : » effacé).
+        $attendu = Lignes-Saisie $etat.gauche $etat.texte.Length $larg
         if ($finH - $etat.haut -ne $attendu) { $etat.haut = $finH - $attendu }   # la saisie a fait défiler l'écran
         $menu = @(if ($etat.menu) { if ($etat.mode -eq 'qui') { Lignes-Menu $etat.menu $etat.sel $larg $etat.titreMenu -Cases -coches $etat.coches } else { Lignes-Menu $etat.menu $etat.sel $larg $etat.titreMenu } })
         if ($menu.Count) {
@@ -6980,6 +6997,8 @@ $script:saisiesPassees = $null
 function Saisies-Passees {
     if ($null -eq $script:saisiesPassees) {   # 1re fois : les demandes de la conversation rechargée
         $script:saisiesPassees = New-Object Collections.ArrayList
+        # 02/12/2026 (affichage, point 8) : aussi celles des jours d'avant (%LOCALAPPDATA%\oOTA\saisies.txt), seulement dans une vraie fenêtre
+        if (Affichage-Actif) { foreach ($x in @(Charger-Saisies-Fichier)) { [void]$script:saisiesPassees.Add($x) } }
         foreach ($m in @($historique | Where-Object { $_.role -eq 'user' } | Select-Object -Last 50)) { $c = ([string]$m.content).Trim(); if ($c -and $c.Length -le 500 -and $c -notmatch "`n") { [void]$script:saisiesPassees.Add($c) } }
     }
     return , $script:saisiesPassees   # la virgule : une liste vide ou d'un seul élément reste une liste
@@ -6988,7 +7007,8 @@ function Retenir-Saisie([string]$t) {
     $t = $t.Trim(); if (-not $t) { return }
     $l = Saisies-Passees
     if ($l.Count -and $l[$l.Count - 1] -eq $t) { return }   # pas deux fois la même de suite
-    [void]$l.Add($t); while ($l.Count -gt 100) { $l.RemoveAt(0) }
+    [void]$l.Add($t); while ($l.Count -gt 300) { $l.RemoveAt(0) }
+    if (Affichage-Actif) { Ajouter-Saisie-Fichier $t }   # (jamais un mot de passe : voir $reSaisieSecrete)
 }
 function Parcourir-Saisies($etat, [int]$sens) {
     $h = @($etat.passees); if (-not $h.Count) { return $false }
@@ -7034,11 +7054,11 @@ function Lire-Suite([string]$debut) {
     while ($true) {
         $k = Lire-Touche
         # 20/11/2026 : F3 = dictée (le texte dit s'ajoute à la ligne, rien ne part avant Entrée) ; F4 = voix allumée / coupée
-        if ($k.Key -eq 'F3') { $t = Dicter; if ($t) { if ($sb.Length -and $sb[$sb.Length - 1] -ne ' ') { $t = " $t" }; [void]$sb.Append($t); Write-Host $t -NoNewline -ForegroundColor Cyan }; continue }
+        if ($k.Key -eq 'F3') { $t = Dicter; if ($t) { if ($sb.Length -and $sb[$sb.Length - 1] -ne ' ') { $t = " $t" }; [void]$sb.Append($t); Microsoft.PowerShell.Utility\Write-Host $t -NoNewline -ForegroundColor Cyan }; continue }
         if ($k.Key -eq 'F4') { Write-Host ""; Basculer-Lecture; Write-Host "Toi : " -NoNewline; Write-Host $sb.ToString() -NoNewline; continue }
         if ($k.Key -eq 'Enter' -or $k.KeyChar -eq "`r" -or $k.KeyChar -eq "`n") { Write-Host ""; return $sb.ToString() }
-        if (Est-Effacer $k) { if ($sb.Length -gt 0) { [void]$sb.Remove($sb.Length - 1, 1); Write-Host "`b `b" -NoNewline }; continue }
-        if ([int]$k.KeyChar -ne 0 -and -not [char]::IsControl($k.KeyChar)) { [void]$sb.Append($k.KeyChar); Write-Host $k.KeyChar -NoNewline }
+        if (Est-Effacer $k) { if ($sb.Length -gt 0) { [void]$sb.Remove($sb.Length - 1, 1); Microsoft.PowerShell.Utility\Write-Host "`b `b" -NoNewline }; continue }
+        if ([int]$k.KeyChar -ne 0 -and -not [char]::IsControl($k.KeyChar)) { [void]$sb.Append($k.KeyChar); Microsoft.PowerShell.Utility\Write-Host $k.KeyChar -NoNewline }
     }
 }
 $reCmdQui = '^\s*(?:!(?:simple|expert|web|conseil|goose|chef|8b|docs)\s+)+'   # une ou plusieurs (« !expert !web … », 21/11)
@@ -7059,6 +7079,7 @@ function Lire-Suite-Riche([string]$debut) {
         } elseif ($etat.mode -eq 'commande') { $etat.menu = $null; $etat.mode = '' }
     }
     $replacer = { $p = Position-Debut 0; $etat.gauche = $p[0]; $etat.haut = $p[1] }
+    if ($script:rappelAuDebut) { $script:rappelAuDebut = $false; [void](Parcourir-Saisies $etat -1) }   # ↑ tapée avant (voir Lire-Demande)
     & $majMenu; Redessiner-Saisie $etat
     $dernier = Get-Date; $suggere = $false
     while ($true) {
@@ -7078,7 +7099,11 @@ function Lire-Suite-Riche([string]$debut) {
         if (Est-CtrlC $k) {   # Ctrl+C : efface la ligne ; sur une ligne vide, deux fois de suite = fermer oOTA
             if ($etat.texte.Length) { $etat.texte = New-Object Text.StringBuilder; $etat.curseur = -1; $etat.menu = $null; $etat.mode = ''; $etat.fantome = ''; Redessiner-Saisie $etat; continue }
             if (Ctrl-C-Pour-Quitter) { $etat.fantome = ''; Redessiner-Saisie $etat; Write-Host ""; return 'quitter' }
-            $etat.fantome = 'encore Ctrl+C pour fermer oOTA (ou tape « quitter »)'; Redessiner-Saisie $etat; continue
+            # 02/12/2026 (affichage, point 6) : le 1er Ctrl+C sur une ligne vide copie aussi la dernière réponse
+            $etat.fantome = if (Copier-Derniere-Reponse) { 'dernière réponse copiée (Ctrl+V pour la coller) · encore Ctrl+C pour fermer' } else { 'encore Ctrl+C pour fermer oOTA (ou tape « quitter »)' }; Redessiner-Saisie $etat; continue
+        }
+        if ($k.Key -eq 'L' -and ($k.Modifiers -band [ConsoleModifiers]::Control)) {   # 02/12 : Ctrl+L efface l'écran, la ligne tapée reste
+            $etat.menu = $null; $etat.fantome = ''; Effacer-Ecran; Invite-Toi; & $replacer; Redessiner-Saisie $etat; continue
         }
         if ($k.Key -eq 'F3') {   # 01/12 : le texte dicté va là où est le curseur (au bout si -1)
             $etat.menu = $null; $t = Dicter
@@ -7088,7 +7113,7 @@ function Lire-Suite-Riche([string]$debut) {
         if ($k.Key -in 'F4', 'F1') {
             $etat.menu = $null; $etat.fantome = ''; Redessiner-Saisie $etat; [Console]::SetCursorPosition(0, [Console]::CursorTop); Write-Host ""
             if ($k.Key -eq 'F4') { Basculer-Lecture } else { Afficher-Aide }
-            Invite-Toi; & $replacer; & $majMenu; Redessiner-Saisie $etat; continue
+            Invite-Toi -SansLigne; & $replacer; & $majMenu; Redessiner-Saisie $etat; continue
         }
         if (Editer-Au-Curseur $etat $k) { $etat.fantome = ''; & $majMenu; Redessiner-Saisie $etat; continue }   # ← → Début Fin Suppr (30/11)
         if ($etat.menu) {
@@ -7117,6 +7142,10 @@ function Lire-Suite-Riche([string]$debut) {
                 $etat.texte = New-Object Text.StringBuilder ($etat.prefixe + $x.c + $(if ($x.arg) { ' ' })); $etat.curseur = -1; $etat.menu = $null; $etat.mode = ''; Redessiner-Saisie $etat; continue
             }
         } else {
+            if ($k.Key -eq 'Tab') {   # 02/12 : un nom de fichier ou de dossier commencé : Tab le complète (sinon le menu « Qui répond ? »)
+                $cf = Completer-Fichier $etat.texte.ToString()
+                if ($cf) { $etat.texte = New-Object Text.StringBuilder $cf; $etat.curseur = -1; $etat.fantome = ''; $etat.ferme = $false; Redessiner-Saisie $etat; continue }
+            }
             if ($k.Key -eq 'Tab') {   # « qui répond ? » : je laisse choisir oOTA (auto) ou j'impose une commande
                 $s = Suggestion-Pour ($etat.texte.ToString() -replace $reCmdQui, '')
                 $auto = [pscustomobject]@{ c = 'auto'; g = ''; arg = ''; d = "je choisis seule$(if ($s) { " (ici : $($s.libelle))" })" }
@@ -7153,7 +7182,7 @@ function Lire-Suite-Riche([string]$debut) {
 # la réponse d'Ollama en cours (Abort de la requête), Goose et ses commandes (taskkill /T), et lève le drapeau : Verifier-Arret
 # (dans Repondre, Envoyer, Lancer-Goose, le conseil) arrête le reste. Ce qui est tapé et n'est pas « stop » est gardé pour la
 # ligne « Toi : » suivante (rien n'est perdu, rien ne part sans Entrée).
-$global:ootaArret = [hashtable]::Synchronized(@{ demande = $false; actif = $false; req = $null; pourquoi = ''; avance = ''; proc = $null; tache = $null; micro = $false })
+$global:ootaArret = [hashtable]::Synchronized(@{ demande = $false; actif = $false; req = $null; pourquoi = ''; avance = ''; proc = $null; tache = $null; micro = $false; statut = ''; debutStatut = $null; pause = $false })
 $reMotStop = "(?i)^\W*(oota\W+)?(sto+p+|stoppe[rz]?|arr[eê]te[rz]?( ([çc]a|tout|toi))?|arr[eê]te-toi|annule[rz]?( tout)?|laisse tomber|tais[- ]toi|c.est bon,? arr[eê]te|pause)\W*(oota)?\W*$"
 function Est-Mot-Stop([string]$q) { ($q -match $reMotStop) -and -not ((Sans-Accents $q) -match $reAnnuler -and (Commande-Inverse)) }
 function Verifier-Arret { if ($global:ootaArret.demande) { throw (New-Object OperationCanceledException 'arrêt demandé') } }
@@ -7169,7 +7198,17 @@ $script:veilleur = {
     function Envoyer([string]$c) { try { if ($s.proc -and -not $s.proc.HasExited) { $s.proc.StandardInput.WriteLine($c) } } catch {} }
     $tampon = ''
     if ($s.micro) { Envoyer 'ECOUTE' }
+    $dernierTitre = [DateTime]::MinValue; $iT = 0
     while ($s.actif) {
+        # 02/12/2026 (affichage, point 4) : l'onglet de la fenêtre tourne avec le temps écoulé et l'étape en cours
+        if ($s.debutStatut -and ((Get-Date) - $dernierTitre).TotalMilliseconds -ge 250) {
+            $dernierTitre = Get-Date; $iT++
+            $tp = [char[]]@(0x280B, 0x2819, 0x2839, 0x2838, 0x283C, 0x2834, 0x2826, 0x2827, 0x2807, 0x280F)
+            $et = [string]$s.statut; if ($et.Length -gt 40) { $et = $et.Substring(0, 39) + [char]0x2026 }
+            try { [Console]::Title = "$($tp[$iT % 10]) oOTA · $([int]((Get-Date) - $s.debutStatut).TotalSeconds) s$(if ($et) { " · $et" })" } catch {}
+        }
+        # pendant une pause de page (« Entrée : la suite »), le clavier est à la pause
+        if ($s.pause) { Start-Sleep -Milliseconds 50; continue }
         if ($s.demande) {   # déjà arrêté : toute requête qui partirait encore (course de vitesse avec « stop ») est coupée aussi
             try { if ($s.req) { $s.req.Abort() } } catch {}
             Start-Sleep -Milliseconds 100; continue
@@ -7682,7 +7721,7 @@ function Afficher-Logo {
         5  = "${gris}$([string][char]0x2500 * 44)${fin}"
         7  = "${creme}Bonjour mon capitaine !${fin}"
         8  = "${gris}Pose ta question : je choisis qui répond.${fin}"
-        10 = "${gris}Modèles   ${creme}$modeleRapide${gris} (rapide) · $modeleExpert · experts 14B${fin}"
+        10 = "${gris}Modèles   ${creme}$modeleRapide${gris} (rapide) · $modele8b · experts 14B${fin}"   # 02/12 : le 8B qui répond vraiment (le libre s'il est installé)
         11 = "${gris}Actions   ${creme}Goose${gris} sur ton PC · ${creme}$((Get-Date).ToString('dddd d MMMM, HH:mm'))${fin}"
     }
     $images = @()
@@ -7712,7 +7751,9 @@ function Afficher-Logo {
     return $true
 }
 
+Charger-Theme   # 02/12/2026 : le thème choisi la dernière fois (!theme)
 if ($Question -or -not (Afficher-Logo)) { Write-Host "=== oOTA : je dirige tes IA locales. Pose ta question, je choisis qui répond ===" -ForegroundColor Green }
+Installer-Barre   # 02/12/2026 : barre de statut fixe en bas (Windows Terminal seulement)
 # Tableau de bord (12/11/2026, demande de l'utilisateur) : sessions, RAM, cœurs, carte graphique, place sur le disque.
 # 19/11/2026, l'utilisateur : il ne s'ouvre plus tout seul au lancement d'oOTA. On le demande (« ouvre le tableau de bord »,
 # fiche tableau-de-bord-oota), ou OOTA_TABLEAU=1 pour retrouver l'ouverture automatique.
@@ -7853,8 +7894,16 @@ function Demarrer-Oreille {
     } catch { $script:oreille = $null; $script:raisonSansMicro = "l'écoute n'a pas pu démarrer ($($_.Exception.Message))" }
 }
 # (Envoyer-Oreille, Commande-Dire, Ligne-Oreille, Dicter, Basculer-Lecture : plus haut, à côté de Lire-Suite, pour les tests)
-function Invite-Toi {
+# 02/12/2026 (affichage, point 3) : une fine ligne sépare deux échanges, « Toi » est en couleur, la barre du bas est redessinée.
+# -SansLigne : la même invite réécrite (après F2, F4, F1, Ctrl+C) : pas de nouvelle ligne de séparation.
+function Invite-Toi([switch]$SansLigne) {
     $voix = if ($script:lectureActive) { 'F4 = couper la voix' } else { 'F4 = voix' }
+    if (Affichage-Actif) {
+        if (-not $SansLigne) { Ligne-Separation }
+        Dessiner-Barre
+        if ($script:microCoupe) { Ecrire-Toi "(F3 maintenue = dicter · F2 = micro · $voix)" 'DarkGray' } else { Ecrire-Toi "(micro ouvert : parle ou écris · F2 = couper · $voix)" 'Green' }
+        return
+    }
     if ($script:microCoupe) { Write-Host "`nToi " -NoNewline; Write-Host "(F3 maintenue = dicter · F2 = micro · $voix)" -NoNewline -ForegroundColor DarkGray; Write-Host " : " -NoNewline }
     else { Write-Host "`nToi " -NoNewline; Write-Host "(micro ouvert : parle ou écris · F2 = couper · $voix)" -NoNewline -ForegroundColor Green; Write-Host " : " -NoNewline }
 }
@@ -7862,7 +7911,7 @@ function Lire-Demande {
     $script:demandeVocale = $false
     if ($script:texteAvance) {   # tapé ou dit pendant le travail d'oOTA (pas « stop ») : remis sur la ligne, Entrée pour l'envoyer
         $t = $script:texteAvance; $script:texteAvance = ''
-        Envoyer-Oreille 'PAUSE'; Invite-Toi; Write-Host $t -NoNewline -ForegroundColor Cyan
+        Envoyer-Oreille 'PAUSE'; Invite-Toi; Microsoft.PowerShell.Utility\Write-Host $t -NoNewline -ForegroundColor Cyan   # (02/12 : un texte tapé ne se replie pas : la saisie compte ses positions caractère par caractère)
         return (Lire-Suite $t)
     }
     if ($env:SSH_CONNECTION) {   # par SSH : Read-Host ne comprend pas toujours Effacer (DEL), on lit la ligne nous-mêmes
@@ -7870,7 +7919,7 @@ function Lire-Demande {
     }
     try { [void][Console]::KeyAvailable } catch { return Read-Host "`nToi" }   # entrée redirigée : pas de clavier à surveiller
     # sans micro : la même saisie avec menu « ! » et suggestion (21/11) ; Read-Host seulement dans une vieille console
-    if (-not $script:oreille -or $script:oreille.HasExited) { if (Saisie-Riche) { Write-Host "`nToi : " -NoNewline; return (Lire-Suite '') } else { return Read-Host "`nToi" } }
+    if (-not $script:oreille -or $script:oreille.HasExited) { if (Saisie-Riche) { if (Affichage-Actif) { Ligne-Separation; Dessiner-Barre; Ecrire-Toi } else { Write-Host "`nToi : " -NoNewline }; return (Lire-Suite '') } else { return Read-Host "`nToi" } }
     Invite-Toi
     if (-not $script:microCoupe) { Envoyer-Oreille 'ECOUTE' }
     while ($true) {
@@ -7879,18 +7928,22 @@ function Lire-Demande {
             if ($k.Key -eq 'F2') {   # touche rapide : micro allumé / coupé, sans quitter la ligne « Toi »
                 $script:microCoupe = -not $script:microCoupe
                 Envoyer-Oreille $(if ($script:microCoupe) { 'PAUSE' } else { 'ECOUTE' })
-                Write-Host ""; Invite-Toi; continue
+                Write-Host ""; Invite-Toi -SansLigne; continue
             }
-            if ($k.Key -eq 'F4') { Write-Host ""; Basculer-Lecture; Invite-Toi; continue }
+            if ($k.Key -eq 'F4') { Write-Host ""; Basculer-Lecture; Invite-Toi -SansLigne; continue }
             Envoyer-Oreille 'PAUSE'
-            if ($k.Key -eq 'F3') { $t = Dicter; if ($t) { Write-Host $t -NoNewline -ForegroundColor Cyan }; return (Lire-Suite $t) }   # rien ne part avant Entrée
+            if ($k.Key -eq 'F3') { $t = Dicter; if ($t) { Microsoft.PowerShell.Utility\Write-Host $t -NoNewline -ForegroundColor Cyan }; return (Lire-Suite $t) }   # rien ne part avant Entrée
             if ($k.Key -eq 'Enter') { Write-Host ""; return '' }
-            if ($k.Key -eq 'F1') { Write-Host ""; Afficher-Aide; Invite-Toi; continue }   # 21/11 : aide complète
-            if (Est-CtrlC $k) { if (Ctrl-C-Pour-Quitter) { Write-Host ""; return 'quitter' }; Write-Host "  (encore Ctrl+C pour fermer oOTA, ou tape « quitter »)" -NoNewline -ForegroundColor DarkGray; Write-Host ""; Invite-Toi; continue }
-            if ($k.Key -eq 'Tab' -and (Saisie-Riche)) { Write-Host '!' -NoNewline; return (Lire-Suite '!') }   # Tab sur une ligne vide = le menu des commandes
+            if ($k.Key -eq 'F1') { Write-Host ""; Afficher-Aide; Invite-Toi -SansLigne; continue }   # 21/11 : aide complète
+            if ($k.Key -eq 'L' -and ($k.Modifiers -band [ConsoleModifiers]::Control)) { Effacer-Ecran; Invite-Toi; continue }   # 02/12 : Ctrl+L
+            if (Est-CtrlC $k) { if (Ctrl-C-Pour-Quitter) { Write-Host ""; return 'quitter' }; Write-Host ""; if (Copier-Derniere-Reponse) { Write-Host "  (dernière réponse copiée : Ctrl+V pour la coller · encore Ctrl+C pour fermer oOTA)" -ForegroundColor DarkGray } else { Write-Host "  (encore Ctrl+C pour fermer oOTA, ou tape « quitter »)" -ForegroundColor DarkGray }; Invite-Toi -SansLigne; continue }
+            if ($k.Key -eq 'Tab' -and (Saisie-Riche)) { Microsoft.PowerShell.Utility\Write-Host '!' -NoNewline; return (Lire-Suite '!') }
+            # 02/12/2026 (essai physique) : ↑ ↓ comme 1re touche étaient ignorées ici (touche « de contrôle ») : les demandes d'avant
+            # n'apparaissaient qu'après avoir tapé une lettre. La saisie complète démarre en rappelant la demande d'avant.
+            if ($k.Key -in 'UpArrow', 'DownArrow' -and (Saisie-Riche)) { $script:rappelAuDebut = ($k.Key -eq 'UpArrow'); return (Lire-Suite '') }   # Tab sur une ligne vide = le menu des commandes
             if ((Est-Effacer $k) -or [char]::IsControl($k.KeyChar)) { continue }
             # la 1re touche a été lue pour reconnaître F2 : on l'affiche et Lire-Suite continue la ligne (Effacer compris)
-            Write-Host $k.KeyChar -NoNewline
+            Microsoft.PowerShell.Utility\Write-Host $k.KeyChar -NoNewline
             return (Lire-Suite ([string]$k.KeyChar))
         }
         if ($script:microCoupe) { Start-Sleep -Milliseconds 40; continue }
@@ -7951,7 +8004,14 @@ while ($true) {
         if ((Retenir-Du-Contexte $q -Discret:$avecOrdre) -and -not $avecOrdre) { Sauver-Conversation; continue }
     }
     # 15/11 : le brouillon de Goose (commandes, sorties) n'est plus affiché ; il reste consultable ici
-    if ($q -match '^\s*!d[eé]tails?\s*$') { if ($script:brouillonGoose) { Write-Host $script:brouillonGoose.Trim() -ForegroundColor DarkGray } else { Write-Host "  (pas encore de travail de Goose dans cette conversation)" -ForegroundColor DarkGray }; continue }
+    # 02/12/2026 : !details montre aussi tout ce que la ligne d'état a résumé pendant la dernière demande
+    if ($q -match '^\s*!d[eé]tails?\s*$') {
+        if ($script:detailsDerniere.Count) { Write-Host "  Étapes de la dernière demande :" -ForegroundColor DarkCyan; foreach ($d in $script:detailsDerniere) { Microsoft.PowerShell.Utility\Write-Host "    $d" -ForegroundColor DarkGray } }
+        if ($script:brouillonGoose) { Write-Host "  Brouillon de Goose :" -ForegroundColor DarkCyan; Write-Host $script:brouillonGoose.Trim() -ForegroundColor DarkGray }
+        elseif (-not $script:detailsDerniere.Count) { Write-Host "  (rien à détailler pour l'instant)" -ForegroundColor DarkGray }
+        continue
+    }
+    if (-not $estCorrection -and (Commande-Theme $q)) { continue }   # 02/12 : !theme sombre | doux | contraste
     if ($q -match '^\s*nouveau\s*$') { $historique.Clear(); $script:demandeInterrompue = $null; $script:sessionGoose = 'oota_' + (Get-Date -Format 'yyyyMMdd_HHmmss'); $script:gooseDemarre = $false; Remove-Item $fichierConversation -ErrorAction SilentlyContinue; Write-Host "  Conversation oubliée." -ForegroundColor DarkGray; continue }
     if (-not $q.Trim()) { continue }
     # Nuit du 15/11 (point 38) : Ollama arrêté -> 4 messages d'erreur de suite. Avant chaque demande, oOTA vérifie qu'il répond
@@ -7970,6 +8030,7 @@ while ($true) {
     $chronoDemande = [Diagnostics.Stopwatch]::StartNew(); $script:autoSuites = 0; $script:annonceFaite = $false
     Effacer-Marques-Goose   # n°192 : un Goose arrêté par Échap ne laisse pas ses marques à la demande suivante
     Demarrer-Veilleur   # Échap / « stop » pendant le travail
+    Statut-Debut   # 02/12 : une seule ligne d'état pendant le travail (modules\affichage.ps1)
     try {
     for ($essai = 1; $essai -le 2; $essai++) {
         try { Traiter $q; $script:demandeInterrompue = $null; Fin-De-Travail $chronoDemande; Get-Job -Name 'oota-faits' -ErrorAction SilentlyContinue | Where-Object State -ne 'Running' | Remove-Job -Force; Faits-Glisses $q; break } catch {
@@ -7998,12 +8059,13 @@ while ($true) {
             break
         }
     }
-    } finally { Arreter-Veilleur }
+    } finally { Arreter-Veilleur; Statut-Fin; $script:derniereDuree = $chronoDemande.Elapsed.TotalSeconds }
     Sauver-Conversation
     if ($script:lectureActive -and -not $script:arretVoulu) { Dire-Reponse }
     Prechauffer-Tri   # pendant que l'utilisateur lit la réponse (idée de l'utilisateur, 13/11)
 }
 Envoyer-Oreille 'FIN'
+Retirer-Barre   # 02/12 : la zone de défilement est rendue à la fenêtre
 Sauver-Conversation
 if ($fermerFenetre) { [Environment]::Exit(0) }   # « ferme oota » : la fenêtre se ferme vraiment (le raccourci l'ouvre avec -NoExit)
 
