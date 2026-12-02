@@ -31,6 +31,18 @@ Describe 'Lancer-Outil : le code autour du modèle' {
         $r = Lancer-Outil $outilEcho 'répète bonjour' 6>$null
         $r.ok | Should Be $true; $r.reponse | Should Be 'Le résultat est bonjour.'; $script:nbAppelsModele | Should Be 2
     }
+    It 'habitude (02/12) : les paramètres de la dernière réussite sont repris au 1er tour, sans demander au modèle' {
+        Simuler-Modele @((Reponse-Modele 'Le résultat est bonjour.'))
+        $script:habitude = [pscustomobject]@{ outil = 'repeter'; params = [pscustomobject]@{ texte = 'bonjour'; mode = '' } }
+        try { $r = Lancer-Outil $outilEcho 'répète bonjour' 6>$null } finally { $script:habitude = $null }
+        $r.ok | Should Be $true; $r.reponse | Should Be 'Le résultat est bonjour.'; $script:nbAppelsModele | Should Be 1
+    }
+    It 'habitude d''un AUTRE outil : ignorée, le modèle choisit comme d''habitude' {
+        Simuler-Modele @((Reponse-Modele '' @(, @('repeter', @{ texte = 'bonjour' }))), (Reponse-Modele 'Le résultat est bonjour.'))
+        $script:habitude = [pscustomobject]@{ outil = 'autre_outil'; params = [pscustomobject]@{ texte = 'non' } }
+        try { $r = Lancer-Outil $outilEcho 'répète bonjour' 6>$null } finally { $script:habitude = $null }
+        $r.ok | Should Be $true; $script:nbAppelsModele | Should Be 2
+    }
     It 'appel écrit dans le TEXTE (petit modèle) -> récupéré et lancé' {
         Simuler-Modele @((Reponse-Modele 'Je lance {"name":"repeter","arguments":{"texte":"salut"}}'), (Reponse-Modele 'Fait.'))
         (Lancer-Outil $outilEcho 'répète salut' 6>$null).ok | Should Be $true
@@ -937,7 +949,7 @@ Describe 'Question-Autonome : la réécriture garde la personne qui parle' {
     }
 }
 Describe 'Internet : une page sans fait -> résultat suivant, pas un plus gros modèle (02/12 nuit, cadenas 200 s -> 32 s)' {
-    Mock Modeles-Installes { @('qwen3:8b-q3', 'qwen3:14b') }
+    Mock Modeles-Installes { @($modele8b, 'qwen3:14b') }
     Mock Wikipedia-HorsLigne { '' }
     Mock Chercher-Web { "[1] Page sans la méthode`n    https://a.example/p1`n    résumé`n[2] Page avec la méthode`n    https://b.example/p2`n    résumé" }
     Mock Passages-Utiles { "Texte de la page $url " + ('x' * 300) }
@@ -955,5 +967,89 @@ Describe 'Internet : une page sans fait -> résultat suivant, pas un plus gros m
         $r | Should Match 'Tire sur l.anse'
         $r | Should Match 'b\.example'
         @($script:modelesVus | Where-Object { $_ -ne $modeleRapide }).Count | Should Be 0
+    }
+}
+Describe 'Correcteur rapide (chantier 5, 02/12) : le modèle corrige, LanguageTool contrôle, le code vérifie' {
+    It 'le texte du modèle est gardé tel quel (pas de tutoiement : « Pouvez-vous » reste), contrôlé par LanguageTool' {
+        Mock Appeler-LanguageTool { if ($texte -match 'recu') { [pscustomobject]@{ matches = @([pscustomobject]@{ offset = 23; length = 4; message = 'faute'; rule = [pscustomobject]@{ category = [pscustomobject]@{ id = 'TYPOS' } }; replacements = @([pscustomobject]@{ value = 'reçu' }) }) } } else { [pscustomobject]@{ matches = @() } } }
+        Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = 'Bonjour, je n''ai pas reçu le colis. Pouvez-vous m''aider ?' } } }
+        $r = Corriger-Texte-Rapide 'Bonjour, je n''ai pas recu le colis. Pouvez-vous m''aider ?'
+        $r.texte | Should Be 'Bonjour, je n''ai pas reçu le colis. Pouvez-vous m''aider ?'
+        $r.source | Should Match 'contrôlé par LanguageTool'
+        Assert-MockCalled Envoyer -Times 1 -Exactly   # rien ne reste au contrôle : pas de 2e passe
+    }
+    It 'il reste une faute au contrôle : 2e passe avec les indices' {
+        Mock Appeler-LanguageTool {
+            $m = @(); $cat = [pscustomobject]@{ category = [pscustomobject]@{ id = 'CAT_GRAMMAIRE' } }
+            foreach ($mot in 'fesait', 'somme aller a') { if ($texte.Contains($mot)) { $m += [pscustomobject]@{ offset = $texte.IndexOf($mot); length = $mot.Length; message = 'faute'; rule = $cat; replacements = @() } } }
+            if (-not $m.Count -and $texte -match 'somme ') { $m += [pscustomobject]@{ offset = $texte.IndexOf('somme '); length = 5; message = 'accord'; rule = $cat; replacements = @([pscustomobject]@{ value = 'sommes' }) } }
+            [pscustomobject]@{ matches = $m }
+        }
+        $script:passe = 0
+        Mock Envoyer { $script:passe++; [pscustomobject]@{ message = [pscustomobject]@{ content = $(if ($script:passe -eq 1) { 'Il faisait beau et nous somme allés à la plage.' } else { 'Il faisait beau et nous sommes allés à la plage.' }) } } }
+        $r = Corriger-Texte-Rapide 'il fesait beau et nous somme aller a la plage'
+        $r.texte | Should Be 'Il faisait beau et nous sommes allés à la plage.'
+        $r.source | Should Match '2 passes'
+    }
+    It 'un mot juste que LanguageTool n''a pas signalé est remis tel quel (« on se voit » ne devient pas « on se verra »)' {
+        Mock Appeler-LanguageTool { if ($texte -match 'que on') { [pscustomobject]@{ matches = @([pscustomobject]@{ offset = $texte.IndexOf('que on'); length = 6; message = 'élision'; rule = [pscustomobject]@{ category = [pscustomobject]@{ id = 'TYPOS' } }; replacements = @([pscustomobject]@{ value = 'qu''on' }) }) } } else { [pscustomobject]@{ matches = @() } } }
+        Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = 'Je te confirme qu''on se verra samedi.' } } }
+        (Corriger-Texte-Rapide 'je te confirme que on se voit samedi.').texte | Should Be 'Je te confirme qu''on se voit samedi.'
+    }
+    It 'le modèle réécrit trop : les propositions de LanguageTool sont appliquées telles quelles' {
+        Mock Appeler-LanguageTool { [pscustomobject]@{ matches = @([pscustomobject]@{ offset = 3; length = 6; message = 'faute'; rule = [pscustomobject]@{ category = [pscustomobject]@{ id = 'TYPOS' } }; replacements = @([pscustomobject]@{ value = 'faisait' }) }) } }
+        Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = 'Quelle journée magnifique et ensoleillée nous avons eue aujourd''hui au bord de la mer, vraiment.' } } }
+        $r = Corriger-Texte-Rapide 'il fesait beau'
+        $r.texte | Should Be 'il faisait beau'
+        $r.source | Should Match 'telles quelles'
+    }
+    It 'sans Internet : le 8B corrige seul, et la réponse le dit' {
+        Mock Appeler-LanguageTool { throw 'pas de réseau' }
+        Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = 'il faisait beau' } } }
+        $r = Corriger-Texte-Rapide 'il fesait beau'
+        $r.texte | Should Be 'il faisait beau'
+        $r.source | Should Match 'injoignable'
+    }
+}
+Describe 'Internet : avec des faits en main, une page sans rien de neuf ne fait pas monter au 14B (02/12, cadenas 346 s)' {
+    Mock Modeles-Installes { @($modele8b, 'qwen3:14b') }
+    Mock Wikipedia-HorsLigne { '' }
+    Mock Chercher-Web { if ($requete -match 'deviner') { "[1] Énigmes cadenas`n    https://enigmes.example/e`n    résumé" } else { "[1] Page cadenas`n    https://a.example/p1`n    résumé" } }
+    Mock Passages-Utiles { "Texte de la page $url sur les cadenas " + ('x' * 300) }
+    Mock Envoyer {
+        $script:modelesVus += $corps.model
+        $u = [string]$corps.messages[-1].content
+        $j = if ($corps.format.required -contains 'indices') { '{"requete":"cadenas code oublié","indices":[]}' }
+             elseif ($u -match 'Passages de la page https://a\.example') { '{"faits":"La molette mal placée appuie sur l''anse","complet":false,"requete":"cadenas deviner combinaison"}' }
+             else { '{"faits":"La molette mal placée appuie sur l''anse","complet":false,"requete":""}' }
+        [pscustomobject]@{ message = [pscustomobject]@{ content = $j }; done_reason = 'stop' }
+    }
+    It 'la page d''énigmes ne donne rien de neuf : la recherche s''arrête avec les faits, sans 8B ni 14B' {
+        $script:modelesVus = @()
+        $r = Rechercher-Internet 'comment ouvrir un cadenas à code quand on a oublié la combinaison' 6>$null
+        $r | Should Match 'appuie sur l.anse'
+        @($script:modelesVus | Where-Object { $_ -ne $modeleRapide }).Count | Should Be 0
+    }
+}
+Describe 'Internet : des faits partiels sans piste -> faits gardés, résultat suivant, même modèle (02/12, vitesse : 120 s -> 32 s)' {
+    Mock Modeles-Installes { @($modele8b, 'qwen3:14b') }
+    Mock Wikipedia-HorsLigne { '' }
+    Mock Chercher-Web { "[1] Page avec un début`n    https://a.example/p1`n    résumé`n[2] Page avec la méthode`n    https://b.example/p2`n    résumé" }
+    Mock Passages-Utiles { "Texte de la page $url " + ('x' * 300) }
+    Mock Envoyer {
+        $script:modelesVus += $corps.model
+        $u = [string]$corps.messages[-1].content
+        $j = if ($corps.format.required -contains 'indices') { '{"requete":"cadenas molettes code oublié","indices":["anse"]}' }
+             elseif ($u -match 'Passages de la page https://a\.example') { '{"faits":"Un cadenas à molettes a 3 ou 4 molettes","complet":false,"requete":""}' }
+             else { '{"faits":"Tire sur l''anse ; tourne la 1re molette jusqu''au jeu","complet":true,"requete":""}' }
+        [pscustomobject]@{ message = [pscustomobject]@{ content = $j }; done_reason = 'stop' }
+    }
+    It 'les faits de la 1re page restent, la 2e page est lue par le 4B, aucune escalade ni recherche de plus' {
+        $script:modelesVus = @()
+        $r = Rechercher-Internet 'comment ouvrir un cadenas à molettes si j''ai oublié le code' 6>$null
+        $r | Should Match '3 ou 4 molettes'
+        $r | Should Match 'Tire sur l.anse'
+        @($script:modelesVus | Where-Object { $_ -ne $modeleRapide }).Count | Should Be 0
+        Assert-MockCalled Chercher-Web -Times 1 -Exactly
     }
 }

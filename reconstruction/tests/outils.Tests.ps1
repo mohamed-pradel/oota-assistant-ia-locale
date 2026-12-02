@@ -839,3 +839,43 @@ Describe 'localiser.ps1 -Action ouvrir : n''ouvre pas une chose d''un autre genr
         $s | Should Not Match 'OUVERT :'
     }
 }
+Describe 'texte-image.ps1 : le texte d''une image, par la reconnaissance de Windows (chantier 5, 02/12)' {
+    It 'une image fabriquée avec un texte français accentué est relue ; un fichier qui n''est pas une image est refusé' {
+        Add-Type -AssemblyName System.Drawing
+        $img = Join-Path $TestDrive 'facture test.png'
+        $b = New-Object Drawing.Bitmap 1200, 260; $g = [Drawing.Graphics]::FromImage($b); $g.Clear([Drawing.Color]::White); $g.TextRenderingHint = 'AntiAlias'
+        $g.DrawString("Facture à régler avant le 15 décembre`nMontant : 87,50 euros", (New-Object Drawing.Font 'Arial', 30), [Drawing.Brushes]::Black, 30, 30); $b.Save($img, [Drawing.Imaging.ImageFormat]::Png); $g.Dispose(); $b.Dispose()
+        $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'texte-image.ps1') -Fichier $img 2>&1 | Out-String)
+        if ($s -match '^ÉCHEC : la reconnaissance de texte de Windows n.est pas disponible') { $s | Should Match 'Paramètres' }   # PC sans la langue (bac à sable)
+        else {
+            $s | Should Match '^TEXTE LU : facture test\.png \(\d+ lignes'
+            $s | Should Match 'régler avant le 15 décembre'
+            $s | Should Match '87,50'
+        }
+        $txt = Join-Path $TestDrive 'notes.txt'; Set-Content $txt 'x'
+        (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'texte-image.ps1') -Fichier $txt 2>&1 | Out-String) | Should Match "ÉCHEC : « notes\.txt » n'est ni une image ni un PDF"
+    }
+}
+Describe 'localiser.ps1 : vitesse pour un dossier introuvable (02/12, 25 s -> 14 s)' {
+    It 'un DOSSIER ou un FICHIER nommé ne se cherche pas sur Internet ; un site, si' {
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux-vide.json'
+        [IO.File]::WriteAllText($env:OOTA_CARNET, '{"lieux":[]}', (New-Object Text.UTF8Encoding $true))
+        try {
+            $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'le dossier Zorgplombier Qwyx 2019' -SansRetenir 2>&1 | Out-String)
+        } finally { Remove-Item Env:\OOTA_CARNET }
+        $s | Should Match 'dans : .*carte du PC'
+        $s | Should Not Match '; Internet'
+    }
+    It 'index du disque : seul le NOM compte, et le nom qui a tous les mots passe devant 900 noms qui n''en ont qu''un' {
+        $env:OOTA_CARNET = Join-Path $TestDrive 'lieux-vide2.json'
+        [IO.File]::WriteAllText($env:OOTA_CARNET, '{"lieux":[]}', (New-Object Text.UTF8Encoding $true))
+        $bon = Join-Path $TestDrive 'Zorgfactures Qwyxplombier'; New-Item -ItemType Directory -Force $bon | Out-Null
+        $lignes = @(1..900 | ForEach-Object { "$TestDrive\zorgfacture-$_.pdf" }) + @("$TestDrive\Zorgfactures Qwyxplombier\rien.txt", "$TestDrive\Qwyxplombier-parent\autre.txt", $bon)
+        $env:OOTA_INDEX_DISQUE = Join-Path $TestDrive 'index.txt'
+        [IO.File]::WriteAllLines($env:OOTA_INDEX_DISQUE, [string[]]$lignes, (New-Object Text.UTF8Encoding $false))
+        try { $s = (& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $o 'localiser.ps1') -Quoi 'dossier Zorgfactures Qwyxplombier' -SansRetenir 2>&1 | Out-String) }
+        finally { Remove-Item Env:\OOTA_CARNET, Env:\OOTA_INDEX_DISQUE }
+        $s | Should Match ('MEILLEUR RÉSULTAT : ' + [regex]::Escape($bon))
+        $s | Should Match 'index du disque \(90[0-9] candidats'
+    }
+}

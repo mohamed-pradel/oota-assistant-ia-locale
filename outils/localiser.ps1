@@ -25,7 +25,7 @@ try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 $projet = Split-Path $PSScriptRoot
 $fichierCarnet = if ($env:OOTA_CARNET) { $env:OOTA_CARNET } else { Join-Path $projet 'connaissances\lieux.json' }
 $rech = "$env:USERPROFILE\.agents\skills\recherche-web\recherche.ps1"
-$fichierIndex = Join-Path $projet 'connaissances\index_disque.txt'
+$fichierIndex = if ($env:OOTA_INDEX_DISQUE) { $env:OOTA_INDEX_DISQUE } else { Join-Path $projet 'connaissances\index_disque.txt' }   # (variable : pour les tests)
 
 # Index de TOUS les chemins des disques (sauf Windows, AppData, caches) : « dir /s /b » natif, ~45 s pour ~400 000 chemins
 function Construire-Index {
@@ -340,12 +340,24 @@ if ($mots.Count) {
     $accents = @{ a = '[aàâä]'; e = '[eéèêë]'; i = '[iîï]'; o = '[oôö]'; u = '[uùûü]'; c = '[cç]' }
     # (chaque lettre peut être doublée dans le vrai nom : « esai » doit trouver « essai »)
     $motifs = @($mots | ForEach-Object { -join ($_.Substring(0, [math]::Min(4, $_.Length)).ToCharArray() | ForEach-Object { $k = [string]$_; if ($accents.ContainsKey($k)) { $accents[$k] + '+' } elseif ($k -match '\p{L}') { [regex]::Escape($k) + '+' } else { [regex]::Escape($k) } }) } | Select-Object -Unique)
-    $re = New-Object regex ('(?i)(' + ($motifs -join '|') + ')[^\\]*$'), 'Compiled'   # dans le NOM (dernier élément du chemin)
+    # dans le NOM (dernier élément du chemin). 02/12/2026 (vitesse) : le motif « …[^\\]*$ » sur la ligne entière repartait jusqu'à la
+    # fin à chaque début de mot trouvé dans les dossiers au-dessus (15 s pour ~400 000 lignes) : on ne teste plus que le nom.
+    $re = New-Object regex ('(?i)(' + ($motifs -join '|') + ')'), 'Compiled'
     $cand = New-Object Collections.Generic.List[string]
-    try { foreach ($ligne in [IO.File]::ReadLines($fichierIndex, [Text.Encoding]::UTF8)) { if ($re.IsMatch($ligne)) { $cand.Add($ligne) } } } catch {}
+    try { foreach ($ligne in [IO.File]::ReadLines($fichierIndex, [Text.Encoding]::UTF8)) { if ($re.IsMatch($ligne, $ligne.LastIndexOf('\') + 1)) { $cand.Add($ligne) } } } catch {}
     # les lignes qui contiennent le plus de mots d'abord (une seule passe de note, limitée)
-    $tous = New-Object regex ('(?i)' + ($motifs -join '|'))
-    $tries = @($cand | Sort-Object { - $tous.Matches($_).Count } | Select-Object -First 1500)
+    # 02/12/2026 (vitesse) : 4 787 candidats pour « Factures Plombier 2019 » -> 1 500 passaient dans Note (lente) : 14 s. On compte
+    # d'abord, sans script par ligne, combien de mots DIFFÉRENTS chaque NOM contient ; seuls les noms qui en ont le plus sont notés.
+    $reMots = @($motifs | ForEach-Object { New-Object regex ('(?i)' + $_), 'Compiled' })
+    $parCompte = @{}
+    foreach ($l in $cand) {
+        $nomL = $l.Substring($l.LastIndexOf('\') + 1); $k = 0
+        foreach ($r in $reMots) { if ($r.IsMatch($nomL)) { $k++ } }
+        if (-not $parCompte.ContainsKey($k)) { $parCompte[$k] = New-Object Collections.Generic.List[string] }
+        $parCompte[$k].Add($l)
+    }
+    $tries = New-Object Collections.Generic.List[string]
+    foreach ($k in @($parCompte.Keys | Sort-Object -Descending)) { foreach ($l in $parCompte[$k]) { if ($tries.Count -ge 400) { break }; $tries.Add($l) } }
     foreach ($p in $tries) {
         $n = Note ([IO.Path]::GetFileName($p)) ([IO.Path]::GetDirectoryName($p)) $mots
         if ($n -ge 3) { Ajouter-Resultat $p 'disque' $n 'index du disque' }
@@ -378,7 +390,10 @@ if ($mots.Count) {
 
 # 5. Internet : si on parle d'un site / lien, ou si rien de bon n'a été trouvé sur le PC
 $meilleurLocal = ($resultats | Measure-Object note -Maximum).Maximum
-if (-not $carnetSur -and ($veutWeb -or -not $meilleurLocal -or $meilleurLocal -lt 4)) {
+# 02/12/2026 (vitesse, g46) : « ouvre le dossier Factures Plombier 2019 » (introuvable) allait aussi sur Internet (~5 s) et en
+# rapportait des modèles de factures : un DOSSIER ou un FICHIER nommé comme tel est sur le PC ; Internet ne peut pas le contenir.
+$seulementPC = -not $veutWeb -and (Simple $Quoi) -match '\b(dossiers?|repertoires?|fichiers?)\b'
+if (-not $carnetSur -and -not $seulementPC -and ($veutWeb -or -not $meilleurLocal -or $meilleurLocal -lt 4)) {
     try {
         $req = if ($veutWeb) { ($Quoi -replace '(?i)\b(va|aller|ouvre|trouve|cherche|donne[- ]moi|le lien( de| du| vers)?|l.adresse( de| du)?)\b', ' ').Trim() } else { $Quoi }
         $w = (& powershell -NoProfile -ExecutionPolicy Bypass -File $rech -Requete $req -Max 5 2>$null | Out-String)

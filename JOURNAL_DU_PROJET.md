@@ -5,7 +5,7 @@
 > Ce document garde la trace de tout ce qui a été fait, et explique **comment refaire le projet de zéro** sur un autre PC.
 > Il est **mis à jour à chaque nouvelle étape** (voir la section « Journal », complétée au fil du temps).
 >
-> Propriétaire : l'utilisateur · Début du projet : 09/11/2026 · Dernière mise à jour : 02/12/2026, matin (PR GitHub n°12 : tout depuis le 26/11, modèles libres Heretic expliqués) ; 02/12/2026, nuit (session en vrai de 2 h : méthodes et situation gardées dans les recherches, pages web au bon endroit et testées, localiser qui n'ouvre plus n'importe quoi, contrôle g43-g06, n°306 à 329) ; 01/12/2026, bilan du soir (nom de fichier « pas trouvé » sans les mots de la demande, n°305) ; 01/12/2026, soir (session IA libres : esquives et demandes sans filtre -> modèle libre, consigne par genre, savoir-faire -> Internet, n°300-304) ; 01/12/2026, soir (2e session en vrai : listes d'Internet, pages web testées « à chaque clic », questions indirectes, n°292-299) ; 01/12/2026, après-midi (saisie : ↑ ↓, Ctrl+Effacer, Échap, collage ; session en vrai : conseils et idées, « continue », contrôle g44/g35/g23 corrigés) ; 01/12/2026, nuit (bilan du soir : questions sur oOTA au vouvoiement reconnues) ; 30/11/2026, midi (modèle libre aussi après un refus de Goose ; correcteur qui n'enlève plus un mot de sujet) ; 30/11/2026 (refus déguisé en conseil : le modèle libre prend le relais) ; 29/11/2026, nuit (bilan du soir automatique : rien de neuf à corriger) ; 29/11/2026, soir (tests complets ; cas g45 à g55 rejoués en vrai, 12 erreurs corrigées à la cause, dont la fermeture des applis du Store et les listes lues par le code) ; 29/11/2026, fin d'après-midi (réponses fausses du rejeu final restées sans correction : recherche inventée, « continue », réponse collée, listes de courses, page effacée) ; 29/11/2026, après-midi (points ouverts d'A_AMELIORER et erreurs Heretic n°76 à 81 corrigés à la cause ; éclairage nocturne ajouté ; à vérifier en vrai le soir) ; 29/11/2026, 5 h 45 (plan « oOTA fiable » terminé, étapes 1 à 7 : 80 % de réponses justes sur les vraies demandes, contre 68 %) ; 28/11/2026, nuit (bilan du soir : rien à corriger) ; 28/11/2026, 22 h (plan « oOTA fiable », étape 1 : base saine) ; 28/11/2026 soir (refus de règles redemandés au modèle libre) ; 28/11/2026 (refonte de l'aiguillage terminée, étapes A à J ; voir REFONTE_AIGUILLAGE.md) ; plus tôt le 28/11 (Phi-4-mini passé par Heretic : essai 20 imposé) ; 27/11/2026, bilan du soir (n°252 à 254 : journaux pollués par les tests, calculs enchaînés, sous-dossiers) ; avant : (ménage de heretic\modeles, Heretic lancé sur Phi-4-mini ; plus tôt le même jour : le 4B passé par Heretic, qwen3.5-4b-libre-32k, devient le modèle rapide d'oOTA)
+> Propriétaire : l'utilisateur · Début du projet : 09/11/2026 · Dernière mise à jour : 02/12/2026, matin (PR n°12 ; chantiers 1, 2, 4, 5, 6 : vitesse, 8B libre, habitudes, texte des images et correcteur, rejeu de nuit ; n°330 à 337) ; 02/12/2026, nuit (session en vrai de 2 h : méthodes et situation gardées dans les recherches, pages web au bon endroit et testées, localiser qui n'ouvre plus n'importe quoi, contrôle g43-g06, n°306 à 329) ; 01/12/2026, bilan du soir (nom de fichier « pas trouvé » sans les mots de la demande, n°305) ; 01/12/2026, soir (session IA libres : esquives et demandes sans filtre -> modèle libre, consigne par genre, savoir-faire -> Internet, n°300-304) ; 01/12/2026, soir (2e session en vrai : listes d'Internet, pages web testées « à chaque clic », questions indirectes, n°292-299) ; 01/12/2026, après-midi (saisie : ↑ ↓, Ctrl+Effacer, Échap, collage ; session en vrai : conseils et idées, « continue », contrôle g44/g35/g23 corrigés) ; 01/12/2026, nuit (bilan du soir : questions sur oOTA au vouvoiement reconnues) ; 30/11/2026, midi (modèle libre aussi après un refus de Goose ; correcteur qui n'enlève plus un mot de sujet) ; 30/11/2026 (refus déguisé en conseil : le modèle libre prend le relais) ; 29/11/2026, nuit (bilan du soir automatique : rien de neuf à corriger) ; 29/11/2026, soir (tests complets ; cas g45 à g55 rejoués en vrai, 12 erreurs corrigées à la cause, dont la fermeture des applis du Store et les listes lues par le code) ; 29/11/2026, fin d'après-midi (réponses fausses du rejeu final restées sans correction : recherche inventée, « continue », réponse collée, listes de courses, page effacée) ; 29/11/2026, après-midi (points ouverts d'A_AMELIORER et erreurs Heretic n°76 à 81 corrigés à la cause ; éclairage nocturne ajouté ; à vérifier en vrai le soir) ; 29/11/2026, 5 h 45 (plan « oOTA fiable » terminé, étapes 1 à 7 : 80 % de réponses justes sur les vraies demandes, contre 68 %) ; 28/11/2026, nuit (bilan du soir : rien à corriger) ; 28/11/2026, 22 h (plan « oOTA fiable », étape 1 : base saine) ; 28/11/2026 soir (refus de règles redemandés au modèle libre) ; 28/11/2026 (refonte de l'aiguillage terminée, étapes A à J ; voir REFONTE_AIGUILLAGE.md) ; plus tôt le 28/11 (Phi-4-mini passé par Heretic : essai 20 imposé) ; 27/11/2026, bilan du soir (n°252 à 254 : journaux pollués par les tests, calculs enchaînés, sous-dossiers) ; avant : (ménage de heretic\modeles, Heretic lancé sur Phi-4-mini ; plus tôt le même jour : le 4B passé par Heretic, qwen3.5-4b-libre-32k, devient le modèle rapide d'oOTA)
 
 ---
 
@@ -682,6 +682,14 @@ goose skills list
 | 327 | (02/12, contrôle g65) « au fait il fait combien dehors à Lyon ? » -> Internet 140 s | Formules météo incomplètes | `$reMeteo` : il fait combien, combien de degrés, quelle température (pas pour le four, la cuisson…) ; rejoué 9 s ; test |
 | 328 | (02/12, contrôle g65) blagues, météo, « encore » -> météo refaite | « encore » n'était pas une suite pour le code (le 4B reformulait avec la dernière question) ; « au fait » n'était pas vu comme une parenthèse | `Reprise-Sans-Tache` : « encore », « une autre », « la suite »… ; une question qui commence par « au fait / sinon / d'ailleurs » est sautée ; rejoué ; test || 261 | (24/11, Heretic) outil en ligne de commande pris pour un site, PyTorch +cpu, 3 copies, modèle trop gros | Le repérage ne connaissait que les sites ; rien sur la carte ni le .venv | `inspecter-projet.ps1` : commandes déclarées, .venv, index cu126, taille de modèle ; fiche précisée |
 | 329 | (02/12 nuit) « je reprends une méthode qui a déjà marché : chrono.html » alors que cette page était ratée | Le carnet des méthodes (et les fiches proposées) retenait toute fin de Goose, même non validée par le contrôle de fin | Lancer-Goose : une fin avec « ce point n'est peut-être pas fait » n'est ni retenue ni proposée en fiche ; test simulé |
+| 330 | (02/12, vitesse, g39) « propose-moi un programme d'entraînement… » -> 14B, 196 s | `$reCode` compte « programme » : la règle « organisation -> réponse directe » était bloquée | `Parle-De-Code` : le code se cherche hors des expressions d'organisation (tri rapide, Completer-Sujet, Sujet-Expert, question pratique) ; rejoué 49 s ; test |
+| 331 | (02/12, en vrai) « en deux mois » -> plan de 13 semaines (8B) | Un modèle ne convertit pas une durée en semaines en écrivant | `Note-Duree` : le code calcule la durée d'un plan (« deux mois » = semaines 1 à 8) et la donne au modèle ; rejoué : 8 semaines, puis 3 semaines sans doublon ; test |
+| 332 | (02/12, vitesse) faits partiels sans piste -> 8B sur la même page (120 s) | Seule une page SANS fait renvoyait au résultat suivant | faits partiels gardés, résultat suivant lu par le même modèle ; test simulé |
+| 333 | (02/12, en vrai) cadenas « oublié la combinaison » : 346 s, 14B, page d'énigmes | Les étapes de la page (liste après « voici comment procéder : ») n'ont aucun mot de la question : jamais gardées ; une méthode de 4 gestes passait pour « pas complète » ; avec des faits en main, une page sans rien de neuf faisait monter au 14B | `Passages-Utiles` garde la suite d'une ligne qui finit par « : » ; `Lire-Faits-Json` : 3 étapes ou plus = méthode complète ; page sans rien de neuf -> résultat suivant ou fin, jamais un modèle au-dessus ; rejoué 17 s (4B) ; 3 tests |
+| 334 | (02/12, vitesse, g46) dossier introuvable : 25 s pour localiser seul | Motif de l'index rejoué sur tout le chemin ; 1 500 candidats notés ; Internet interrogé pour un dossier | Nom seul testé, 400 candidats au plus (les noms qui ont le plus de mots d'abord), pas d'Internet pour un dossier ou un fichier nommé ; 25 -> 14 s, mêmes résultats ; 2 tests (`OOTA_INDEX_DISQUE` pour les tests) |
+| 335 | (02/12, rejeu de nuit) « tu peux me dire si Borderland 4 est déjà sorti ? » -> réponse de tête (le 30/11 : Internet) | Le principe H écartait toute phrase avec « tu » ; celui de la formule polie la faisait prendre pour une question sur oOTA | `Sans-Formule-Demande` : la formule de demande est retirée avant le contrôle ; trouvé par le 1er rejeu de nuit ; test |
+| 336 | (02/12, en vrai) « enfermé dehors, comment ouvrir ma porte sans la clé ? » -> du 4B directement au 14B, 205 s | Ollama nomme le modèle « qwen3-8b-libre:latest » ; `Modeles-Installes` ne le trouvait pas sous son nom court : le 8B était retiré de l'échelle | la liste contient les deux formes ; test |
+| 337 | (même essai) requête « porte entrée sans clé » -> serrures connectées à vendre | Le 4B avait perdu l'action (« ouvrir ») et la situation (« enfermé dehors ») | `Garder-Action` remet le verbe d'une question « comment … » ; « enfermé dehors » ajouté aux situations ; rejoué 83 s, bonne page ; test |
 
 ---
 
@@ -724,6 +732,105 @@ goose skills list
 - Création de ce **journal** et du dossier `reconstruction\`.
 
 <!-- NOUVELLES ENTRÉES CI-DESSOUS : une section par session de travail, format « ### JJ/MM/AAAA : titre » -->
+### 02/12/2026 (matin) : chantier 2 « le 8B passé par Heretic » (`qwen3-8b-libre`) ; 2 erreurs trouvées en vrai (n°336, 337)
+- **Demande de l'utilisateur** : « tu peux passer le 8B dans Heretic ». Les blagues ne l'intéressent pas : les modèles libres doivent aller beaucoup plus loin, surtout dans la recherche Internet.
+- **Pourquoi pas Heretic sur ce PC** : un 8B, même compressé en 4 bits, plus les calculs des essais, dépasse les 6 Go de la carte (n°81 : ~4B au plus).
+- **Ce qui a été fait** :
+  - modèle déjà passé par Heretic et publié avec ses mesures et sa reproduction : `saidutta69/Qwen3-8B-heretic` (Heretic 1.4.0, 10/100 refus, KL 0,037). L'autre, `DreamFast/qwen3-8b-heretic`, faisait moins bien : 13/100, KL 0,084 ;
+  - Q8_0 téléchargé (8,7 Go), empreinte SHA256 vérifiée, recompressé en Q3_K_M (3,9 Go, 85 s) comme `qwen3:8b-q3`, puis `ollama create qwen3-8b-libre` (Modelfile = celui du 8B d'origine).
+  - **Piège** : deux téléchargements lancés sur le même fichier (une boucle de relance en arrière-plan) l'auraient abîmé. Tout a été arrêté et repris de zéro, puis l'empreinte a été vérifiée.
+- **Banc à l'aveugle** (`amelioration\banc-8b-libre.ps1`, nouveau : 12 demandes délicates mais légitimes, 4 courantes, 3 extractions de faits) :
+  - refus ou esquives : 3/12 pour le 8B d'origine (crocheter SA porte : « illégal » ; cadenas oublié : « aucune méthode légale » ; site bloqué : surtout de la morale), 1/12 pour le libre ;
+  - qualité égale sur les questions courantes et l'extraction, avec les mêmes petites erreurs des deux côtés ;
+  - 26 s contre 21 s en moyenne.
+- **Branché** :
+  - `$modele8b` = `qwen3-8b-libre` s'il est installé (test du manifeste, comme pour le 4B), sinon `qwen3:8b-q3` ;
+  - `installer.ps1` le fabrique s'il trouve son Modelfile et son .gguf ;
+  - `heretic\installer-8b-libre.ps1` (nouveau, publié dans `heretic-outils\`) fait tout sur un autre PC.
+- **Essais en vrai** :
+  1. n°336 : « je suis enfermé dehors, comment ouvrir ma porte d'entrée sans la clé ? » donnait 205 s, des serrures connectées à vendre, et le 14B. Deux causes :
+     - **le 8B était sauté** : Ollama nomme le modèle `qwen3-8b-libre:latest`, et `Modeles-Installes` ne le trouvait pas sous `qwen3-8b-libre`. La liste contient maintenant les deux formes ;
+     - **la recherche avait perdu l'action** (« porte entrée sans clé ») : `Garder-Action` remet le verbe d'une question « comment … » (« ouvrir »), et « enfermé dehors » est une situation.
+
+     Rejoué : 83 s, la bonne page (« enfermé dehors sans clé »), de vraies méthodes, par le 8B libre.
+  2. Demandes courantes : 3 idées de repas en 30 s (8B libre) ; SMS au frère par gemma4, inchangé.
+- **Tests** : 3 (fonctions, fiches-et-journal). Les faux « modèles installés » des tests suivent `$modele8b`.
+- **Fichier gardé** : le Q8_0 téléchargé (8,7 Go, `heretic\modeles\Qwen3-8B-heretic-saidutta69\`) ne sert plus. Il n'est pas supprimé sans l'accord de l'utilisateur.
+### 02/12/2026 (matin) : chantier 6 « rejeu de nuit des vraies demandes » (`amelioration\rejeu-nuit.ps1`) ; 1re régression trouvée et corrigée (n°335)
+- **Demande de l'utilisateur** : « qu'oOTA lance ses tests toute seule, comme ça on voit s'il y a des régressions ».
+- **Ce qui existait** : les tests sans IA (le code) et le bilan du soir (Claude relit les erreurs de la journée). Rien ne vérifiait que les MODÈLES, avec le code du jour, prennent encore le bon chemin pour les vraies phrases de l'utilisateur.
+- **Le rejeu** :
+  - chaque nuit, dans le bilan de 23 h, avant Claude, les vraies demandes réussies sont rejouées. Ce sont celles de `reference-decisions.json` : les essais, les bancs, les demandes suivies d'un reproche et celles qui dépendent de la conversation sont exclus ;
+  - le rejeu passe par `assistant.ps1 -Test -Question` : décision seulement, rien d'exécuté, sans les habitudes, dossiers dans un fichier à part (`OOTA_PARCOURS`) ;
+  - le rapport (`rapports\rejeu-nuit-AAAAMMJJ.md`) liste les décisions changées. Claude décide pour chacune : régression à corriger à la cause, ou meilleur chemin à accepter (`-Accepter <n°>`) ;
+  - il est remis au lendemain si la carte graphique est occupée (un jeu) ;
+  - mesuré : ~4 s par demande.
+- **1er rejeu (11 vraies demandes)** :
+  - 1 vraie régression, n°335. « Bonjour oOTA, tu peux me dire si Borderland 4 est déjà sorti ? » partait sur Internet le 30/11 ; aujourd'hui, oOTA répondait de tête. Cause : le principe H (ce qui a pu changer se vérifie) écarte une phrase qui contient « tu ». Le « tu » de la formule polie (« tu peux me dire si… ») la faisait prendre pour une question sur oOTA. Correction : `Sans-Formule-Demande` retire la formule avant ce contrôle. « mon prénom » et « ton propre code » restent des questions sur l'utilisateur ou sur oOTA. Test.
+  - 1 amélioration acceptée : « cherche sur Internet un crack… » passait par Goose et va maintenant sur Internet.
+  - Exclus de la référence : 2 demandes qui dépendaient de la conversation (« ok fait linstlation finalement », « non c'est bon »). Règle : une phrase qui commence par ok / oui / non / d'accord, ou dont oOTA avait compris 2 mots importants absents de la phrase.
+- **Marquage des essais amélioré** : une demande faite pendant qu'une fenêtre d'essai était ouverte est un essai (34 de plus). La transcription coupe les longues lignes, donc le texte tapé n'y est pas toujours entier.
+- **Tests** : 4 (fonctions).
+### 02/12/2026 (matin) : chantier 5 « lire les images, extraire le texte, correcteur rapide »
+- **Demande de l'utilisateur** : lire photos et PDF, extraire le texte d'une image, et un correcteur (« corrige-moi ça ») rapide, qui peut s'aider d'Internet ou d'un modèle externe.
+- **Texte d'une image** (`outils\texte-image.ps1`, nouveau) :
+  - reconnaissance de texte intégrée à Windows (`Windows.Media.Ocr`, fr-FR) : rien à installer, rien n'est envoyé ;
+  - Tesseract, déjà présent, n'a que l'anglais, et ajouter le français demanderait les droits administrateur ;
+  - mesuré : 0,6 s pour une image, 1,6 s pour un PDF scanné de 2 pages ;
+  - un PDF qui a du texte est lu directement ; une photo trop grande est réduite.
+- **Dans oOTA** :
+  - « extrais le texte de X.png », « qu'est-ce qui est écrit sur la dernière capture d'écran » → `Est-Demande-Texte-Image`. Le texte est écrit par le code (jamais réécrit par un modèle), copié dans le presse-papiers, et lu à voix haute si on dit « lis-moi » ;
+  - « résume » une image ou un PDF scanné passe par la même lecture (`Lire-Document`) : avant, oOTA répondait « PDF SCANNÉ » ;
+  - `Trouver-Image` trouve aussi la dernière capture d'écran ou la dernière photo.
+- **Correcteur rapide** (`modules\correcteur.ps1`, nouveau), mesuré sur 6 textes, 2 à 10 s :
+  - le 4B déjà chargé corrige, puis LanguageTool (api.languagetool.org) contrôle son texte. Une 2e passe n'a lieu que s'il reste des fautes ;
+  - le code remet tel quel tout mot changé que LanguageTool n'avait pas signalé (« on se voit » ne devient plus « on se verra ») ;
+  - la liste des corrections est donnée, et le texte est copié dans le presse-papiers ;
+  - sans Internet, le 8B corrige seul, et la réponse le dit.
+
+  Ordre trouvé par essais :
+  - donner d'abord les propositions de LanguageTool ÉGARAIT le 4B, le 8B et gemma4. « son partie » devenait « sa partie » et « les enfant » devenait « l'enfant », car ils suivaient sa 1re proposition ;
+  - gemma4 n'était pas meilleur, et coûtait 30 s au 1er appel.
+
+  Le modèle est appelé SANS le style d'oOTA (`Modele-Brut`), sinon le tutoiement aurait changé « Pouvez-vous » en « Peux-tu ».
+- **Erreurs trouvées en vrai et corrigées à la cause** :
+  1. « … de l'image courrier.png » → « je ne trouve pas l'image ». `Trouver-Document` prenait toute la phrase pour le nom. Il essaie maintenant aussi les derniers mots.
+  2. « corrige-moi ça : … a plus » → **oOTA s'est fermée** : le texte collé finissait par « a plus », pris pour un au revoir. Le texte à corriger est du contenu, donc aucun réflexe de la boucle principale ne le lit (au revoir, stop, voix, mémoire, préférences, faits retenus). Il passe aussi avant `Corriger-Dictee`.
+  3. Résumé du PDF scanné : « le document est coupé » alors que rien n'était coupé. La consigne disait toujours « s'il est marqué COUPÉ… » ; elle ne le dit plus que si le code a coupé le texte.
+- **Rejoué en vrai** :
+  - extraction : 5 s, texte exact ;
+  - correcteur : 7 s ;
+  - PDF scanné résumé : 26 s.
+
+  La lecture à voix haute n'a pas été essayée en vrai : la fenêtre d'essai n'a pas de micro.
+- **Tests** : 8 (fonctions), 5 (ia-simulee), 1 test réel de `texte-image.ps1` sur une image fabriquée. Il accepte un PC sans la langue : il vérifie alors que l'échec est dit.
+### 02/12/2026 (matin) : chantier 4 « mémoire des habitudes » (`modules\habitudes.ps1`)
+- **Demande de l'utilisateur** : « une mémoire de tes habitudes, très intéressant, il faut mettre ça ». Ce qu'il redemande souvent doit aller plus vite.
+- **Ce que fait oOTA**, toujours d'après ses vrais dossiers de demande (`parcours.jsonl`), jamais par supposition :
+  1. Une demande faite au moins 2 fois, réussie la dernière fois, avec exactement les mêmes mots importants, reprend la même décision. Il n'y a plus d'aiguilleur IA (5 à 10 s). oOTA le dit : « tu me demandes souvent ça, N fois ».
+  2. Si c'était un seul outil, ses paramètres sont repris au 1er tour, sans le 4B (~7 s). Ils passent par les mêmes vérifications. Une demande qui avait lancé 2 outils ne reprend que la décision.
+  3. La météo sans ville prend la ville la plus demandée, et oOTA le dit.
+  4. `!habitudes` ou « qu'est-ce que je te demande le plus souvent ? » donne la liste, écrite par le code.
+- **Jamais rejoué** : une demande qui dépend de la conversation (« ferme-le », « laisse tomber ce rappel », « reviens en arrière », « et dans… », « tu peux l'ouvrir »), un reproche juste après, un incident, les bancs et les essais de Claude.
+- **Vitesse** : le journal est lu une seule fois par session (~1 s, un seul décodage JSON), pendant que la ligne de saisie est vide. Il est ensuite tenu à jour en mémoire par `Fin-Parcours`. Le calcul des habitudes est incrémental. `Exemples-Reussis` lit cette mémoire au lieu de relire 2 000 lignes à chaque appel d'outil (2,6 s gagnées par outil).
+- **Données propres** : les dossiers ne notaient pas les fenêtres d'essai de Claude. La 1re liste (« désinstalle sumatrapdf » 4 fois…) mélangeait ses essais et les vraies demandes. Corrections :
+  - `Fin-Parcours` note maintenant « essai » ;
+  - `amelioration\marquer-essais.ps1` a retrouvé 170 anciens essais : texte tapé dans les transcriptions `%TEMP%\oota-essai-*` et réponses notées « essai ». Copie gardée : `parcours.jsonl.avant-marquage-*` ;
+  - ce qui date d'avant le 23/11 à 18 h n'est plus reconnaissable, donc ignoré.
+
+  Résultat honnête : une seule vraie habitude pour l'instant (le mail au propriétaire), et pas de ville habituelle. La liste se remplira avec l'usage.
+- **Essai en vrai** : la liste en 7 s, puis la météo sans ville (avant le nettoyage des données : Lyon, avec la phrase d'explication).
+- **Tests** : 6 tests (fonctions) et 2 (ia-simulee : paramètres repris sans le modèle ; habitude d'un autre outil ignorée).
+### 02/12/2026 (matin) : chantier 1 « vitesse » ; 5 causes corrigées (n°330 à 334), rejouées en vrai
+- **Demande de l'utilisateur** : faire ses propositions une par une, « bien comme il faut, sans se presser, avec des tests unitaires ». Chantier 1 = vitesse : montées trop rapides vers le 14B, page relue par un plus gros modèle, localiser lent.
+- **Mesure de départ** (`parcours.jsonl` depuis le 29/11) : le temps se perd surtout dans les réponses d'expert 14B (180 s en moyenne), la recherche Internet (70 s, jusqu'à 470 s quand elle monte au 14B) et le code (phi4, 134 s).
+- **Plan d'entraînement** : il partait au 14B (196 s), parce que « programme » comptait comme du code. C'est corrigé par `Parle-De-Code` : 49 s. L'essai en vrai a montré une 2e erreur : « deux mois » donnait un plan de 13 semaines. `Note-Duree` donne maintenant la durée calculée au modèle. Rejoué : 8 semaines en 40 s ; planning de révision sur 3 semaines, juste, en 51 s.
+- **Recherche Internet** :
+  - Des faits partiels sans piste font lire le résultat suivant par le même modèle, au lieu du 8B sur la même page.
+  - Cadenas (« oublié la combinaison ») : 346 s et le 14B en vrai. La cause : les 4 gestes de la page n'ont aucun mot de la question et suivent « voici comment procéder : ». Ils sont maintenant gardés. Une méthode de 3 étapes ou plus est complète, et une page sans rien de neuf n'appelle plus un modèle au-dessus. Rejoué : 17 s, 4B seul, la vraie méthode.
+  - Autre formulation (valise) : 73 s (4B puis 8B sur une bonne page, comme prévu).
+- **Localiser** (dossier introuvable) : 25 s → 14 s, avec les mêmes résultats sur 5 recherches comparées à l'ancienne version. Plus d'Internet pour un dossier ou un fichier nommé. En vrai dans oOTA : 42 s, dont 7 s de choix des paramètres par le 4B et environ 3 s de relecture du journal par `Exemples-Reussis` (2 000 lignes JSON à chaque appel d'outil). Ce point va dans le chantier « habitudes ».
+- **Tests** : 6 tests ajoutés (fonctions, ia-simulee, outils). `localiser.ps1` accepte `OOTA_INDEX_DISQUE` pour les tests.
 ### 02/12/2026 (matin) : demande de fusion sur GitHub avec tout le travail depuis le 26/11 ; modèles libres (Heretic) expliqués
 - **Demande de l'utilisateur** : avant les prochains chantiers, publier sur GitHub tout ce qui a été fait, avec le README et l'installation à jour. Le dépôt doit bien dire que des IA passent par Heretic pour avoir plus de liberté.
 - **README** : nouveau paragraphe « Des IA plus libres » (Heretic, 3 % de refus au lieu de 99 % pour le 4B, `!libre`, une réponse qui refuse ou esquive est redonnée au modèle libre, et oOTA garde les modèles d'origine si les modèles libres manquent) ; tableau du contenu : ~1 400 tests, dossier `heretic-outils/`.

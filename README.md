@@ -6,11 +6,15 @@ oOTA est une assistante IA qui tourne entièrement sur un PC Windows, sans abonn
 **Goose** (agent qui agit sur le PC) + **Ollama** (modèles Qwen3 4b / 8b, et en option 14b, phi4, deepseek-r1, gemma4).
 Elle répond aux questions, agit sur l'ordinateur (réglages, logiciels, fichiers, photos, téléphone Android),
 cherche sur Internet et dans les documents, écrit et teste du code, et apprend de ses tâches réussies.
+Elle lit aussi le texte des images et des PDF scannés (reconnaissance de texte de Windows), corrige un texte en quelques secondes
+(« corrige-moi ça : … »), retient tes habitudes pour aller plus vite, et rejoue chaque nuit tes vraies demandes pour repérer
+toute seule une régression.
 Tout ce qu'elle fait sur le PC est vérifié, et rien de ce qui existait ne se supprime sans permission.
 
 **Des IA plus libres** : quand ils sont installés, oOTA utilise des modèles passés par
 [Heretic](https://github.com/p-e-w/heretic), un outil qui retire les refus d'un modèle en le changeant le moins possible.
-Le 4B refuse ainsi 3 % des demandes du test au lieu de 99 %. Elle peut aller beaucoup plus loin, surtout dans ses
+Le 4B refuse ainsi 3 % des demandes du test au lieu de 99 %. Le 8B (`qwen3-8b-libre`, réponses courantes et recherches sur
+Internet) refuse 10 % des demandes au lieu de 100 %. Elle peut aller beaucoup plus loin, surtout dans ses
 recherches sur Internet et pour le savoir-faire pratique. Elle ne répond plus « je ne peux pas » à une demande légitime.
 
 `!libre <demande>` fait répondre directement le modèle libre. Une réponse qui refuse ou qui esquive est redonnée au
@@ -65,6 +69,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer.ps1          # i
 | `outils/mettre-a-jour.ps1` | mise à jour depuis GitHub (« mets-toi à jour ») avec sauvegarde, tests et retour en arrière |
 | `assistant.ps1`, `lancer.ps1` | point d'entrée d'oOTA (tri des demandes, préfixes `!goose`, `!8b`, `!docs`, `!web`, `!conseil`, `!expert`) |
 | `conseil.ps1` | débat entre plusieurs IA |
+| `modules/` | parties d'oOTA : aiguillage, juge, Goose, dossier de demande, habitudes, correcteur rapide… |
 | `experts.json`, `outils.json` | experts et outils sûrs qu'oOTA lance elle-même |
 | `oota_identite.md` | identité et règles d'oOTA |
 | `equipe/` | outils de vérification et mémoire : bac à sable du code Python, testeur de pages web, mémoire du profil |

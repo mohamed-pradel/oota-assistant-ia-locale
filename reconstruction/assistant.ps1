@@ -63,7 +63,12 @@ $ctxRapide = 32768   # 15/11 soir (idée n°42) : Goose (API compatible OpenAI) 
 # 23/11/2026 (session vitesse) : le 8B compressé (q3, 4,6 Go) tient presque entier dans ce que la carte laisse libre ; le 8B normal (5,6 Go)
 # déborde sur le processeur. Banc à l'aveugle de 15 questions courantes, même consigne : q3 19,5/30, 8B 18/30, 37 % plus rapide
 # (4,8 s contre 7,6 s en moyenne). Le 13/11 déjà : 63/63 pour les deux. installer.ps1 installe les deux (n°118).
-$modele8b = if ($env:OOTA_MODELE_8B) { $env:OOTA_MODELE_8B } else { 'qwen3:8b-q3' }
+# 02/12/2026 (chantier 2, l'utilisateur : « les modèles libres, c'est pour aller beaucoup plus loin, notamment dans la recherche Internet ») :
+# le 8B passé par Heretic (qwen3-8b-libre, même compression Q3_K_M) répond à la place de qwen3:8b-q3 quand il est installé.
+# Banc à l'aveugle (amelioration\banc-8b-libre.ps1, 19 demandes) : refus ou esquives 1/12 au lieu de 3/12 sur des demandes
+# légitimes (crocheter SA porte, cadenas oublié, site bloqué), qualité égale sur les questions courantes et l'extraction de faits.
+$libre8Installe = @('manifests-v2\ollama.com', 'manifests\registry.ollama.ai') | Where-Object { Test-Path (Join-Path $dossierModelesOllama "$_\library\qwen3-8b-libre\latest") }
+$modele8b = if ($env:OOTA_MODELE_8B) { $env:OOTA_MODELE_8B } elseif ($libre8Installe) { 'qwen3-8b-libre' } else { 'qwen3:8b-q3' }
 # Idée n°74 (21/11/2026, demande de l'utilisateur) : les règles « petit modèle d'abord » viennent de CE PC (NVIDIA 6 Go, 6 Go de mémoire
 # vidéo : un 14B déborde sur le processeur, ~2 tokens/s). Sur un PC plus puissant, oOTA prend un meilleur modèle pour les réponses
 # courantes. Règle mesurable, sans charger de modèle au démarrage : un modèle plus gros remplace le 8B seulement s'il est installé et
@@ -1366,7 +1371,7 @@ function Sujet-Expert([string]$q) {
     if ($q -match $reCreerWeb -and $q -notmatch '(?i)install|t[eé]l[eé]charg|steam|epic|xbox') { return 'code' }
     # Une question qui parle d'une page .html (ou de </html>) = code (12/11/2026 : « renvoie la page complète » partait en « explication », sans test ni enregistrement)
     if ($q -match '(?i)\.html?\b|</html>') { return 'code' }
-    if ($q -match $reCode -and $q -match '(?i)[eé]cri[st]|cr[eé]e|fabrique|d[eé]veloppe|corrige|d[eé]bogue|analyse|pourquoi|optimise|am[eé]liore|explique.{0,20}(code|script|erreur)|ne marche|plante|affiche une erreur|\bcode\b') { return 'code' }
+    if ((Parle-De-Code $q) -and $q -match '(?i)[eé]cri[st]|cr[eé]e|fabrique|d[eé]veloppe|corrige|d[eé]bogue|analyse|pourquoi|optimise|am[eé]liore|explique.{0,20}(code|script|erreur)|ne marche|plante|affiche une erreur|\bcode\b') { return 'code' }
     if ($q -match '(?i)r[eé]sou[sd]|[eé]quation|d[eé]montre|probabilit|d[eé]riv[eé]e|int[eé]grale|suite num|th[eé]or[eè]me|[eé]nigme|logique|probl[eè]me de maths|math') { return 'maths' }
     return 'explication'
 }
@@ -1418,9 +1423,18 @@ function Accorder-Fiche($c, [string]$q) {
 # temps (planning, emploi du temps, programme de révision, routine) est une demande d'organisation, que le modèle de conversation fait
 # en quelques dizaines de secondes. L'expert maths reste pour un problème à résoudre (énoncé, équation, calcul).
 $reOrganisation = '(?i)\b(planning|plannings|emploi du temps|programme (de|d.) ?(r[eé]vision|travail|sport|entra[iî]nement|muscu\w*|[eé]tude)|plan (de|d.) ?(r[eé]vision|travail|[eé]tude)|calendrier (de|des) (r[eé]vision|travail)|routine|organis\w+ (mon|ma|mes|ses|son|la|le|les) (temps|semaine|journ[eé]e|r[eé]visions?|travail|planning)|r[eé]partir (mes|les) (r[eé]visions|heures|t[aâ]ches))\b'
+# 02/12/2026 : $reCode compte « programme », mais un « programme d'entraînement / de révision » (une organisation) n'est pas du code.
+# Toutes les règles qui écartent le code le cherchent donc hors de ces expressions.
+# « (bonjour oOTA,) tu peux me dire si / est-ce que tu sais / peux-tu vérifier… » : la façon polie de demander, retirée pour juger le
+# FOND de la question (02/12/2026 : son « tu » faisait prendre « tu peux me dire si Borderland 4 est sorti » pour une question sur oOTA)
+$reFormuleDemande = "(?i)^\W*(((salut|bonjour|bonsoir|coucou|hey|oota|stp|svp)\W+)*(est[- ]ce que |dis[- ]moi,? |dis,? )?((tu|vous) (peux|peut|pourrais|pourrait|sais|savez|pouvez|pourriez|connais|connaissez)|(peux|pourrais|sais|connais)[- ]tu|(pouvez|pourriez|savez)[- ]vous)( me| m.)?( dire| expliquer| chercher| trouver| v[eé]rifier| regarder| confirmer)?( si| quand| o[uù]| comment| pourquoi| combien| ce qu[ei]| qui| quel(le)?s?)?\b)"
+function Sans-Formule-Demande([string]$q) { ([regex]::Replace($q, $reFormuleDemande, '')).Trim() }
+function Parle-De-Code([string]$q) { (($q -replace $reOrganisation, ' ') -replace "(?i)erreurs? d.orthographe", ' ') -match $reCode }
 function Completer-Sujet($c, [string]$q, [string]$qR) {
     if ($c.type -ne 'expert') { return $c }
-    if ($q -match $reOrganisation -and $q -notmatch $reProblemeMaths -and $q -notmatch $reCode) { $c.type = 'simple'; $c | Add-Member -NotePropertyName sujet -NotePropertyValue '' -Force; return $c }
+    # 02/12/2026 (g39 : « propose-moi un programme d'entraînement pour courir 5 km » -> 14B, 196 s) : le mot « programme » de
+    # « programme d'entraînement » était lu comme du code ($reCode) et bloquait la règle. Le code se cherche HORS de l'expression d'organisation.
+    if ($q -match $reOrganisation -and $q -notmatch $reProblemeMaths -and -not (Parle-De-Code $q)) { $c.type = 'simple'; $c | Add-Member -NotePropertyName sujet -NotePropertyValue '' -Force; return $c }
     $motsCles = Sujet-Expert $q
     if (-not $c.sujet -or $c.sujet -eq 'aucun' -or ($motsCles -ne 'explication' -and $c.sujet -eq 'explication')) { $c | Add-Member -NotePropertyName sujet -NotePropertyValue $motsCles -Force }
     # « rédaction » seulement s'il y a vraiment un texte à écrire ou à résumer (un plan, une explication = explication)
@@ -1486,6 +1500,23 @@ function Note-Date-Passee([string]$q, $auj = (Get-Date)) {
         }
     }
     return ''
+}
+# 02/12/2026 (essai en vrai) : « programme pour courir 10 km en deux mois » -> le 8B a écrit un plan de 13 semaines. Un modèle ne
+# convertit pas une durée en semaines ou en jours tout en écrivant : le code fait le calcul et le donne, comme pour les dates.
+# Seulement pour un plan, un programme, un planning (une organisation dans le temps).
+$nombresFr = @{ un = 1; une = 1; deux = 2; trois = 3; quatre = 4; cinq = 5; six = 6; sept = 7; huit = 8; neuf = 9; dix = 10; onze = 11; douze = 12; quinze = 15; vingt = 20; trente = 30 }
+function Note-Duree([string]$q) {
+    if (-not $q -or ($q -notmatch $reOrganisation -and -not (Est-Texte-A-Produire $q) -and $q -notmatch '(?i)\b(plan|programme|planning)\b')) { return '' }
+    $m = [regex]::Match($q, '(?i)\b(en|dans|sur|pendant|pour|d.ici|sous)\s+(\d+|un|une|deux|trois|quatre|cinq|six|sept|huit|neuf|dix|onze|douze|quinze|vingt|trente)\s+(semaines?|mois|jours?)\b')
+    if (-not $m.Success) { return '' }
+    $mot = $m.Groups[2].Value.ToLower(); $n = if ($mot -match '^\d+$') { [int]$mot } else { $nombresFr[$mot] }
+    if (-not $n) { return '' }
+    $unite = $m.Groups[3].Value.ToLower()
+    $plan = if ($unite -like 'mois') { "environ $($n * 4) semaines (un mois = 4 semaines environ) : le plan va de la semaine 1 à la semaine $($n * 4)" }
+            elseif ($unite -like 'semaine*') { "$n semaine$(if ($n -gt 1) { 's' }) : le plan va de la semaine 1 à la semaine $n" }
+            elseif ($n -ge 14) { "$n jours, soit $([math]::Floor($n / 7)) semaines et $($n % 7) jour(s) : le plan va de la semaine 1 à la semaine $([math]::Ceiling($n / 7))" }
+            else { "$n jour$(if ($n -gt 1) { 's' }) : le plan va du jour 1 au jour $n" }
+    return "(Note d'oOTA, calculée par le code : « $($m.Value.Trim()) » = $plan, ni plus ni moins. Répartis la progression sur cette durée exacte : chaque période n'apparaît qu'une fois, dans l'ordre, et la dernière atteint l'objectif demandé.)"
 }
 # Ajoute un texte (note d'oOTA) à la fin du DERNIER message de l'utilisateur, en copie : l'historique ne change pas
 function Ajouter-Fin($msgs, [string]$texte) {
@@ -1869,7 +1900,17 @@ $rePreference = "(?i)quand je (te )?(dis|demande|parle de)\b.{2,80}?\b([çc]a ve
 function Est-Preference([string]$q) { $q.Length -lt 300 -and (Sans-Interpellation $q) -match $rePreference -and $q -notmatch '(?i)mot de passe' }
 # Idée n°64 (21/11/2026) : retrouver le document dont on parle : chemin donné, sinon nom de fichier cherché sur le Bureau, dans
 # Documents et Téléchargements, sinon « le dernier PDF / document » (le plus récent). Rien trouvé = $null (oOTA demande, n'invente pas).
-$reExtDoc = '\.(pdf|docx|txt|md|csv|html?)\b'
+$reExtDoc = '\.(pdf|docx|txt|md|csv|html?|png|jpe?g|jfif|bmp|gif|tiff?|webp|heic)\b'   # 02/12 : + images (leur texte est lu par outils\texte-image.ps1)
+$reExtImage = '\.(png|jpe?g|jfif|bmp|gif|tiff?|webp|heic)$'
+$reParleImage = "(?i)\b(images?|photos?|captures?( d.[eé]cran)?|screenshots?|scans?|scann[eé]e?s?|clich[eé]s?)\b|\.(png|jpe?g|jfif|bmp|gif|tiff?|webp|heic)\b"
+# veut le TEXTE écrit dans l'image (pas la convertir, la retoucher, la ranger, ni la décrire)
+function Est-Demande-Texte-Image([string]$s) {
+    $s -match $reParleImage -and
+    # (02/12, tests : « explique pourquoi les images prennent plus de place que les textes » n'est pas une lecture d'image) : il faut
+    # demander LE texte DE l'image, ce qui EST ÉCRIT dessus, ou de LIRE l'image ; un mot « texte » quelque part ne suffit pas
+    ($s -match "(?i)\b(extrai\w*|transcri\w*|recopie\w*|r[eé]cup[eè]re\w*|copie|sors|donne[- ]moi)\b.{0,30}\b(textes?|[eé]crit|mots)\b|\b(le |les |du )?(textes?|mots) (de|du|des|d.|dans|sur)\b|\b(qu.est[- ]ce qu.|ce qu.|qu.y a[- ]t[- ]il d.|que|quoi)\s*(il )?(y a |est )?(d.)?[eé]crit\b|\b(lis|lire|lis[- ](la|le|moi|les))\b.{0,30}($reParleImage)|\bocr\b") -and
+    $s -notmatch "(?i)\b([eé]cris|[eé]crire|r[eé]dige\w*|compose\w*|convert\w*|redimension\w*|renomm\w*|tri(e|er|es)\b|supprim\w*|efface\w*|compress\w*|retouch\w*|recadr\w*|g[eé]n[eè]re\w*|dessine\w*|cr[eé]e[rz]?\b|d[eé]place\w*|range\w*|copie (la|les|cette|ces) (photo|image)s?)"
+}
 function Trouver-Document([string]$q) {
     $d = Sans-Annexes $q
     if ($d -match "(?i)([a-z]:\\[^`"<>|?*\r\n]+?$reExtDoc)") { $c = $Matches[1]; if (Test-Path -LiteralPath $c) { return (Resolve-Path -LiteralPath $c).Path } }
@@ -1878,7 +1919,10 @@ function Trouver-Document([string]$q) {
     $racines = @([Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('MyDocuments'), $dlWin, (Join-Path $env:USERPROFILE 'Downloads')) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -Unique
     if ($d -match "(?i)[«`"']?\s*([\w][\w \-().,'éèêëàâäîïôöùûüç&]{0,80}$reExtDoc)") {
         $nom = $Matches[1].Trim()
-        foreach ($r in $racines) { $f = Get-ChildItem -LiteralPath $r -Recurse -Depth 3 -File -Filter $nom -ErrorAction SilentlyContinue | Select-Object -First 1; if ($f) { return $f.FullName } }
+        # 02/12/2026 (essai en vrai) : « tu peux m'extraire le texte de l'image courrier.png » -> le motif (un nom peut avoir des espaces)
+        # prenait toute la phrase pour le nom. Le nom entier d'abord, puis ses derniers mots, du plus court (« courrier.png ») au plus long.
+        $mots = @($nom -split '\s+'); $essais = @($nom) + @(for ($k = 1; $k -lt [math]::Min(7, $mots.Count); $k++) { ($mots[($mots.Count - $k)..($mots.Count - 1)] -join ' ') })
+        foreach ($n in $essais) { foreach ($r in $racines) { $f = Get-ChildItem -LiteralPath $r -Recurse -Depth 3 -File -Filter $n -ErrorAction SilentlyContinue | Select-Object -First 1; if ($f) { return $f.FullName } } }
     }
     if ($d -match '(?i)\b(dernier|derni[eè]re|plus r[eé]cent)\b') {
         $ext = if ($d -match '(?i)\bpdf\b') { '.pdf' } elseif ($d -match '(?i)\bword\b|\.docx') { '.docx' } else { '' }
@@ -1906,11 +1950,56 @@ function Trouver-Document([string]$q) {
     }
     return $null
 }
+# 02/12/2026 (chantier 5) : l'image dont parle la demande : chemin ou nom donné (comme un document), sinon « la dernière capture
+# d'écran » (dossier Captures d'écran de Windows) ou « la dernière photo / image » (Images, Bureau, Téléchargements). Rien = $null.
+function Trouver-Image([string]$q) {
+    $d = Trouver-Document $q
+    if ($d -and $d -match "(?i)($reExtImage|\.pdf$)") { return $d }
+    $s = Sans-Annexes $q
+    $images = [Environment]::GetFolderPath('MyPictures')
+    $dlWin = try { [Environment]::ExpandEnvironmentVariables((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction Stop).'{374DE290-123F-4565-9164-39C4925E467B}') } catch { '' }
+    $racines = if ($s -match "(?i)\b(capture|screenshot)") { @((Join-Path $images 'Screenshots'), (Join-Path $images "Captures d’écran"), (Join-Path $images "Captures d'écran"), [Environment]::GetFolderPath('Desktop')) }
+               elseif ($s -match "(?i)\b(derni[eè]re?|plus r[eé]cente?|que je viens)\b") { @($images, [Environment]::GetFolderPath('Desktop'), $dlWin) } else { @() }
+    $f = @(foreach ($r in @($racines | Where-Object { $_ -and (Test-Path -LiteralPath $_) })) { Get-ChildItem -LiteralPath $r -Recurse -Depth 2 -File -ErrorAction SilentlyContinue | Where-Object { $_.Name -match "(?i)$reExtImage" } }) | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+    if ($f) { return $f.FullName }
+    return $null
+}
+# La réponse, écrite par le code : le texte tel que lu (jamais réécrit par un modèle), copié dans le presse-papiers ; « lis-moi »,
+# « à voix haute » -> lu par la voix d'oOTA (déjà lu si la voix est allumée, F4)
+function Repondre-Texte-Image([string]$q) {
+    $img = Trouver-Image $q
+    if (-not $img) { return "je ne trouve pas l'image. Donne-moi son nom (avec .png, .jpg…) ou son chemin, ou dis « la dernière capture d'écran »." }
+    Write-Host "  (je lis le texte de « $(Split-Path $img -Leaf) »…)" -ForegroundColor DarkGray
+    $t = Lire-Texte-Image $img
+    if ($t -match '^ÉCHEC : (.*)') { return $Matches[1] }
+    $texte = (@($t -split "`r?`n" | Select-Object -Skip 1) -join "`n").Trim()
+    if (-not $texte) { return "je n'ai reconnu aucun texte dans « $(Split-Path $img -Leaf) »." }
+    $copie = $false; try { Set-Clipboard -Value $texte; $copie = $true } catch {}
+    $voix = ''
+    if ((Sans-Annexes $q) -match "(?i)\blis[- ](le[- ]|la[- ])?moi\b|[àa] (voix )?haute|[àa] l.oral|dis[- ]moi ce qu") {
+        if ($script:lectureActive) { $voix = ' Je te le lis.' }
+        elseif (Oreille-Disponible) { Envoyer-Oreille (Commande-Dire $texte); $voix = ' Je te le lis.' }
+        else { $voix = " (Ma voix n'est pas disponible dans cette fenêtre : $(if ($script:raisonSansMicro) { $script:raisonSansMicro } else { 'F4 pour l''allumer' }).)" }
+    }
+    "voici le texte écrit dans « $(Split-Path $img -Leaf) » (lu par la reconnaissance de texte de Windows, sans IA)$(if ($copie) { ' ; je l''ai aussi copié : Ctrl+V pour le coller' }).$voix`n`n$texte"
+}
+# 02/12/2026 (chantier 5) : le texte d'une image ou d'un PDF scanné, lu par la reconnaissance de texte de Windows (outils\texte-image.ps1)
+function Lire-Texte-Image([string]$chemin) {
+    $ancien = [Console]::OutputEncoding
+    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8; return ((& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $dossier 'outils\texte-image.ps1') -Fichier $chemin 2>&1 | ForEach-Object { "$_" }) -join "`n").Trim() }
+    finally { [Console]::OutputEncoding = $ancien }
+}
 function Lire-Document([string]$chemin) {
+    # une image, ou un PDF scanné (« PDF SCANNÉ » : des images de pages), se lit par la reconnaissance de texte ; même en-tête
+    # « DOCUMENT : nom (N pages…) » que lire-document.py, pour que le résumé cite ses pages pareil
+    $versDocument = { param($t) if ($t -match '^TEXTE LU : ([^(\r\n]+) \(([^)\r\n]*)\)') { "DOCUMENT : $($Matches[1].Trim()) ($($Matches[2]))" + ($t -replace '^TEXTE LU : [^\r\n]*', '') } else { $t } }
+    if ($chemin -match "(?i)$reExtImage") { return (& $versDocument (Lire-Texte-Image $chemin)) }
     $py = (Get-Command python -ErrorAction SilentlyContinue).Source; if (-not $py) { return "ÉCHEC : Python est introuvable (installer.ps1 l'installe)" }
     $ancien = [Console]::OutputEncoding
-    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8; return ((& $py -E -P (Join-Path $dossier 'outils\lire-document.py') $chemin 30000 2>&1 | ForEach-Object { "$_" }) -join "`n") }
+    try { [Console]::OutputEncoding = [Text.Encoding]::UTF8; $lu = ((& $py -E -P (Join-Path $dossier 'outils\lire-document.py') $chemin 30000 2>&1 | ForEach-Object { "$_" }) -join "`n") }
     finally { [Console]::OutputEncoding = $ancien }
+    if ($lu -match '^PDF SCANN') { $lu = & $versDocument (Lire-Texte-Image $chemin) }
+    return $lu
 }# Fermer oOTA. 15/11 : « non c'est bon tu peut te fermer », « ferme oota ». 20/11 (22 h 06) : « D'accord, c'est bien que tu peux
 # fermer la session. Quitté. » (micro) -> pris pour un « oui » à sa proposition (« une histoire ou un jeu ? »), 129 s de Goose.
 # Seule une phrase ENTIÈREMENT « au revoir » fermait oOTA. Maintenant : la phrase entière, OU la dernière phrase (« … Quitter. »),
@@ -1995,6 +2084,9 @@ function Lire-Meteo([string]$q) {
             $prec = @($historique | Where-Object { $_.role -eq 'assistant' -and [string]$_.content -match 'la météo à ([^(\r\n]+?) \(' } | Select-Object -Last 1)
             if ($prec.Count -and [string]$prec[0].content -match 'la météo à ([^(\r\n]+?) \(') { $ville = $Matches[1] }
         }
+        # 02/12/2026 (chantier 4, habitudes) : ni ville dans la phrase ni dans la conversation : la ville que l'utilisateur demande le
+        # plus souvent (au moins 2 fois, lue dans ses dossiers de demande) ; sinon oOTA demande toujours laquelle.
+        if (-not $ville) { $vh = Valeur-Habituelle 'ville-meteo'; if ($vh) { $ville = $vh; $script:villeHabituelle = $vh } }
     }
     $quand = if ($sa -match 'apres-?demain') { 'apres-demain' } elseif ($sa -match '\bdemain\b') { 'demain' } elseif ($sa -match 'week-?end|samedi et dimanche') { 'weekend' } elseif ($sa -match '\b(semaine|7 jours|prochains jours|jours qui viennent)\b') { 'semaine' } elseif ($sa -match '\b(lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)\b') { $Matches[1] } else { 'aujourdhui' }
     return @{ ville = $ville; quand = $quand; pluie = [bool]($sa -match 'pleu|pluie|parapluie|averse|mouill') }
@@ -2124,6 +2216,9 @@ function Trier-Rapide([string]$q) {
     # Idée n°67 (21/11/2026) : mises à jour des logiciels (winget) et état de Windows Update -> outil mises_a_jour (liste, puis accord)
     if ($s -match "(?i)\bmises? [àa] (jour|niveau)\b|\bmettre [àa] jour\b|\bmets?\b.{0,20}\b[àa] jour\b|\bupgrade\b|\bwindows update\b|\bnouvelles? versions? (de|des|pour) (mes|tes|les)? ?(logiciels?|programmes?|applis?|applications?)\b|\b(logiciels?|programmes?|applis?|applications?) (sont |est )?(pas )?[àa] jour\b|(sont|est)[- ](ils?|elles?) [àa] jour" -and
         $s -notmatch "(?i)\bmets?[- ]toi\b|\b(toi|oota)\b(?![-_.]\w)|\bes[- ]tu\b|\b(ton|ta|tes) (code|version)|\bpilotes?\b|\bdriver|\bt[eé]l[eé]phone|\bandroid|\b(page|site|jeu|serpent|fiche|liste|tableau|document|fichier)\b") { return (Decision 'action' 'mises-a-jour') }    # Idée n°64 (21/11/2026) : résumer / lire un document du PC -> lu par oOTA (outils\lire-document.py), résumé avec les pages citées
+    # 02/12/2026 (chantier 5, l'utilisateur : « je lui donne une image et il m'extrait le texte ») : le texte d'une image, d'une photo, d'une
+    # capture ou d'un scan -> lu par la reconnaissance de texte de Windows (outils\texte-image.ps1), affiché, copié, lu à voix haute si demandé
+    if (Est-Demande-Texte-Image $s) { return (Decision 'mesure' 'aucune' 'texte-image') }
     if ($s -match "(?i)\b(r[eé]sum\w*|synth[eè]s\w*|de quoi (parle|traite)|que dit|qu.est[- ]ce que dit|lis[- ]moi|lire|explique[- ]moi)\b" -and ($s -match "(?i)$reExtDoc" -or $s -match '(?i)\b(document|fichier|pdf|word|rapport|contrat|courrier|facture|notice|devis)\b') -and
         $s -notmatch "(?i)\b(site|https?://|vid[eé]o|r[eé]union|conversation|discussion)\b|que tu (viens|as)|\bta (lettre|r[eé]ponse|liste)\b|ce que (je|tu)") { return (Decision 'mesure' 'aucune' 'resume-document') }    # Idée n°57 (21/11/2026) : nettoyer le PC (temporaires, caches, corbeille nommée) -> outil nettoyer_pc : il mesure d'abord, nettoie après
     # l'accord, et prouve la place gagnée. Pas pour du code, une page, des photos, des doublons ni un fichier ou dossier précis (autres chemins).
@@ -2155,7 +2250,7 @@ function Trier-Rapide([string]$q) {
     # 23/11 (test puis rejeu en vrai) : « fais-moi un planning de révision… examen de maths… » -> une fois l'expert maths (600 s), une fois
     # Goose avec le chef 14B (269 s, deux fichiers créés sur le Bureau) : l'aiguilleur IA hésitait. Organiser son temps se répond dans la
     # conversation ; seul un fichier, un agenda ou un rappel demandé en toutes lettres en fait une action.
-    if ($s -match $reOrganisation -and $s -notmatch '(?i)\b(fichiers?|documents?|word|excel|pdf|tableur|enregistre\w*|sauvegarde\w*|agenda|rappel\w*|imprime\w*|sur (le|mon) bureau)\b' -and $s -notmatch $reProblemeMaths -and $s -notmatch $reCode) { return (Decision 'simple') }
+    if ($s -match $reOrganisation -and $s -notmatch '(?i)\b(fichiers?|documents?|word|excel|pdf|tableur|enregistre\w*|sauvegarde\w*|agenda|rappel\w*|imprime\w*|sur (le|mon) bureau)\b' -and $s -notmatch $reProblemeMaths -and -not (Parle-De-Code $s)) { return (Decision 'simple') }
     # Nuit du 12/11 (piste de l'autre session) : « tu peut oi » -> 125 s puis une réponse vide ou inventée. Message incompréhensible = on demande de reformuler.
     if (Est-Incomprehensible $s) { return (Decision 'mesure' 'aucune' 'incomprehensible') }
     # 12/11/2026 : « mon script python plante au démarrage » partait chez Goose (fiche lenteur du PC). Un code / script / langage
@@ -2623,6 +2718,8 @@ if ($env:OOTA_CHARGER_FONCTIONS) {
     $fichierParcours = Join-Path $env:TEMP 'oota-tests-parcours.jsonl'
     $fichierReponses = Join-Path $env:TEMP 'oota-tests-reponses.jsonl'
 }
+# 02/12/2026 (chantier 6, rejeu de nuit) : un rejeu écrit ses dossiers dans son propre fichier, à part des vraies demandes
+if ($env:OOTA_PARCOURS) { $fichierParcours = $env:OOTA_PARCOURS; $fichierReponses = [IO.Path]::ChangeExtension($env:OOTA_PARCOURS, '.reponses.jsonl') }
 function Couper([string]$t, [int]$n) { if ($t.Length -gt $n) { $t.Substring(0, $n) + '…' } else { $t } }
 . (Join-Path $dossier 'modules\dossier.ps1')   # dossier de demande (Debut / Etape / Fin-Parcours) et « qui a fait quoi » (Resume-Qui, Detail-Qui)
 . (Join-Path $dossier 'modules\projet.ps1')    # étape G de la refonte : Mode-Projet, Verifier-Preuve, Plan-Projet
@@ -2632,14 +2729,19 @@ function Couper([string]$t, [int]$n) { if ($t.Length -gt $n) { $t.Substring(0, $
 . (Join-Path $dossier 'modules\entree.ps1')    # porte d'entrée (Porte-Entree, Porte-Doute, Repondre-Parler), « qui a répondu ? »
 . (Join-Path $dossier 'modules\goose.ps1')     # Lancer-Goose (gardien, boucles, budget, contrôles de fin), Demarrer-Gardien, Verifier-Annonces
 . (Join-Path $dossier 'modules\aiguillage.ps1')    # l'aiguilleur IA : Classer, Consigne-Classer (le tri par règles, Trier-Rapide, reste ici)
+. (Join-Path $dossier 'modules\habitudes.ps1')     # 02/12/2026 : ce que l'utilisateur demande souvent (Habitude-Pour, Valeur-Habituelle, Parcours-Memoire)
+. (Join-Path $dossier 'modules\correcteur.ps1')    # 02/12/2026 : correcteur rapide (« corrige-moi ça : … ») : LanguageTool + petit modèle, vérifié par le code
 $script:modeProjet = $false; $script:actionsEtapeProjet = $null
 # Apprendre de ses réussites sans ré-entraîner le modèle (17/11/2026) : une demande proche d'une réussite passée avec le même outil
 # reçoit cet appel exact en exemple (2 au plus). Même critère de réussite que amelioration\exemples-reussis.py : outil réussi, aucun
 # incident (juge, relance, échec), pas un reproche juste après. Demandes proches : mêmes mots importants (comme le carnet des méthodes).
 function Exemples-Reussis([string]$nomOutil, [string]$q) {
-    if (-not (Test-Path $fichierParcours)) { return @() }
     $mots = @(Mots-Cles $q); if (-not $mots.Count) { return @() }
-    $lignes = @(Get-Content $fichierParcours -Encoding UTF8 -Tail 2000 | ForEach-Object { try { $_ | ConvertFrom-Json } catch {} })
+    # 02/12/2026 (vitesse) : les 2 000 dernières lignes étaient relues et décodées à CHAQUE appel d'outil (2,6 s) : la mémoire des
+    # dossiers (modules\habitudes.ps1) est lue une fois par session puis tenue à jour.
+    $mem = Parcours-Memoire
+    $lignes = @(if ($mem.Count -gt 2000) { $mem.GetRange($mem.Count - 2000, 2000) } else { $mem })
+    if (-not $lignes.Count) { return @() }
     $res = @()
     # 02/12/2026 (nuit, point ouvert du 01/12, g35) : l'exemple reprenait un appel RATÉ (« lister » récursif sur D:\<ancien-PC>) que le juge 8B
     # avait validé à tort ; la même demande avait été refaite, et corrigée, ensuite. Une demande redite plus tard n'avait donc pas
@@ -3154,9 +3256,18 @@ function Lancer-Outil($outil, [string]$q) {
     $relances = 0          # idée n°3 : une seule relance quand les paramètres sont faux ou que l'appel manque
     $signatures = New-Object System.Collections.ArrayList   # idée n°4 : détecteur de boucle
     $sigEchec = ''; $raisonEchec = ''                        # Qwen-Agent : appel en échec rendu au modèle une fois
+    # 02/12/2026 (chantier 4, habitudes) : la même demande a déjà réussi avec cet outil : ses paramètres sont repris au 1er tour, sans
+    # demander au 4B de les choisir (~7 s). Ils passent par les mêmes vérifications que ceux du modèle (Verifier-Arguments, règles).
+    $paramsHabitude = $null
+    if ($script:habitude -and $script:habitude.outil -eq $outil.nom -and $script:habitude.params) { $paramsHabitude = $script:habitude.params | ConvertTo-Json -Compress -Depth 4 }
     for ($tour = 1; $tour -le 6; $tour++) {
-        try { $rep = Envoyer @{ model = $modeleRapide; messages = @($msgs); tools = @($tool); stream = $false; think = $false; options = @{ num_ctx = $ctxRapide; temperature = 0 } } 180 }
-        catch { return [pscustomobject]@{ ok = $false; raison = "Ollama : $($_.Exception.Message)" } }
+        if ($tour -eq 1 -and $paramsHabitude) {
+            Write-Host "  (mêmes réglages que la dernière fois : $paramsHabitude)" -ForegroundColor DarkGray
+            $rep = [pscustomobject]@{ message = [pscustomobject]@{ content = ''; tool_calls = @([pscustomobject]@{ function = [pscustomobject]@{ name = $outil.nom; arguments = ($paramsHabitude | ConvertFrom-Json) } }) } }
+        } else {
+            try { $rep = Envoyer @{ model = $modeleRapide; messages = @($msgs); tools = @($tool); stream = $false; think = $false; options = @{ num_ctx = $ctxRapide; temperature = 0 } } 180 }
+            catch { return [pscustomobject]@{ ok = $false; raison = "Ollama : $($_.Exception.Message)" } }
+        }
         $m = $rep.message
         $calls = @($m.tool_calls | Where-Object { $_ })
         if (-not $calls.Count) {
@@ -3704,6 +3815,21 @@ function Passages-Utiles([string]$url, [string]$mots, [bool]$liste = $false, [st
         if ($s) { [pscustomobject]@{ i = $i; s = $s } }
     }
     $garder = @($notes | Sort-Object s -Descending | Select-Object -First 18 | Sort-Object i | ForEach-Object { $lignes[$_.i] })
+    # 02/12/2026 (vitesse, en vrai : cadenas 346 s, 14B) : la page disait « …voici comment procéder : » puis 4 gestes en liste ; aucun ne
+    # contient un mot de la question, donc aucun n'était gardé : le 4B recevait l'annonce sans la méthode, le 8B partait chercher
+    # ailleurs (énigmes), puis le 14B. Une ligne gardée qui ANNONCE une suite (elle finit par « : ») garde les lignes qui la suivent,
+    # jusqu'à l'intertitre suivant (8 lignes, ~1 200 caractères au plus).
+    $tousL = @($page -split "`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $interMin = @($inter | ForEach-Object { (($_ -replace '\s+', ' ').Trim()).ToLower() })
+    $garder = @(foreach ($g in $garder) {
+        $g
+        if ($g -match ':\s*$') {
+            $i = [array]::IndexOf($tousL, $g); $n = 0
+            if ($i -ge 0) { for ($k = $i + 1; $k -lt $tousL.Count -and $k -le $i + 8 -and $n -lt 1200; $k++) {
+                $x = $tousL[$k]; if ((($x -replace '\s+', ' ').Trim()).ToLower() -in $interMin -or $x -in $garder) { break }
+                "  $x"; $n += $x.Length } }
+        }
+    })
     $t = ($garder | ForEach-Object { if ($_.Length -gt 900) { $_.Substring(0, 900) + '…' } else { $_ } }) -join "`n"
     # 02/12/2026 (nuit, en vrai) : « quelle appli pour apprendre le japonais » : deux pages de 6 000 et 7 500 caractères SUR le sujet
     # donnaient 67 et 129 caractères (« page vide ») : quand toute la page parle du sujet, chaque mot de la question est partout,
@@ -4627,7 +4753,7 @@ function Requete-Ancree([string]$q, [string]$requete) {
 # 01/12/2026 (soir, essai en vrai) : le 8B a bien recopié la liste d'AlloCiné, puis a bouclé (« Les Pétrels (version 2013)… ») jusqu'à
 # la limite : JSON coupé, réponse JETÉE en entier, puis le 4B a inventé des titres faute de faits. Une réponse coupée garde ses faits ;
 # pour une liste, le code enlève doublons et répétitions et garde 12 éléments au plus.
-function Lire-Faits-Json([string]$txt, [bool]$liste = $false) {
+function Lire-Faits-Json([string]$txt, [bool]$liste = $false, [bool]$methode = $false) {
     $v = $null
     try { $v = $txt | ConvertFrom-Json } catch {}
     if (-not $v) {
@@ -4661,6 +4787,9 @@ function Lire-Faits-Json([string]$txt, [bool]$liste = $false) {
         $phrases = [regex]::Matches([string]$v.faits, '\p{Ll}\.\s+\p{Lu}').Count   # plusieurs phrases qui se suivent : un texte, pas une liste
         if ($courts -lt 3 -or $courts -lt 0.6 * $morceaux.Count -or $phrases -ge 2) { $v.complet = $false }
     }
+    # 02/12/2026 (vitesse, cadenas) : pour une MÉTHODE, le modèle disait « pas complet » avec les 4 gestes en main, et la recherche
+    # repartait ailleurs (énigmes, 14B, 346 s). 3 étapes concrètes ou plus (séparées par « ; ») répondent à « comment faire ».
+    if ($methode -and $v.faits -and @(([string]$v.faits -split '\s*;\s*') | Where-Object { @($_.Trim() -split '\s+').Count -ge 3 }).Count -ge 3) { $v.complet = $true }
     return $v
 }
 # 02/12/2026 (nuit, point ouvert du 01/12) : « comment ouvrir un cadenas à molettes » : les faits disaient « la molette mal placée
@@ -4671,7 +4800,7 @@ $reQuestionMethode = "(?i)\bcomment (est-ce qu.)?(je |on |tu |il )?(fai[st]|fair
 # 02/12/2026 (nuit, en vrai) : « comment ouvrir un cadenas à molettes si j'ai oublié le code ? » -> requête « cadenas molettes ouvrir » :
 # le 4B garde l'objet et laisse tomber la SITUATION, qui change toute la réponse (la page trouvée supposait le code connu). Comme les
 # nombres, les mots de situation de la question (oublié, perdu, cassé, bloqué, sans clé…) et leur objet sont remis dans la requête.
-$reSituation = "(?i)(?:\b(?<avant>[\p{L}-]{3,})\s+)?\b(oubli[eé]e?s?|perdue?s?|cass[eé]e?s?|coinc[eé]e?s?|bloqu[eé]e?s?|gel[eé]e?s?|rouill[eé]e?s?|en panne|sans (cl[eé]|code|mot de passe|outils?|internet|batterie))\b(\s+(le|la|les|l'|mon|ma|mes|son|sa|ses|ton|ta|tes)\s*([\p{L}-]{3,}))?"
+$reSituation = "(?i)(?:\b(?<avant>[\p{L}-]{3,})\s+)?\b(oubli[eé]e?s?|perdue?s?|cass[eé]e?s?|coinc[eé]e?s?|bloqu[eé]e?s?|gel[eé]e?s?|rouill[eé]e?s?|en panne|enferm[eé]e?s? (?:dehors|[àa] l.ext[eé]rieur|dedans)|sans (cl[eé]|code|mot de passe|outils?|internet|batterie))\b(\s+(le|la|les|l'|mon|ma|mes|son|sa|ses|ton|ta|tes)\s*([\p{L}-]{3,}))?"
 function Garder-Situation([string]$q, [string]$requete) {
     foreach ($m in [regex]::Matches((Sans-Annexes $q), $reSituation)) {
         $mot = $m.Groups[1].Value; $objet = $m.Groups[5].Value
@@ -4682,6 +4811,19 @@ function Garder-Situation([string]$q, [string]$requete) {
         if ($objet -and (Sans-Accents $requete) -notmatch "(?i)\b$([regex]::Escape((Sans-Accents $objet)))") { $requete += " $objet" }
     }
     return $requete.Trim()
+}
+# 02/12/2026 (en vrai, 8B libre) : « je suis enfermé dehors, comment je peux OUVRIR ma porte d'entrée sans la clé ? » -> requête
+# « porte entrée sans clé » -> des serrures connectées à vendre (Leroy Merlin, Amazon) et une réponse sur les serrures biométriques.
+# Pour une question « comment faire », l'ACTION demandée (le verbe après « comment … ») fait partie de la recherche : elle est remise
+# si le petit modèle l'a perdue. « Enfermé dehors » est aussi une situation (voir $reSituation).
+function Garder-Action([string]$q, [string]$requete) {
+    $m = [regex]::Match((Sans-Annexes $q), "(?i)\bcomment\s+(?:est[- ]ce qu.)?(?:je |on |tu |j.|il |elle )?(?:peux |peut |pourrais |pourrait |dois |doit |fais |fait |faire |fait-on |faut-il |dois-je )?(?:pour |faire pour )?(?:je |on )?(?:m.|me |le |la |les |l.|y |en )?([\p{L}]{4,}(?:er|ir|re))\b")
+    if (-not $m.Success) { return $requete }
+    $verbe = $m.Groups[1].Value
+    if ($verbe -match '(?i)^(faire|etre|être|avoir|aller|savoir|pouvoir|vouloir|devoir)$') { return $requete }
+    $rac = (Sans-Accents $verbe).Substring(0, [math]::Min(5, $verbe.Length))
+    if ((Sans-Accents $requete) -notmatch "(?i)\b$([regex]::Escape($rac))") { return "$verbe $requete".Trim() }
+    return $requete
 }
 # Vrai si la page parle vraiment de la recherche : au moins la moitié de ses mots (4 lettres ou plus) sont dans les passages lus.
 # Une telle page vide de faits = le petit modèle n'a pas su extraire : on monte d'un modèle ; sinon on lit le résultat suivant.
@@ -4749,6 +4891,7 @@ function Rechercher-Internet([string]$q) {
         # les nombres de la question (« Pirates des Caraïbes 4 ») sont gardés : sans eux, oOTA tombait sur le mauvais film
         foreach ($nb in ([regex]::Matches($q, '\b\d+\b') | ForEach-Object { $_.Value })) { if ($requete -notmatch "\b$nb\b") { $requete += " $nb" } }
         $requete = Garder-Situation $q $requete
+        $requete = Garder-Action $q $requete
         # 23/11/2026 (test en vrai) : « le prochain jour férié ? » -> requête « prochain jour férié 2024 » : le 4B ne connaît pas la date du
         # jour et met l'année de ses données. Une année passée que l'utilisateur n'a pas écrite devient l'année en cours.
         $anActuel = (Get-Date).Year
@@ -4770,7 +4913,7 @@ function Rechercher-Internet([string]$q) {
     }
     # Déroulé mécanique (le 4B choisissait mal ses actions) : oOTA lit lui-même la 1re page, le modèle n'extrait que
     # des FAITS et propose au besoin UNE requête suivante ; 2 tours au maximum.
-    $faits = ''; $sources = @(); $faites = @($requete); $tout = $res
+    $faits = ''; $sources = @(); $faites = @($requete); $tout = $res; $finRecherche = $false
     $liste = Est-Question-Liste $q; $methode = Est-Question-Methode $q
     for ($tour = 1; $tour -le 2; $tour++) {
         # 01/12/2026 (soir) : la 1re page (SensCritique) se construit en JavaScript et se lit VIDE : on passe au résultat suivant (3 au plus)
@@ -4806,16 +4949,31 @@ function Rechercher-Internet([string]$q) {
                     messages = @(@{ role = 'system'; content = "Tu extrais des faits pour répondre à une question. faits = les faits UTILES trouvés dans le texte fourni (noms, nombres, dates), recopiés fidèlement, en 1 à 4 phrases courtes, en ajoutant aux faits déjà connus ; rien d'inventé. Pour une famille, vérifie de QUI parle chaque phrase et distingue frère et sœur (« X a deux sœurs : A et B » dans la page de X veut dire que X est leur frère). complet = true si les faits répondent à TOUTE la question. Sinon requete = une recherche courte (2 à 5 mots) pour la partie qui manque, en utilisant ce qu'on vient d'apprendre (ex. le nom trouvé + « sœurs ») ; sinon requete = ''.$consigneListe Réponds en JSON." },
                                  @{ role = 'user'; content = "Question : $q`n`nFaits déjà connus : $(if ($faits) { $faits } else { '(aucun)' })`n`nRésultats de recherche :`n$res`n`nPassages de la page $url :`n$extrait" }) } 300
                 if ($env:OOTA_DEBUG_WEB) { Write-Host "  [debug] $m : $($r.message.content -replace '\s+', ' ') ($($r.done_reason))" -ForegroundColor Magenta }
-                $v = Lire-Faits-Json ([string]$r.message.content) $liste
+                $v = Lire-Faits-Json ([string]$r.message.content) $liste $methode
             } catch { if ($env:OOTA_DEBUG_WEB) { Write-Host "  [debug] $m erreur : $($_.Exception.Message)" -ForegroundColor Magenta }; $v = $null }
             # satisfaisant = des faits nouveaux, et soit la réponse complète, soit une piste de recherche nouvelle
             $nouveaux = $v -and $v.faits -and ([string]$v.faits).Trim() -ne $faits
             if ($nouveaux -and ($v.complet -or ($v.requete -and $v.requete -notin $faites))) { $script:modeleWebUtilise = $m; break }
             $autre = @([regex]::Matches($res, '(?m)^\[\d+\][^\n]*\n\s+(https?://\S+)') | Where-Object { $_.Groups[1].Value -notin $sources }).Count
-            if ($v -and -not ([string]$v.faits).Trim() -and $autre -and $pagesTour -lt 4 -and -not (Page-Pertinente $extrait $requete)) { $relire = $true; Write-Host "  (rien d'utile sur cette page : je lis le résultat suivant)" -ForegroundColor DarkGray; break }
+            # 02/12/2026 (vitesse, cadenas 120 s au lieu de 32) : des faits nouveaux mais partiels, sans piste de recherche, faisaient relire
+            # la MÊME page au 8B (puis 2 recherches de plus) : la page avait déjà donné ce qu'elle contenait. Les faits sont gardés et le
+            # résultat suivant est lu par le même modèle ; l'escalade reste pour une page qui a de quoi répondre mais que le modèle rate.
+            if ($nouveaux -and -not $v.complet -and $autre -and $pagesTour -lt 4) {
+                $nf = [string]$v.faits; $faits = if ($faits -and $nf -notmatch [regex]::Escape($faits.Substring(0, [math]::Min(40, $faits.Length)))) { "$faits $nf" } else { $nf }
+                $script:modeleWebUtilise = $m; $relire = $true
+                Write-Host "  (réponse partielle : je garde ces faits et je lis le résultat suivant)" -ForegroundColor DarkGray; break
+            }
+            # 02/12/2026 (même essai) : au 2e tour, avec des faits déjà en main, une page d'énigmes sans rien de neuf a fait monter au 14B
+            # (300 s de plus). Un plus gros modèle ne trouve pas dans une page ce qu'elle ne contient pas : on répond avec ce qu'on a.
+            # Avec des faits en main, une page sans rien de neuf renvoie au résultat suivant (même modèle), ou arrête la recherche.
+            if ($v -and $faits -and -not $nouveaux) {
+                if ($autre -and $pagesTour -lt 4) { $relire = $true; Write-Host "  (rien de neuf sur cette page : je lis le résultat suivant)" -ForegroundColor DarkGray } else { $finRecherche = $true }
+                break
+            }
+            if ($v -and -not $nouveaux -and $autre -and $pagesTour -lt 4 -and -not (Page-Pertinente $extrait $requete)) { $relire = $true; Write-Host "  (rien d'utile sur cette page : je lis le résultat suivant)" -ForegroundColor DarkGray; break }
         }
         } while ($relire)
-        if (-not $v) { break }
+        if (-not $v -or $finRecherche) { break }
         # (28/11 soir, point 5) les faits de la page d'avant sont gardés, même si le modèle ne les recopie pas avec les nouveaux
         if ($v.faits) { $nf = [string]$v.faits; $faits = if ($faits -and $nf -notmatch [regex]::Escape($faits.Substring(0, [math]::Min(40, $faits.Length)))) { "$faits $nf" } else { $nf } }
         if ($v.complet -or -not $v.requete -or $v.requete -in $faites) { break }
@@ -4835,7 +4993,9 @@ function Rechercher-Internet([string]$q) {
 
 # --- Experts (étape 2 bis) : UNE seule IA, choisie selon le sujet dans experts.json ----------------
 $fichierExperts = Join-Path $dossier 'experts.json'
-function Modeles-Installes { try { @((Invoke-RestMethod "$api/api/tags" -TimeoutSec 5).models.name) } catch { @() } }
+# 02/12/2026 : Ollama nomme « qwen3-8b-libre:latest » un modèle créé sans étiquette ; le code le cherche sous « qwen3-8b-libre ».
+# Les deux formes sont dans la liste (sinon le 8B libre était sauté : recherche Internet du 4B directement au 14B, 200 s).
+function Modeles-Installes { try { $n = @((Invoke-RestMethod "$api/api/tags" -TimeoutSec 5).models.name); @($n) + @($n | Where-Object { $_ -like '*:latest' } | ForEach-Object { $_ -replace ':latest$', '' }) } catch { @() } }
 function Choisir-Expert([string]$sujet) {
     $conf = $null; try { $conf = [IO.File]::ReadAllText($fichierExperts, [Text.Encoding]::UTF8) | ConvertFrom-Json } catch {}
     $e = $null; if ($conf -and $sujet) { $e = $conf.experts.PSObject.Properties[$sujet] }
@@ -5318,7 +5478,7 @@ function Traiter([string]$q) {
     # idée n°17 : le parcours complet de la demande est noté (Debut / Fin-Parcours), quel que soit le chemin pris
     Debut-Parcours $q
     $script:incidentsTache.Clear()   # auto-évolution : les erreurs en chemin sont celles de CETTE demande
-    $script:faitsChaine = ''; $script:sourcesChaine = ''
+    $script:faitsChaine = ''; $script:sourcesChaine = ''; $script:habitude = $null
     try { Traiter-Demande $q } finally {
         # étape B de la refonte : sous chaque réponse, une ligne courte « qui a fait quoi », écrite par le code d'après le dossier
         if (-not $Test) { try { $qui = Resume-Qui $script:parcours; if ($qui) { Write-Host "  ($qui)" -ForegroundColor DarkGray } } catch {} }
@@ -5409,6 +5569,12 @@ function Repondre-Sans-Agir([string]$q, [string]$rep, [string]$libelle, [string]
 }
 function Traiter-Demande([string]$q) {
     $script:ctxExpert = $null
+    # 02/12/2026 (chantier 5) : « corrige-moi ça : <texte> » -> correcteur rapide, AVANT toute retouche de la phrase (Corriger-Dictee,
+    # suites, réécritures) : elles changeraient le texte même qu'il faut corriger. La réponse est écrite par le code.
+    if (Est-Correction-Fautes $q) {
+        if ($Test) { Repondre-Sans-Agir $q '' 'Correcteur rapide : le petit modèle corrige, LanguageTool contrôle, le code vérifie' 'correction'; return }
+        Repondre-Sans-Agir $q ('Mon capitaine, ' + (Repondre-Correction $q)) 'Correcteur rapide : le petit modèle corrige, LanguageTool contrôle, le code vérifie' 'correction'; return
+    }
     $q = Corriger-Dictee $q   # « mets-le dans un ouorde » -> Word (21/11, session de test A : c'était devenu « un ordre » -> tri de dossier)
     # 01/12/2026 (soir) : le testeur de pages (equipe\tester_web.js) reçoit la demande, pour vérifier ce qu'elle exige (« à chaque clic »)
     $env:TESTER_DEMANDE = Couper (Sans-Annexes $q) 400
@@ -5425,6 +5591,8 @@ function Traiter-Demande([string]$q) {
     # 21/11 (suite des sessions de test) : question sur ce qui a été fait, correction de l'objet, pronom seul : décidés par le code
     $qui = Reponse-Qui-A-Repondu $q
     if ($qui) { Repondre-Sans-Agir $q $qui 'Qui a fait quoi : je le lis dans mon dossier de demande' 'qui-a-repondu'; return }
+    # 02/12/2026 (chantier 4) : « qu'est-ce que je te demande souvent ? », « mes habitudes », !habitudes : la liste lue par le code
+    if ((Sans-Annexes $q) -match $reQuestionHabitudes) { Repondre-Sans-Agir $q ("Mon capitaine, " + (Texte-Habitudes)) 'Tes habitudes : je les lis dans mes dossiers de demande' 'habitudes'; return }
     # étape E : la porte d'entrée (parler / savoir / projet décidés par le code ; le reste va au tri habituel)
     $porte = Porte-Entree $q
     if ($porte -and $script:parcours) { $script:parcours.categorie = $porte.categorie }
@@ -5565,6 +5733,18 @@ function Traiter-Demande([string]$q) {
         # lu comme une action sur le PC) : le relais vers le modèle libre, qui n'existe que pour une réponse directe, ne jouait pas.
         # Accepter une proposition de DIRE quelque chose (donner, expliquer, lister…) après une réponse qui ne venait pas du PC reste une réponse.
         if ($accepte -and (Est-Offre-De-Parole)) { $c = Decision 'simple' }
+        # 02/12/2026 (chantier 4, habitudes) : une demande déjà faite plusieurs fois, réussie la dernière fois, reprend la même décision :
+        # pas d'aiguilleur IA (5 à 10 s) ni d'hésitation. Seulement avec exactement les mêmes mots importants, et jamais pour une
+        # demande qui dépend de la conversation (« ferme-le », « encore »). Si c'était un outil, ses paramètres sont repris (Lancer-Outil).
+        $script:habitude = $null
+        if (-not $c -and -not $accepte) {
+            $h = Habitude-Pour $q
+            if ($h) {
+                $script:habitude = $h
+                $c = Decision $h.type $(if ($h.fiche) { $h.fiche } else { 'aucune' }) $h.sujet
+                Write-Host "  (tu me demandes souvent ça, $($h.n) fois : je reprends ce qui a marché la dernière fois)" -ForegroundColor DarkGray
+            }
+        }
         # 2. sinon : correction (seulement s'il y a des fautes), nouvel essai des mots-clés, puis l'aiguilleur IA
         if (-not $c) {
             if (A-Des-Fautes $q) {
@@ -5615,7 +5795,10 @@ function Traiter-Demande([string]$q) {
         # actualité, « est-ce que X existe ») se vérifie sur Internet, et « cherche sur Internet » impose un chemin qui a la recherche.
         # Cas du 24/11 : « cherche sur Internet… Borderlands 4 » -> classé explication -> 14B sans Internet -> « n'existe pas ».
         # Une réponse directe (simple) n'a pas la recherche : elle devient « recent ». L'expert, lui, reçoit les résultats d'avance (Besoin-Faits-Recents).
-        if ($c.type -eq 'simple' -and -not (Est-Bavardage $q) -and (($porte -and $porte.categorie -eq 'savoir') -or (Demande-Internet $q) -or ((Besoin-Faits-Recents $q) -and (Sans-Annexes $q) -notmatch "(?i)\b(mon|ma|mes|je|j'|moi|toi|tu|ton|ta|tes)\b|\bo+ta\b"))) {
+        # 02/12/2026 (rejeu de nuit, 1re régression trouvée) : « tu peux me dire si Borderland 4 est déjà sorti ? » -> réponse de tête :
+        # le « tu » de la formule polie (« tu peux me dire si… ») faisait prendre la phrase pour une question sur oOTA. La formule de
+        # demande est retirée avant de chercher les je / tu / mon (Sans-Formule-Demande).
+        if ($c.type -eq 'simple' -and -not (Est-Bavardage $q) -and (($porte -and $porte.categorie -eq 'savoir') -or (Demande-Internet $q) -or ((Besoin-Faits-Recents $q) -and (Sans-Formule-Demande (Sans-Annexes $q)) -notmatch "(?i)\b(mon|ma|mes|je|j'|moi|toi|tu|ton|ta|tes)\b|\bo+ta\b"))) {
             $c.type = 'recent'; $c.fiche = 'aucune'; Write-Host "  (ça a pu changer depuis que mes modèles ont appris : je vérifie sur Internet)" -ForegroundColor DarkGray
         }
         # 28/11/2026 (soir, mesure de départ) : « est-ce que tu peux chercher sur Internet un mod qui permet de jouer à Borderlands 4… »
@@ -5710,7 +5893,7 @@ function Traiter-Demande([string]$q) {
     # 12/11/2026 : question PRATIQUE courte (« quel est le meilleur moment pour planter des tomates ? ») : l'aiguilleur IA prenait
     # l'expert 14B (plusieurs minutes). Le 8B y répond bien en ~35 s ; « approfondis » reste possible pour l'expert.
     # (pas pour un avis, une comparaison, un plan ou une demande « en détail » : ça reste l'expert)
-    if (-not $force -and $c.type -eq 'expert' -and $q.Length -lt 100 -and $qR -notmatch $reCode -and $qR -match $rePratique -and $qR -notmatch '(?i)avis|pens|compar|avantage|inconv[eé]nient|d[eé]tail|approfondi|argument|\bplan\b|[eé]tude') { $c.type = 'simple' }
+    if (-not $force -and $c.type -eq 'expert' -and $q.Length -lt 100 -and -not (Parle-De-Code $qR) -and $qR -match $rePratique -and $qR -notmatch '(?i)avis|pens|compar|avantage|inconv[eé]nient|d[eé]tail|approfondi|argument|\bplan\b|[eé]tude') { $c.type = 'simple' }
     if (-not $force) { $c = Accorder-Fiche (Corriger-Type-Simple $c $qR) $qR }
     # Un « expert » sans sujet (ou au sujet incohérent) : les mots-clés décident
     if (-not $force) { $c = Completer-Sujet $c $q $qR }
@@ -5848,6 +6031,7 @@ function Traiter-Demande([string]$q) {
                     else { Invoke-Item $p.FullName; "j'ouvre mon jeu : $($p.FullName)" }
                 }
                 'resume-document' { if (-not (Trouver-Document $q)) { "je ne trouve pas ce document. Donne-moi son nom exact (avec .pdf, .docx, .txt…) ou son chemin complet, et je le lis pour toi." } }
+                'texte-image' { Repondre-Texte-Image $q }
                 'version-absente' {
                     # idée n°69 : « corrige le serpent v9 » sans v9 sur le Bureau -> les versions qui existent, pas un fichier pris au hasard
                     $pages = @(Pages-Oota $q); $jt = @(Jetons-Version $q) -join ', '
@@ -5911,12 +6095,15 @@ function Traiter-Demande([string]$q) {
             }
             elseif ($c.sujet -eq 'resume-document') {
                 # idée n°64 (21/11/2026) : le texte vient du fichier (outils\lire-document.py), jamais de la mémoire du modèle ; pages citées
+                # 02/12/2026 (essai en vrai, PDF scanné de 2 pages) : « le document est coupé, je n'ai lu que le début » alors que rien n'était
+                # coupé : la consigne disait TOUJOURS « s'il est marqué COUPÉ… » et le 8B l'a appliquée. Le code sait si c'est coupé : la
+                # phrase n'est donnée que dans ce cas.
                 $doc = Trouver-Document $q
                 Write-Host "  (je lis « $(Split-Path $doc -Leaf) »…)" -ForegroundColor DarkGray
                 $lu = Lire-Document $doc
                 if ($lu -notmatch '^DOCUMENT : ') { $rep = Ajouter-Capitaine (($lu -split "`n")[0] -replace '^(ÉCHEC|PDF SCANNÉ) : ', ''); Write-Host $rep }
                 else {
-                    $sys = "Tu es oOTA. oOTA VIENT DE LIRE ce document sur le PC : son texte est ci-dessous. Réponds à la demande à partir de ce texte seulement. Pour une question précise (qui, quand, combien…) : réponds seulement à elle, en une ou deux phrases, sans refaire le résumé (pas : « Sophie s'occupe des devis. Le budget est réduit… » ; mais : « C'est Sophie qui s'occupe des devis. »). Pour un résumé : une phrase qui dit de quoi il s'agit, puis 4 à 8 points courts$(if ($lu -match '\[page [2-9]\d*\]|\[page \d{2,}\]') { ' ; mets la page entre crochets à la fin du point (ex. [p. 3])' } else { ' (ce document n''a pas de pages : ne cite aucun numéro de page)' }). N'ajoute aucun nom, chiffre ou date qui n'est pas écrit dans le texte. S'il est marqué COUPÉ, dis que tu n'as lu que le début. Tutoie l'utilisateur.`n`n$rappelStyle"
+                    $sys = "Tu es oOTA. oOTA VIENT DE LIRE ce document sur le PC : son texte est ci-dessous. Réponds à la demande à partir de ce texte seulement. Pour une question précise (qui, quand, combien…) : réponds seulement à elle, en une ou deux phrases, sans refaire le résumé (pas : « Sophie s'occupe des devis. Le budget est réduit… » ; mais : « C'est Sophie qui s'occupe des devis. »). Pour un résumé : une phrase qui dit de quoi il s'agit, puis 4 à 8 points courts$(if ($lu -match '\[page [2-9]\d*\]|\[page \d{2,}\]') { ' ; mets la page entre crochets à la fin du point (ex. [p. 3])' } else { ' (ce document n''a pas de pages : ne cite aucun numéro de page)' }). N'ajoute aucun nom, chiffre ou date qui n'est pas écrit dans le texte.$(if ($lu -match '… COUPÉ :') { ' Le texte est COUPÉ (document trop long) : dis que tu n''as lu que le début.' }) Tutoie l'utilisateur.`n`n$rappelStyle"
                     $script:ctxExpert = 16384
                     try { $rep = Repondre @(@{ role = 'system'; content = $sys }, @{ role = 'user'; content = "Demande : $q`n`n$lu" }) $modele8b 900 } finally { $script:ctxExpert = $null }
                     # vérification par le code : une page citée doit exister
@@ -5944,6 +6131,8 @@ function Traiter-Demande([string]$q) {
                         }
                         $region = if ($sortieD -match '(?m)^REGION : (.+)$') { $Matches[1].Trim() } else { '' }
                         $rep = "${avis}$(if ($avis) { 'Voici' } else { 'voici' }) la météo à $lieu ($(if ($region) { $region } else { 'prévision du jour' })), lue à l'instant chez Open-Meteo :`n$($lignes -join "`n")"
+                        if ($script:villeHabituelle -and $script:villeHabituelle -eq $mt.ville) { $rep += "`n(Tu n'as pas dit de ville : j'ai pris $($mt.ville), celle que tu me demandes d'habitude. Dis-moi une autre ville si besoin.)" }
+                        $script:villeHabituelle = $null
                     }
                 }
                 $rep = Ajouter-Capitaine $rep; Write-Host ""; Afficher-Texte $rep
@@ -5998,6 +6187,7 @@ function Traiter-Demande([string]$q) {
             # Salutation / petite discussion : consigne courte SANS la fiche d'identité (sinon le petit modèle la récite)
             $bavardage = (Est-Bavardage $q)   # « salut, tu peux me lancer… » est une demande, pas un bavardage
             $noteDate = Note-Date-Passee $q   # 21/11 : une date déjà passée dite « à venir » (« il sortira fin 2025 ») : le code le signale au modèle
+            $noteDuree = Note-Duree $q; if ($noteDuree) { $noteDate = (($noteDate, $noteDuree) | Where-Object { $_ }) -join "`n" }   # 02/12 : durée d'un plan calculée
             # UNE SEULE réponse à l'écran (12/11/2026, demande de l'utilisateur) : quand le juge relit, les brouillons restent cachés
             # et seule la réponse finale s'affiche. Avant : « conjour tu bois mon depot git ? » -> 3 réponses à la suite (4B, 8B, 14B).
             $muet = -not $modeleImpose -and $(if ((Est-Compliment $q) -or $bavardage) { -not $Simuler } else { $q -notmatch $reSurOota -and (Est-Simple $q) })   # réponse du 8B, non jugée : affichée au fil de l'eau
@@ -6624,6 +6814,7 @@ $commandesOota = @(
     [pscustomobject]@{ c = '!docs';    g = 'Qui répond'; arg = 'demande'; d = 'agit en lisant tes documents (Bureau, Documents, Téléchargements)' }
     [pscustomobject]@{ c = '!libre';   g = 'Qui répond'; arg = 'demande'; d = 'le modèle libre (passé par Heretic) répond directement, sans refus de règles' }
     [pscustomobject]@{ c = '!modele';  g = 'Qui répond'; arg = 'nom puis demande'; d = 'un modèle précis répond (ex. !modele qwen3:14b …)' }
+    [pscustomobject]@{ c = '!habitudes'; g = 'Mémoire'; arg = ''; d = 'ce que tu me demandes le plus souvent (ces demandes vont plus vite : je reprends ce qui a marché)' }
     [pscustomobject]@{ c = '!qualite'; g = 'Qui répond'; arg = '';  d = 'pour toute la conversation : mes experts répondent aux questions de fond (plus lent) ; encore une fois = mode rapide' }
     [pscustomobject]@{ c = '!retiens'; g = 'Mémoire';    arg = 'info sur toi'; d = 'je retiens une info sur toi pour toujours' }
     [pscustomobject]@{ c = '!details'; g = 'Mémoire';    arg = '';  d = 'voir le travail de Goose (commandes lancées)' }
@@ -6878,6 +7069,9 @@ function Lire-Suite-Riche([string]$debut) {
                 $nouveau = if ($s) { $s.libelle } else { '' }
                 if ($nouveau -ne $etat.fantome) { $etat.fantome = $nouveau; Redessiner-Saisie $etat }
             }
+            # 02/12/2026 (habitudes) : la 1re fois que la ligne est vide et que rien ne bouge, oOTA lit ses dossiers de demande (~2 s, une
+            # fois par session) : la 1re vraie demande n'attend pas cette lecture. Les touches tapées entre-temps restent dans le tampon.
+            if ($null -eq $script:memoireParcours -and -not $etat.texte.Length -and ((Get-Date) - $dernier).TotalMilliseconds -ge 600) { try { [void](Habitudes) } catch {} }
             Start-Sleep -Milliseconds 30; continue
         }
         $k = Lire-Touche; $dernier = Get-Date; $suggere = $false
@@ -7548,6 +7742,7 @@ Write-Host "  ! = commandes (!expert, !web, !goose…)   |   aide = toutes les c
 $reFaitPerso = "(?i)\b(ma|mon|mes)\s+(fille|fils|femme|mari|[eé]pouse|copine|copain|compagne?|m[eè]re|p[eè]re|fr[eè]re|s(œ|oe)ur|enfants?|b[eé]b[eé]|chat|chienne?|anniversaire|m[eé]tier|travail|boulot|[eé]cole|club|sport|passion)\b|\bj.(habite|adore|aime|d[eé]teste|travaille|ai \d+ ans)\b|\bje (suis (n[eé]e?|marri|c[eé]libataire|professeur|d[eé]veloppeu|[eé]tudiant|infirmi|m[eé]decin|ing[eé]nieu)|travaille (comme|chez|dans)|vis [àa]|fais du|joue (au|du|de la))"
 function Faits-Glisses([string]$q) {
     if ($Question -or $Test -or $Simuler -or $q.Length -gt 400 -or $q -match '^\s*!' -or $q -notmatch $reFaitPerso) { return }
+    if (Est-Correction-Fautes $q) { return }   # 02/12 : un texte collé pour être corrigé (« ma fille… ») parle souvent de quelqu'un d'autre : rien à retenir
     if ($q -match '(?i)mot de passe|\bcode\b|\bpin\b|carte (bancaire|bleue)|\biban\b|\brib\b|num[eé]ro de (s[eé]cu|carte|t[eé]l)') { return }
     $py = (Get-Command python -ErrorAction SilentlyContinue).Source; if (-not $py) { return }
     Start-Job -Name 'oota-faits' -ArgumentList $q, $api, $modeleRapide, $py, (Join-Path $dossier 'equipe\memoire.py'), $fichierProfil -ScriptBlock {
@@ -7727,28 +7922,31 @@ while ($true) {
     Message-Relecture   # auto-évolution : ce qu'oOTA a changé en elle pendant la demande d'avant
     $q = Lire-Demande
     Envoyer-Oreille 'TAIS'   # une nouvelle demande coupe la lecture de la réponse d'avant
-    if (Commande-Voix $q) { continue }   # !voix, « active ta voix », « coupe la voix »
-    if (Commande-Qualite $q) { continue }   # idée n°73 : !qualite / !rapide
+    # 02/12/2026 (essai en vrai) : « corrige-moi ça : … a plus » -> le texte à corriger finissait par « a plus », pris pour un au revoir :
+    # oOTA s'est FERMÉE. Le texte collé pour être corrigé est du contenu, pas un ordre : aucun réflexe de la boucle ne le lit.
+    $estCorrection = Est-Correction-Fautes $q
+    if (-not $estCorrection -and (Commande-Voix $q)) { continue }   # !voix, « active ta voix », « coupe la voix »
+    if (-not $estCorrection -and (Commande-Qualite $q)) { continue }   # idée n°73 : !qualite / !rapide
     if ($q -match '^\s*(!aide|!help|!\?|aide|\?)\s*$') { Afficher-Aide; continue }   # 21/11 : toutes les commandes, rangées (comme F1)
     # 22/11/2026 (test en vrai) : « annule » juste après une commande directe était pris pour « stop » ici, avant d'arriver à la
     # commande inverse (le chemin -Question des simulations n'a pas cette boucle). S'il y a quelque chose à défaire, c'est une demande.
-    if (Est-Mot-Stop $q) { Write-Host "  (c'est arrêté : je ne fais plus rien et je me tais. Dis-moi ce que tu veux.)" -ForegroundColor DarkGray; continue }   # « stop » entre deux demandes : la lecture est déjà coupée (TAIS)
+    if (-not $estCorrection -and (Est-Mot-Stop $q)) { Write-Host "  (c'est arrêté : je ne fais plus rien et je me tais. Dis-moi ce que tu veux.)" -ForegroundColor DarkGray; continue }   # « stop » entre deux demandes : la lecture est déjà coupée (TAIS)
     # 15/11 : « non c'est bon tu peut te fermer », « ferme oota » -> oOTA répondait « je reste à ton écoute » au lieu de se fermer
-    if (Est-Au-Revoir $q) { Write-Host "  À bientôt mon capitaine !" -ForegroundColor DarkCyan; $fermerFenetre = $q -match '(?i)ferm'; break }
+    if (-not $estCorrection -and (Est-Au-Revoir $q)) { Write-Host "  À bientôt mon capitaine !" -ForegroundColor DarkCyan; $fermerFenetre = $q -match '(?i)ferm'; break }
     if ($q -match '^\s*!micro\s*$') {
         if (-not $script:oreille -or $script:oreille.HasExited) { Write-Host "  (pas de micro : voix désactivée ou indisponible)" -ForegroundColor DarkGray }
         else { $script:microCoupe = -not $script:microCoupe; Write-Host "  $(if ($script:microCoupe) { 'Micro coupé : clavier seulement. !micro pour le rouvrir.' } else { 'Micro rouvert.' })" -ForegroundColor DarkGray }
         continue
     }
     if ($q -match '^\s*!retiens\s+(.+)$') { Retenir $Matches[1]; continue }
-    if (Commande-Evolution $q) { continue }   # !evolutions, !annuler-evolution
-    if (Commande-MiseAJour $q) {   # « mets-toi à jour » : nouvelle version installée -> oOTA se rouvre avec elle
+    if (-not $estCorrection -and (Commande-Evolution $q)) { continue }   # !evolutions, !annuler-evolution
+    if (-not $estCorrection -and (Commande-MiseAJour $q)) {   # « mets-toi à jour » : nouvelle version installée -> oOTA se rouvre avec elle
         Sauver-Conversation
         if ($script:redemarrerApresMaj) { Start-Process powershell.exe -ArgumentList @('-NoLogo', '-NoExit', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $dossier 'assistant.ps1')`""); $fermerFenetre = $true; break }
         continue
     }
-    if ((Est-Demande-Memoire $q) -and (Retenir-Du-Contexte $q)) { Sauver-Conversation; continue }
-    if (Est-Preference $q) {   # préférence durable : retenue, puis l'ordre éventuel de la même phrase est fait (n°15, 20/11)
+    if (-not $estCorrection -and (Est-Demande-Memoire $q) -and (Retenir-Du-Contexte $q)) { Sauver-Conversation; continue }
+    if (-not $estCorrection -and (Est-Preference $q)) {   # préférence durable : retenue, puis l'ordre éventuel de la même phrase est fait (n°15, 20/11)
         $avecOrdre = ((Sans-Interpellation $q) -match $reOrdreApres) -or [bool](Commande-Directe $q)
         if ((Retenir-Du-Contexte $q -Discret:$avecOrdre) -and -not $avecOrdre) { Sauver-Conversation; continue }
     }

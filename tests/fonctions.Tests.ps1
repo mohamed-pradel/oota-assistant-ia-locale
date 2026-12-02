@@ -9,6 +9,183 @@ $ancienDossier = Get-Location
 . (Join-Path $projet 'assistant.ps1')
 Set-Location $ancienDossier
 
+Describe 'Habitudes (chantier 4, 02/12) : ce que l''utilisateur demande souvent' {
+    function Dossier([string]$q, [string]$type, [string]$outil = '', $params = $null, [int]$incidents = 0, [switch]$Essai, [switch]$Banc, [string]$texte = '') {
+        $et = @([ordered]@{ quoi = 'decision'; type = $type; fiche = $(if ($outil) { 'ouvrir-sur-pc' } else { 'aucune' }); sujet = '' })
+        if ($outil) { $et += [ordered]@{ quoi = 'outil'; nom = $outil; ok = $true; params = $params } }
+        if ($texte) { $et += [ordered]@{ quoi = 'reponse'; type = 'mesure-meteo'; texte = $texte } }
+        $o = [ordered]@{ date = $script:dateDossier; demande = $q; etapes = $et; incidents = $incidents }
+        if ($Essai) { $o.essai = $true }; if ($Banc) { $o.banc = $true }
+        ([pscustomobject]$o | ConvertTo-Json -Compress -Depth 6)
+    }
+    BeforeEach { $script:memoireParcours = $null; $script:cacheHabitudes = $null; $script:cacheHabitudesTaille = -1; $script:dateDossier = '2026-12-01T10:00:00' }
+    It 'avant le 23/11 18 h, les essais de Claude ne se distinguent pas : ces dossiers ne comptent pas' {
+        $fichierParcours = Join-Path $TestDrive 'parcours-hab0.jsonl'
+        $script:dateDossier = '2026-11-22T01:00:00'
+        [IO.File]::WriteAllLines($fichierParcours, [string[]]@((Dossier 'désinstalle sumatrapdf vite' 'action'), (Dossier 'désinstalle sumatrapdf vite' 'action')))
+        Habitude-Pour 'désinstalle sumatrapdf vite' | Should Be $null
+    }
+    It 'une demande réussie 2 fois redonne la même décision et les mêmes paramètres ; mots dans un autre ordre = même demande' {
+        $fichierParcours = Join-Path $TestDrive 'parcours-hab.jsonl'
+        $p = @{ nom = 'calc'; action = 'ouvrir' }
+        [IO.File]::WriteAllLines($fichierParcours, [string[]]@((Dossier 'ouvre la calculatrice' 'action' 'ouvrir_sur_pc' $p), (Dossier 'merci' 'simple'), (Dossier 'ouvre la calculatrice stp' 'action' 'ouvrir_sur_pc' $p)))
+        $h = Habitude-Pour 'la calculatrice, ouvre-la vite'
+        $h | Should Be $null   # « ouvre-la » dépend de la conversation
+        $h = Habitude-Pour 'calculatrice ouvre'
+        $h.type | Should Be 'action'
+        $h.outil | Should Be 'ouvrir_sur_pc'
+        $h.params.nom | Should Be 'calc'
+        $h.n | Should Be 2
+    }
+    It 'la dernière fois a raté (incident, ou reproche juste après) : plus une habitude ; essais et bancs ne comptent pas' {
+        $fichierParcours = Join-Path $TestDrive 'parcours-hab2.jsonl'
+        [IO.File]::WriteAllLines($fichierParcours, [string[]]@(
+            (Dossier 'combien de ram sur mon pc' 'mesure'), (Dossier 'combien de ram sur mon pc' 'mesure' -incidents 1),
+            (Dossier 'lance le jeu serpent' 'action'), (Dossier 'lance le jeu serpent' 'action'), (Dossier 'non c''est pas ça' 'simple'),
+            (Dossier 'monte le son du pc' 'action' -Essai), (Dossier 'monte le son du pc' 'action' -Banc), (Dossier 'monte le son du pc' 'action')))
+        Habitude-Pour 'combien de ram sur mon pc' | Should Be $null
+        Habitude-Pour 'lance le jeu serpent' | Should Be $null
+        Habitude-Pour 'monte le son du pc' | Should Be $null   # une seule vraie fois
+    }
+    It 'jamais rejoué : ce qui dépend de la conversation (vu dans le vrai journal) ; deux outils lancés -> décision seule, sans paramètres' {
+        $fichierParcours = Join-Path $TestDrive 'parcours-hab5.jsonl'
+        $deux = '{"date":"2026-12-01T10:00:00","demande":"mets le volume à 45 et coupe le bluetooth","incidents":0,"etapes":[{"quoi":"decision","type":"action","fiche":"parametres-windows"},{"quoi":"outil","nom":"parametres_windows","ok":true,"params":{"action":"volume","valeur":"45"}},{"quoi":"outil","nom":"parametres_windows","ok":true,"params":{"action":"bluetooth","valeur":"off"}}]}'
+        [IO.File]::WriteAllLines($fichierParcours, [string[]]@(
+            (Dossier 'laisse tomber ce rappel' 'action' 'rappels' @{ action = 'supprimer' }), (Dossier 'laisse tomber ce rappel' 'action' 'rappels' @{ action = 'supprimer' }),
+            (Dossier 'reviens en arrière stp' 'action'), (Dossier 'reviens en arrière stp' 'action'),
+            (Dossier 'et dans mon ancien pc ya quoi' 'action'), (Dossier 'et dans mon ancien pc ya quoi' 'action'), $deux, $deux))
+        Habitude-Pour 'laisse tomber ce rappel' | Should Be $null
+        Habitude-Pour 'reviens en arrière stp' | Should Be $null
+        Habitude-Pour 'et dans mon ancien pc ya quoi' | Should Be $null
+        'tu peux l''ouvrir toi même ?' -match $reDependConversation | Should Be $true
+        'traduis l''anglais de cette phrase' -match $reDependConversation | Should Be $true   # « cette phrase » : laquelle ? la conversation le dit
+        'quelle heure est-il à Tokyo' -match $reDependConversation | Should Be $false
+        $h = Habitude-Pour 'mets le volume à 45 et coupe le bluetooth'
+        $h.type | Should Be 'action'
+        $h.params | Should Be $null
+    }
+    It 'météo sans ville : la ville habituelle (2 fois au moins), et la liste « mes habitudes » est écrite par le code' {
+        $fichierParcours = Join-Path $TestDrive 'parcours-hab3.jsonl'
+        [IO.File]::WriteAllLines($fichierParcours, [string[]]@(
+            (Dossier 'la météo à Lyon' 'mesure' -texte 'voici la météo à Lyon (Rhône), lue à l''instant'), (Dossier 'météo Lyon demain' 'mesure' -texte 'voici la météo à Lyon (Rhône), lue'),
+            (Dossier 'la météo à Paris' 'mesure' -texte 'voici la météo à Paris (Île-de-France), lue')))
+        Valeur-Habituelle 'ville-meteo' | Should Be 'Lyon'
+        $script:villeMeteo = $null; $historique = New-Object System.Collections.ArrayList
+        (Lire-Meteo 'il va pleuvoir demain ?').ville | Should Be 'Lyon'
+        (Lire-Meteo 'la météo à Marseille').ville | Should Be 'marseille'
+        'qu''est-ce que je te demande le plus souvent ?' -match $reQuestionHabitudes | Should Be $true
+        '!habitudes' -match $reQuestionHabitudes | Should Be $true
+        'quelles sont les habitudes des chats ?' -match $reQuestionHabitudes | Should Be $false
+    }
+    It 'Exemples-Reussis lit la mémoire (une seule lecture du fichier par session) et la mémoire suit les nouveaux dossiers' {
+        $fichierParcours = Join-Path $TestDrive 'parcours-hab4.jsonl'
+        [IO.File]::WriteAllLines($fichierParcours, [string[]]@((Dossier 'ouvre le bloc-notes windows' 'action' 'ouvrir_sur_pc' @{ nom = 'notepad' })))
+        @(Exemples-Reussis 'ouvrir_sur_pc' 'ouvre le bloc-notes windows').Count | Should Be 1
+        Remove-Item $fichierParcours
+        @(Exemples-Reussis 'ouvrir_sur_pc' 'ouvre le bloc-notes windows').Count | Should Be 1   # fichier effacé : la mémoire répond encore
+        Ajouter-Memoire-Parcours (Dossier 'ouvre le bloc-notes windows' 'action' 'ouvrir_sur_pc' @{ nom = 'notepad' })
+        (Habitude-Pour 'ouvre le bloc-notes windows').n | Should Be 2
+    }
+}
+Describe '8B libre (chantier 2, 02/12) : essais en vrai' {
+    It 'un modèle créé sans étiquette (« qwen3-8b-libre:latest ») est trouvé sous son nom court : le 8B n''est plus sauté' {
+        Mock Invoke-RestMethod { [pscustomobject]@{ models = @([pscustomobject]@{ name = 'qwen3-8b-libre:latest' }, [pscustomobject]@{ name = 'qwen3:14b' }) } }
+        $i = @(Modeles-Installes)
+        $i -contains 'qwen3-8b-libre' | Should Be $true
+        $i -contains 'qwen3-8b-libre:latest' | Should Be $true
+        $i -contains 'qwen3:14b' | Should Be $true
+    }
+    It 'question « comment faire » : l''action et la situation restent dans la recherche (« enfermé dehors… ouvrir ma porte »)' {
+        $q = 'je suis enfermé dehors, comment je peux ouvrir ma porte d''entrée sans la clé ?'
+        $r = Garder-Action $q (Garder-Situation $q 'porte entrée sans clé')
+        $r | Should Match '\bouvrir\b'
+        $r | Should Match 'enfermé dehors'
+        Garder-Action 'comment faire pour enlever une tache de vin' 'enlever tache vin' | Should Be 'enlever tache vin'   # déjà là : rien d'ajouté
+        Garder-Action 'comment on fait une pâte à crêpes' 'pâte crêpes' | Should Be 'pâte crêpes'                     # « faire » ne dit rien
+    }
+}
+Describe 'Rejeu de nuit (chantier 6, 02/12) : la 1re régression trouvée' {
+    It '« tu peux me dire si X est déjà sorti » : la formule polie est retirée, le fond se vérifie sur Internet ; une vraie question sur moi ou sur oOTA reste' {
+        Sans-Formule-Demande 'Bonjour OOTA, tu peux me dire si Borderland 4 est déjà sorti ?' | Should Be 'Borderland 4 est déjà sorti ?'
+        Sans-Formule-Demande 'est-ce que tu sais quand sort GTA 6 ?' | Should Be 'sort GTA 6 ?'
+        Sans-Formule-Demande 'peux-tu vérifier si la PS6 existe' | Should Be 'la PS6 existe'
+        (Sans-Formule-Demande 'tu peux me dire mon prénom ?') -match "(?i)\b(mon|ma|mes|je|j'|moi|toi|tu|ton|ta|tes)\b" | Should Be $true
+        (Sans-Formule-Demande 'tu connais ton propre code ?') -match "(?i)\b(mon|ma|mes|je|j'|moi|toi|tu|ton|ta|tes)\b" | Should Be $true
+    }
+    It 'une réponse à une question d''oOTA (« ok fait linstlation finalement ») dépend de la conversation : ni habitude, ni référence du rejeu' {
+        'ok fait linstlation finalement' -match $reDependConversation | Should Be $true
+        'non c''est bon j''ia pas besoin' -match $reDependConversation | Should Be $true
+        'installe moi obsidian' -match $reDependConversation | Should Be $false
+    }
+    It 'le bilan du soir lance le rejeu avant Claude, et le rejeu se remet à demain si la carte graphique est occupée' {
+        $b = [IO.File]::ReadAllText((Join-Path $projet 'amelioration\bilan-du-soir.ps1'))
+        $b.IndexOf('rejeu-nuit.ps1') | Should BeGreaterThan 0
+        $b.IndexOf('rejeu-nuit.ps1') | Should BeLessThan $b.IndexOf('& $claude -p')
+        [IO.File]::ReadAllText((Join-Path $projet 'amelioration\rejeu-nuit.ps1')) | Should Match 'remis à demain \(carte graphique occupée'
+    }
+}
+Describe 'Chantier 5 (02/12) : texte d''une image, correcteur rapide' {
+    It 'veut le TEXTE d''une image (pas la convertir, la ranger, la retoucher)' {
+        Est-Demande-Texte-Image 'extrais le texte de facture.png' | Should Be $true
+        Est-Demande-Texte-Image 'qu''est-ce qui est écrit sur la dernière capture d''écran ?' | Should Be $true
+        Est-Demande-Texte-Image 'lis-moi ce qu''il y a sur la photo courrier.jpg' | Should Be $true
+        Est-Demande-Texte-Image 'convertis image 2.png en jpg' | Should Be $false
+        Est-Demande-Texte-Image 'trie mes photos par date' | Should Be $false
+        Est-Demande-Texte-Image 'écris un texte sur les vacances' | Should Be $false
+        Est-Demande-Texte-Image 'écris un texte sur les vacances avec des photos' | Should Be $false
+        Est-Demande-Texte-Image 'explique pourquoi les images prennent plus de place que les textes' | Should Be $false
+        Est-Demande-Texte-Image 'tu peux m''extraire le texte de l''image courrier.png' | Should Be $true
+        (Trier-Rapide 'récupère le texte du scan contrat.pdf').sujet | Should Be 'texte-image'
+    }
+    It 'le nom de fichier est retrouvé même quand la phrase le précède (« … de l''image courrier.png ») ; nom avec espaces gardé' {
+        $doc = [Environment]::GetFolderPath('MyDocuments'); $dir = Join-Path $doc 'oota-test-trouver'
+        New-Item -ItemType Directory -Force $dir | Out-Null
+        try {
+            Set-Content (Join-Path $dir 'courrierzq.png') 'x'; Set-Content (Join-Path $dir 'mon devis zq.pdf') 'x'
+            Trouver-Document 'tu peux m''extraire le texte de l''image courrierzq.png qui est dans mes documents' | Should Be (Join-Path $dir 'courrierzq.png')
+            Trouver-Document 'résume mon devis zq.pdf' | Should Be (Join-Path $dir 'mon devis zq.pdf')
+        } finally { Remove-Item $dir -Recurse -Force }
+    }
+    It 'une image ou un PDF scanné passe par la reconnaissance de texte, avec l''en-tête des documents (pages citées)' {
+        Mock Lire-Texte-Image { "TEXTE LU : scan.pdf (2 pages, PDF scanné, reconnaissance de texte de Windows, fr-FR)`n[page 1]`nBonjour`n[page 2]`nAu revoir" }
+        $d = Lire-Document 'C:\x\photo.JPG'
+        $d | Should Match '^DOCUMENT : scan\.pdf \(2 pages'
+        $d | Should Match '\[page 2\]'
+        Assert-MockCalled Lire-Texte-Image -Times 1 -Exactly
+    }
+    It 'correcteur : reconnu seulement pour un texte à corriger, pas pour du code, une page ou un fichier' {
+        Est-Correction-Fautes 'corrige moi ça : je suis aller au marcher' | Should Be $true
+        Est-Correction-Fautes 'corrige les fautes : les enfant on manger' | Should Be $true
+        Est-Correction-Fautes 'relis moi ça stp : il fesait beau' | Should Be $true
+        Est-Correction-Fautes 'corrige ce que j''ai copié' | Should Be $true
+        Est-Correction-Fautes 'corrige le jeu du serpent' | Should Be $false
+        Est-Correction-Fautes 'corrige ce code : print(1' | Should Be $false
+        Est-Correction-Fautes 'tu peux corriger mon fichier rapport.docx' | Should Be $false
+        Est-Correction-Fautes 'vérifie la connexion internet' | Should Be $false
+        Est-Correction-Fautes 'relis le chapitre 3' | Should Be $false
+    }
+    It 'un texte à corriger qui finit par « a plus » n''est pas un au revoir (essai en vrai : oOTA s''était fermée)' {
+        $q = 'corrige moi ça : salut marc, on se voit samedi. a plus'
+        Est-Au-Revoir $q | Should Be $true          # le réflexe seul le prendrait pour un au revoir…
+        Est-Correction-Fautes $q | Should Be $true  # …mais c'est un texte à corriger
+        $boucle = [IO.File]::ReadAllText((Join-Path $projet 'assistant.ps1'))
+        $boucle | Should Match '-not \$estCorrection -and \(Est-Au-Revoir \$q\)'
+        $boucle | Should Match '-not \$estCorrection -and \(Est-Mot-Stop \$q\)'
+    }
+    It 'texte à corriger : après « : » ou à la ligne, guillemets enlevés ; sinon le presse-papiers' {
+        (Texte-A-Corriger 'corrige : « il fesait beau »').texte | Should Be 'il fesait beau'
+        (Texte-A-Corriger "corrige moi ça`nil fesait beau et chaud").texte | Should Be 'il fesait beau et chaud'
+        Mock Get-Clipboard { 'nous somme aller a la plage' }
+        $t = Texte-A-Corriger 'corrige ce que j''ai copié'
+        $t.source | Should Be 'presse-papiers'
+        $t.texte | Should Be 'nous somme aller a la plage'
+    }
+    It 'les mots changés sont listés ; les propositions s''appliquent de la fin vers le début' {
+        (@(Mots-Changes 'il fesait beau et nous somme aller' 'il faisait beau et nous sommes allés') -join ' | ') | Should Be 'fesait -> faisait | somme aller -> sommes allés'
+        $f = @([pscustomobject]@{ debut = 3; longueur = 6; propositions = @('faisait') }, [pscustomobject]@{ debut = 23; longueur = 5; propositions = @('sommes') })
+        Appliquer-Propositions 'il fesait beau et nous somme allés' $f | Should Be 'il faisait beau et nous sommes allés'
+    }
+}
 Describe 'Saisie : flèche gauche / droite, Début, Fin, Suppr (30/11)' {
     function Touche([string]$nom, [switch]$Ctrl) { New-Object ConsoleKeyInfo -ArgumentList ([char]0), ([ConsoleKey]$nom), $false, $false, ($Ctrl.IsPresent) }
     function Etat([string]$t) { @{ texte = (New-Object Text.StringBuilder $t); curseur = -1; haut = 2; gauche = 6 } }
@@ -2146,6 +2323,35 @@ Describe 'Session de test en vrai du 23/11 (midi) : sujets d''un assistant de to
         (Completer-Sujet $c 'fais moi un planning de révision pour mon examen de maths dans 2 semaines' '').type | Should Be 'simple'
         $c = [pscustomobject]@{ type = 'expert'; sujet = 'maths'; fiche = 'aucune' }
         (Completer-Sujet $c "résous l'équation 2x+3=7" '').sujet | Should Be 'maths'
+    }
+    It 'un programme d''entraînement n''est pas du code : réponse directe (g39, 02/12 : 14B, 196 s)' {
+        $q = "propose moi un programme d'entraînement pour courir 5 km dans un mois, 3 séances par semaine"
+        Parle-De-Code $q | Should Be $false
+        (Completer-Sujet ([pscustomobject]@{ type = 'expert'; sujet = 'explication'; fiche = 'aucune' }) $q $q).type | Should Be 'simple'
+        Parle-De-Code 'écris un programme python qui trie une liste' | Should Be $true
+        Parle-De-Code 'fais-moi un planning de révision pour mon examen de programmation python' | Should Be $true
+        Sujet-Expert 'écris un programme python qui trie une liste' | Should Be 'code'
+    }
+    It 'page : une phrase qui annonce une suite (« : ») garde les étapes qui la suivent, même sans mot de la question (cadenas, 346 s -> 17 s)' {
+        $page = "Cadenas à code oublié : astuces`nIntroduction générale sur les serrures et la sécurité de la maison, sans rapport direct.`nLe système de verrouillage d'un cadenas à chiffres est simple : la molette mal placée appuie sur l'anse. Pour deviner la combinaison oubliée, voici comment procéder :`ntirez sur l'anse sans trop forcer ;`ntrouvez le chiffre le plus dur à tourner ;`nau bon numéro, vous sentez un petit clic ;`nAutre section`nTexte d'une autre partie de la page qui parle de tout autre chose, assez long pour compter.`nINTERTITRES DE LA PAGE :`nAutre section"
+        $t = Passages-Utiles 'https://x.example' 'comment ouvrir un cadenas code oublié combinaison' $false $page $true
+        $t | Should Match 'tirez sur l.anse'
+        $t | Should Match 'petit clic'
+        $t | Should Not Match 'tout autre chose'
+    }
+    It 'une méthode de 3 étapes concrètes ou plus est complète, même si le modèle dit non' {
+        $j = '{"faits":"Tire sur l''anse sans forcer ; trouve la molette la plus dure ; tourne jusqu''au petit clic ; recommence sur les autres","complet":false,"requete":"cadenas astuce"}'
+        (Lire-Faits-Json $j $false $true).complet | Should Be $true
+        (Lire-Faits-Json '{"faits":"Le cadenas a 4 molettes","complet":false,"requete":""}' $false $true).complet | Should Be $false
+        (Lire-Faits-Json $j $false $false).complet | Should Be $false
+    }
+    It 'la durée d''un plan est calculée par le code (02/12 : « deux mois » -> plan de 13 semaines)' {
+        Note-Duree "je voudrais un programme d'entraînement pour courir 10 km en deux mois, 4 séances par semaine" | Should Match 'semaine 1 à la semaine 8\b'
+        Note-Duree 'fais-moi un planning de révision sur 3 semaines' | Should Match 'semaine 1 à la semaine 3\b'
+        Note-Duree 'propose-moi un programme pour perdre 3 kilos en 21 jours' | Should Match '3 semaines et 0 jour'
+        Note-Duree 'fais-moi un menu pour 5 jours' | Should Match 'jour 1 au jour 5'
+        Note-Duree 'fais-moi un menu' | Should Be ''
+        Note-Duree 'il fait combien en deux jours ?' | Should Be ''
     }
     It '« est-ce que j''ai bien internet ? » = l''état du réseau, « j''ai plus internet » = une panne' {
         (Commandes-Directes "est ce que j'ai bien internet là ?").liste[0].params.valeur | Should Be 'etat'

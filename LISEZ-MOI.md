@@ -92,7 +92,9 @@ Raccourci **oOTA** sur le Bureau (ou **oOTA (super IA)** dans ce dossier, script
 | Question simple, calcul, traduction, discussion | qwen3.5 directement | 5 à 10 s |
 | Code, script, bug | **Expert** phi4:14b (seul ; code testé, remis en forme et corrigé par oOTA) | 2 à 3 min |
 | Maths, logique, problème pas à pas | **Expert** deepseek-r1:14b (seul) | 3 à 5 min |
-| Rédaction, résumé, lettre, SMS, correction d'un texte | **Expert** gemma4:12b (seul ; reste chargé pour la retouche qui suit) | 25 s à 1 min |
+| « Corrige-moi ça : <texte> » (ou « corrige ce que j'ai copié ») | **Correcteur rapide** : le 4B corrige, LanguageTool (Internet) contrôle, le code remet les mots justes ; texte copié | 2 à 10 s |
+| « Extrais le texte de <image> », « qu'est-ce qui est écrit sur la dernière capture d'écran », « lis-moi … » ; résumé d'une photo ou d'un PDF scanné | Reconnaissance de texte de Windows (`outils\texte-image.ps1`), réponse écrite par le code ; texte copié | 1 à 5 s |
+| Rédaction, résumé, lettre, SMS, reformuler un texte | **Expert** gemma4:12b (seul ; reste chargé pour la retouche qui suit) | 25 s à 1 min |
 | Explication approfondie, comparaison, plan, avis, conseil | **Expert** qwen3:14b (seul) | 3 à 4 min |
 | Météo d'une ville (`outils\meteo.ps1`, Open-Meteo) ; dates, jours fériés, « combien de jours avant… » (calendrier du PC) | Outil ou calcul, réponse écrite par le code | 3 à 5 s |
 | Vrai choix personnel (« j'hésite entre… », « à ma place ? ») | Conseil Qwen + Gemma + juge | 1 à 2 min |
@@ -103,6 +105,7 @@ Raccourci **oOTA** sur le Bureau (ou **oOTA (super IA)** dans ce dossier, script
 Le tableau des experts est dans `experts.json` (modifiable sans toucher au script).
 **L'équipe d'IA (5 agents) a été retirée le 16/11/2026** : au banc « grosses tâches », elle faisait moins bien qu'un seul expert sur le code et à peine mieux sur un conseil, en 4 à 8 fois plus de temps (`amelioration\rapports\banc-equipe-20261116_1436.md`). Un « deuxième avis » plus léger (un autre modèle relit, l'expert corrige) a été essayé ensuite : +1 point sur 30 pour 2,4 fois plus de temps (`banc-equipe-20261116_1617.md`), retiré aussi.
 Forcer un choix en début de message : `!simple`, `!expert`, `!web`, `!conseil`, `!goose`, `!8b`, `!docs`, `!libre` (le modèle libre, passé par Heretic, répond sans refus de règles), `!modele <nom>`. Exemple : `!conseil quel téléphone acheter ?`
+`!habitudes` (ou « qu'est-ce que je te demande le plus souvent ? ») : ce que tu redemandes souvent ; ces demandes vont plus vite (oOTA reprend ce qui a marché la dernière fois), et « la météo » sans ville prend ta ville habituelle.
 Tape `nouveau` pour repartir de zéro, `quitter` pour fermer. L'assistant garde le fil de la conversation, et Goose reprend la même session d'une action à l'autre.
 
 ## Conseil d'IA : plusieurs agents qui travaillent ensemble

@@ -116,7 +116,12 @@ Describe 'Fiches de Claude cachées à Goose (problème n°123, 20/11/2026)' {
         $ast = [System.Management.Automation.Language.Parser]::ParseFile((Join-Path $projet 'installer.ps1'), [ref]$null, [ref]$null)
         $aff = @($ast.FindAll({ param($n) $n -is [System.Management.Automation.Language.AssignmentStatementAst] -and "$($n.Left)" -eq '$modelesFabriques' }, $true))
         $aff.Count | Should Be 1
-        foreach ($m in 'qwen3.5:4b-32k', 'qwen3:8b-q3', 'qwen3.5-4b-libre-32k') { "$($aff[0].Right)" | Should Match ([regex]::Escape("'$m'")) }
+        foreach ($m in 'qwen3.5:4b-32k', 'qwen3:8b-q3', 'qwen3.5-4b-libre-32k', 'qwen3-8b-libre') { "$($aff[0].Right)" | Should Match ([regex]::Escape("'$m'")) }
+    }
+    It 'le 8B par défaut : le 8B Heretic s''il est installé, sinon qwen3:8b-q3 (02/12)' {
+        $t = [IO.File]::ReadAllText((Join-Path $projet 'assistant.ps1'), [Text.Encoding]::UTF8)
+        $t | Should Match "elseif \(\`$libre8Installe\) \{ 'qwen3-8b-libre' \} else \{ 'qwen3:8b-q3' \}"
+        $t | Should Match 'library\\qwen3-8b-libre\\latest'
     }
     It 'le modèle rapide par défaut : le 4B Heretic s''il est installé, sinon le 4B d''origine (jamais un modèle absent)' {
         $t = [IO.File]::ReadAllText((Join-Path $projet 'assistant.ps1'), [Text.Encoding]::UTF8)

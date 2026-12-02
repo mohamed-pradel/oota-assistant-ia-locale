@@ -154,6 +154,7 @@ function Fin-Parcours {
     try {
         $p.duree_s = [math]::Round($script:chronoParcours.Elapsed.TotalSeconds, 1)
         if ($Simuler -or $Test) { $p.banc = $true }
+        if ($env:OOTA_ESSAI) { $p.essai = $true }   # 02/12 : fenêtre d'essai de Claude : gardée pour l'analyse, mais ce ne sont pas les habitudes de l'utilisateur
         # résumé lisible : le chemin pris, et si quelque chose a raté en route (outil en échec, juge qui refuse, relance)
         $p.chemin = (@($p.etapes | ForEach-Object { $_.quoi }) | Select-Object -Unique) -join ' > '
         $p.incidents = @($p.etapes | Where-Object { ($_.quoi -eq 'outil' -and -not $_.ok) -or ($_.quoi -eq 'juge' -and -not $_.ok) -or $_.quoi -eq 'relance' }).Count
@@ -170,5 +171,6 @@ function Fin-Parcours {
         [void]$script:dossiersRecents.Add($p); while ($script:dossiersRecents.Count -gt 20) { $script:dossiersRecents.RemoveAt(0) }
         $ligne = [pscustomobject]$p | ConvertTo-Json -Compress -Depth 6
         [IO.File]::AppendAllText($fichierParcours, $ligne + "`n", (New-Object Text.UTF8Encoding($false)))
+        if (Get-Command Ajouter-Memoire-Parcours -ErrorAction SilentlyContinue) { Ajouter-Memoire-Parcours $ligne }   # habitudes : mémoire tenue à jour sans relire le fichier
     } catch {}
 }

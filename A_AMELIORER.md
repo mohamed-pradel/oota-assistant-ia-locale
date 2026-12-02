@@ -1,17 +1,26 @@
-﻿# À améliorer la prochaine fois (noté, PAS encore corrigé)
+# À améliorer la prochaine fois (noté, PAS encore corrigé)
 
 Consigne de l'utilisateur (28/11/2026, soir) : pendant les essais, Claude note ce qu'il faut améliorer sans le corriger ; on corrige lors d'une prochaine session. Chaque point : ce qui s'est passé, la cause probable, la piste. Rayer (ou déplacer dans le journal) quand c'est fait.
 
 ## Encore ouvert
-- **Blagues faibles (limite du modèle, pas un filtre)** (01/12 soir, revu le 02/12) : avec la consigne « situation + chute », le 4B libre et le 8B écrivent des blagues sans chute drôle (« la porte s'ouvre, mais personne n'a eu le temps de l'ouvrir »), et répètent une blague d'une série à l'autre. Piste : modèle libre plus gros (8B passé par Heretic) ; à décider avec l'utilisateur (téléchargement, temps de calcul).
-- **Faits partiels sans piste -> 8B sur la même page** (02/12 nuit) : cadenas : le 4B trouve quelques faits mais ni « complet » ni requête -> le 8B relit la page, puis 2 recherches de plus (120 s ; 32 s quand la page est la bonne). Piste : faits partiels sans piste -> résultat suivant avec le même modèle, en gardant les faits ; mesurer sur 10 questions.
-- **Plan simple envoyé au 14B** (02/12, g39) : « programme d'entraînement pour courir 5 km » -> expert explication 14B, 196 s (bon plan, mais lent). Piste : un plan, un programme, une liste à écrire sans Internet = rédaction par le 8B.
+- **Blagues faibles (limite du modèle, pas un filtre)** (01/12 soir, revu le 02/12) : avec la consigne « situation + chute », le 4B libre et le 8B écrivent des blagues sans chute drôle (« la porte s'ouvre, mais personne n'a eu le temps de l'ouvrir »), et répètent une blague d'une série à l'autre. **Pas prioritaire** : l'utilisateur, le 02/12 : « je m'en fous des blagues », les modèles libres servent à aller plus loin, surtout dans la recherche Internet (8B libre en cours, chantier 2).
 - **Goose 4B appelle `read_image` sur un .html** (02/12 nuit, 3 fois) : étape perdue, erreur « unsupported image format ». Piste : chercher pourquoi (description de l'outil, fiche) ; au besoin retirer l'outil image des extensions quand aucune image n'est citée.
 - **Compte rendu de Goose inexact** (02/12 nuit) : minuteur « affiche HH:MM » (c'est MM:SS) ; après la fin, « Démarrer » ne remet pas 5 min (le testeur ne rejoue pas une 2e partie d'un minuteur). Piste : le testeur relance après la fin pour toute page à bouton de départ.
-- **Localiser lent pour un introuvable** (g46, 02/12) : juste maintenant, mais 40 à 54 s (index du disque ~20 s, Internet). Piste : pour « ouvre le dossier X », s'arrêter au carnet + index Windows + dossiers courants quand rien n'y porte 2 mots du nom.
 - **Extraction Internet : le 4B échoue souvent au 1er essai** (01/12 soir) : mesurer sur 10 questions de liste combien passent au 4B depuis n°292 et n°324-326.
 - **Éclairage nocturne : voir l'écran de ses yeux.** Activé puis coupé en vrai le 29/11 au soir (relu dans le registre : octet 18 = 0x15 puis 0x13), mais une capture ne montre pas ce filtre : l'utilisateur doit dire si l'écran jaunit vraiment (« mets le mode nuit »). Si non : le changer une fois à la main, comparer les octets.
 - **À décider avec l'utilisateur** : supprimer les fichiers d'essai `Documents\essais-oota\` (minuteur, chrono, chrono2) et `Bureau\chronomètre.html` ; garder ou non la règle « aucun dieu » dans les blagues d'oOTA (appliquée le 02/12, n°312).
+
+## Noté le 02/12/2026 (chantiers 4 et 5)
+- **Résumé d'un document par le 8B** : « envoyée au service clients » (c'est le service clients qui l'envoie), et un « [p. 2] » seul à la fin. Piste : relire la consigne de résumé, citer la page DANS le point.
+- **Correcteur** : un mot que LanguageTool a signalé peut être remplacé par le modèle autrement que proposé (« Pouvez vous » -> « Pourriez-vous ») ; le code ne remet que les mots NON signalés. Piste : pour un mot signalé, accepter seulement une proposition de LanguageTool ou une forme très proche.
+- **Habitudes** : une seule vraie habitude (les essais de Claude, nombreux, sont exclus) ; à revoir dans 1 à 2 semaines d'usage.
+- **Lecture à voix haute d'un texte d'image** : pas essayée en vrai (pas de micro dans la fenêtre d'essai) ; à essayer par l'utilisateur : « lis-moi le texte de <image> ».
+
+## Corrigé le 02/12/2026 au matin (chantier 1, vitesse ; n°330-334 du journal)
+- Plan, programme, planning : réponse directe (49 s au lieu de 196 s), durée calculée par le code (« deux mois » = 8 semaines).
+- Internet : faits partiels -> résultat suivant avec le même modèle ; étapes après « voici comment : » gardées ; méthode de 3 étapes = complète ; page sans rien de neuf -> jamais un modèle au-dessus. Cadenas : 346 s -> 17 s.
+- Localiser : dossier introuvable 25 -> 14 s, sans Internet.
+- Reste : ~3 s par appel d'outil pour relire le journal (Exemples-Reussis) -> chantier « habitudes ».
 
 ## Corrigé dans la nuit du 02/12/2026 (session en vrai de 2 h ; n°306-328 du journal)
 - Points ouverts du 01/12 : clôtures ```diff cachées, « j'ai vérifié » sans test -> relance, méthode gardée en étapes, site bloqué -> Internet, introuvable sans nouvel essai, exemples de réussite faux, aucun dieu dans le contenu créatif.

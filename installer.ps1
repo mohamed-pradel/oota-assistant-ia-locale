@@ -29,7 +29,9 @@ $modelesBase = 'qwen3.5:4b', 'qwen3:8b', 'gemma4:e2b-it-qat', 'nomic-embed-text'
 # qwen3.5-4b-libre(-32k) = le 4B passé par Heretic (« heretic:<Modelfile> » = Modelfile dans ..\heretic\modeles, à côté du GGUF) ;
 # absent sur un PC sans ces fichiers : oOTA reprend alors qwen3.5:4b-32k tout seul.
 $modelesFabriques = [ordered]@{ 'qwen3.5:4b-32k' = 'Modelfile-qwen3.5-4b-32k'; 'qwen3:8b-q3' = 'copie:hf.co/unsloth/Qwen3-8B-GGUF:Q3_K_M'
-    'qwen3.5-4b-libre' = 'heretic:Modelfile-qwen3.5-4b-libre'; 'qwen3.5-4b-libre-32k' = 'heretic:Modelfile-qwen3.5-4b-libre-32k' }
+    'qwen3.5-4b-libre' = 'heretic:Modelfile-qwen3.5-4b-libre'; 'qwen3.5-4b-libre-32k' = 'heretic:Modelfile-qwen3.5-4b-libre-32k'
+    # 02/12/2026 : le 8B libre (Qwen3-8B passé par Heretic, saidutta69/Qwen3-8B-heretic, recompressé en Q3_K_M comme qwen3:8b-q3)
+    'qwen3-8b-libre' = 'heretic:Modelfile-qwen3-8b-libre' }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $bilan = New-Object System.Collections.ArrayList
 

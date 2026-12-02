@@ -137,7 +137,13 @@ Sur le PC de développement :
 
 Sans modèle libre, rien ne casse : oOTA prend les modèles d'origine.
 
-Pour les fabriquer (carte NVIDIA de 6 Go : modèles d'environ 4B, compressés en 4 bits ; compter une nuit par modèle) :
+**Le 8B libre** (`qwen3-8b-libre`, depuis le 02/12/2026) remplace `qwen3:8b-q3` pour les réponses courantes et les recherches sur
+Internet quand il est installé. Avec une carte de 6 Go, Heretic ne peut pas traiter un 8B lui-même. On prend donc un Qwen3-8B déjà
+passé par Heretic, publié avec ses mesures (`saidutta69/Qwen3-8B-heretic` : 10 refus sur 100 au lieu de 100) :
+`heretic-outils\installer-8b-libre.ps1` le télécharge, vérifie son empreinte, le compresse comme le 8B d'origine et l'ajoute à Ollama.
+Sur un banc à l'aveugle de 19 demandes, il refusait ou esquivait 1 demande légitime sur 12 au lieu de 3, pour une qualité égale.
+
+Pour fabriquer un modèle soi-même (carte NVIDIA de 6 Go : modèles d'environ 4B, compressés en 4 bits ; compter une nuit par modèle) :
 1. `git clone https://github.com/p-e-w/heretic` **à côté** du dossier d'oOTA, puis copier dedans les scripts de `heretic-outils\`.
 2. Dans ce dossier, créer son environnement : `uv venv --python 3.12`, puis PyTorch pour CUDA
    (`uv pip install --no-config torch --index-url https://download.pytorch.org/whl/cu126`), puis `uv pip install --no-config --no-sources -e .`.

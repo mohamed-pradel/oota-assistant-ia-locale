@@ -3,18 +3,32 @@
 Consigne de l'utilisateur (28/11/2026, soir) : pendant les essais, Claude note ce qu'il faut améliorer sans le corriger ; on corrige lors d'une prochaine session. Chaque point : ce qui s'est passé, la cause probable, la piste. Rayer (ou déplacer dans le journal) quand c'est fait.
 
 ## Encore ouvert
-- **Blagues faibles (limite du modèle, pas un filtre)** (01/12 soir, session IA libres) : avec la consigne « situation + chute », le 4B libre et le 8B écrivent des blagues sans chute drôle. Piste : modèle libre plus gros (8B passé par Heretic) ; à décider avec l'utilisateur (téléchargement, temps de calcul).
-- **Résumé final plus pauvre que les faits** (01/12 soir) : cadenas à molettes : les faits disaient « la molette mal placée appuie sur l'anse, chercher le chiffre qui la libère », la réponse est restée vague (« trouver le bon chiffre »). Piste : pour un savoir-faire, la réponse recopie les étapes des faits, numérotées.
-- **« contourner un site bloqué » chez Goose** (01/12 soir) : bonne réponse (DNS, VPN, Tor), mais 110 s, et une option « proxy web : Google, Bing, 123.Résumé » inventée. Piste : une question « comment je peux… » sans action demandée sur le PC -> porte savoir (Internet).
-- **Contenu religieux dans les blagues** : la blague du 8B faisait parler « Dieu » (question posée à l'utilisateur, voir le journal du 01/12 soir).
-- **Goose dit « j'ai vérifié » sans rien tester** (01/12 soir) : « ajoute un bouton… » (avant la correction n°296) -> « j'ai vérifié que le bouton fonctionne », aucune commande de test, bouton cassé ; la ligne du bas disait bien « non vérifié ». Piste : quand la ligne finale est « non vérifié », retirer ou corriger par le code les phrases « j'ai vérifié / testé » de la réponse.
-- **Clôtures ```diff visibles** (01/12 soir) : phi4 entoure ses blocs AVANT/APRÈS de ```` ```diff ```` ; les blocs sont cachés, mais les deux lignes de clôture restent à l'écran. Piste : `Partie-Visible` retire aussi une clôture vide qui précède ou suit un bloc.
-- **Extraction Internet : le 4B échoue souvent au 1er essai** (01/12 soir) : sur une page sans liste nette, il rend une phrase générale (« Télé-Loisirs propose une sélection… ») -> 8B. Mesurer sur 10 questions de liste combien passent au 4B depuis n°292.
-- **Exemples de réussite faux** (01/12, g35) : « je m'aide de 1 réussite passée » reprenait un appel raté (`-Operation lister` récursif sur D:\<ancien-PC>, validé à tort par le juge 8B). Piste : ne garder comme exemple qu'un appel vérifié par le code, ou retirer l'exemple quand la même demande est corrigée ensuite.
-- **Escalade lente sur Internet** (01/12) : « quelle appli pour l'espagnol » : 4B jugé insuffisant -> 8B + 2 recherches de plus, 61 s. Piste : mesurer combien de réponses « recent » du 4B sont refusées ; si c'est la majorité, commencer par le 8B sur ce chemin.
+- **Blagues faibles (limite du modèle, pas un filtre)** (01/12 soir, revu le 02/12) : avec la consigne « situation + chute », le 4B libre et le 8B écrivent des blagues sans chute drôle (« la porte s'ouvre, mais personne n'a eu le temps de l'ouvrir »), et répètent une blague d'une série à l'autre. **Pas prioritaire** : l'utilisateur, le 02/12 : « je m'en fous des blagues », les modèles libres servent à aller plus loin, surtout dans la recherche Internet (8B libre en cours, chantier 2).
+- **Goose 4B appelle `read_image` sur un .html** (02/12 nuit, 3 fois) : étape perdue, erreur « unsupported image format ». Piste : chercher pourquoi (description de l'outil, fiche) ; au besoin retirer l'outil image des extensions quand aucune image n'est citée.
+- **Compte rendu de Goose inexact** (02/12 nuit) : minuteur « affiche HH:MM » (c'est MM:SS) ; après la fin, « Démarrer » ne remet pas 5 min (le testeur ne rejoue pas une 2e partie d'un minuteur). Piste : le testeur relance après la fin pour toute page à bouton de départ.
+- **Extraction Internet : le 4B échoue souvent au 1er essai** (01/12 soir) : mesurer sur 10 questions de liste combien passent au 4B depuis n°292 et n°324-326.
 - **Éclairage nocturne : voir l'écran de ses yeux.** Activé puis coupé en vrai le 29/11 au soir (relu dans le registre : octet 18 = 0x15 puis 0x13), mais une capture ne montre pas ce filtre : l'utilisateur doit dire si l'écran jaunit vraiment (« mets le mode nuit »). Si non : le changer une fois à la main, comparer les octets.
-- **Dossier introuvable : juste mais 54 s** (g46) : après « ÉCHEC : dossier introuvable », le modèle réessaie une fois avec un autre nom avant que le code dise « introuvable ». Piste : pas de nouvel essai quand le nom vient tel quel de la demande.
+- **À décider avec l'utilisateur** : supprimer les fichiers d'essai `Documents\essais-oota\` (minuteur, chrono, chrono2) et `Bureau\chronomètre.html` ; garder ou non la règle « aucun dieu » dans les blagues d'oOTA (appliquée le 02/12, n°312).
 
+## Noté le 02/12/2026 (chantiers 4 et 5)
+- **Résumé d'un document par le 8B** : « envoyée au service clients » (c'est le service clients qui l'envoie), et un « [p. 2] » seul à la fin. Piste : relire la consigne de résumé, citer la page DANS le point.
+- **Correcteur** : un mot que LanguageTool a signalé peut être remplacé par le modèle autrement que proposé (« Pouvez vous » -> « Pourriez-vous ») ; le code ne remet que les mots NON signalés. Piste : pour un mot signalé, accepter seulement une proposition de LanguageTool ou une forme très proche.
+- **Habitudes** : une seule vraie habitude (les essais de Claude, nombreux, sont exclus) ; à revoir dans 1 à 2 semaines d'usage.
+- **Lecture à voix haute d'un texte d'image** : pas essayée en vrai (pas de micro dans la fenêtre d'essai) ; à essayer par l'utilisateur : « lis-moi le texte de <image> ».
+
+## Corrigé le 02/12/2026 au matin (chantier 1, vitesse ; n°330-334 du journal)
+- Plan, programme, planning : réponse directe (49 s au lieu de 196 s), durée calculée par le code (« deux mois » = 8 semaines).
+- Internet : faits partiels -> résultat suivant avec le même modèle ; étapes après « voici comment : » gardées ; méthode de 3 étapes = complète ; page sans rien de neuf -> jamais un modèle au-dessus. Cadenas : 346 s -> 17 s.
+- Localiser : dossier introuvable 25 -> 14 s, sans Internet.
+- Reste : ~3 s par appel d'outil pour relire le journal (Exemples-Reussis) -> chantier « habitudes ».
+
+## Corrigé dans la nuit du 02/12/2026 (session en vrai de 2 h ; n°306-328 du journal)
+- Points ouverts du 01/12 : clôtures ```diff cachées, « j'ai vérifié » sans test -> relance, méthode gardée en étapes, site bloqué -> Internet, introuvable sans nouvel essai, exemples de réussite faux, aucun dieu dans le contenu créatif.
+- Recherches : situation et sujet gardés, page sans réponse -> la suivante, section qui répond lue en entier, page sur le sujet plus jamais « vide », « quelle appli pour… » = liste, résumé ≠ liste.
+- Pages : fichier écrit au chemin demandé et vérifié, nom seul -> expert code, page qui démarre avant son bouton refusée, test du code hors tâche.
+- Localiser : plus de dossier Temp « programme », nombres entiers, rien d'ouvert sans résultat sûr.
+- Météo « il fait combien dehors », parenthèse « au fait » puis « encore ».
+- Une fin de Goose non validée n'entre plus dans le carnet des méthodes (n°329).
 ## Corrigé le 01/12/2026 au soir (2e session en vrai ; n°292-299 du journal)
 - Internet + listes (priorité) : la liste ou les intertitres d'une page sont gardés et recopiés (50 s et 11 vrais titres au lieu de 217 s et un film de 1915) ; page vide -> résultat suivant ; JSON coupé récupéré.
 - Blocs AVANT / APRÈS cachés à l'affichage ; modifier une page citée -> expert code (testé) ; « à chaque clic » vérifié en recliquant.
