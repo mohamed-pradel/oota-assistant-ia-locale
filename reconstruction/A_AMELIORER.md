@@ -10,6 +10,14 @@ Consigne de l'utilisateur (28/11/2026, soir) : pendant les essais, Claude note c
 - **Éclairage nocturne : voir l'écran de ses yeux.** Activé puis coupé en vrai le 29/11 au soir (relu dans le registre : octet 18 = 0x15 puis 0x13), mais une capture ne montre pas ce filtre : l'utilisateur doit dire si l'écran jaunit vraiment (« mets le mode nuit »). Si non : le changer une fois à la main, comparer les octets.
 - **À décider avec l'utilisateur** : garder ou non la règle « aucun dieu » dans les blagues d'oOTA (appliquée le 02/12, n°312). (Fichiers d'essai supprimés le 02/12 avec son accord.)
 
+## Corrigé le 02/12/2026 (après-midi, conversation de l'utilisateur ; n°338 à 340 du journal)
+- « comment je peux te donner un pdf ? » : réponse écrite par le code (glisser, !fichier, Alt+V) ; pièce jointe complète ; « tu sais faire ça ? » -> oui / non (capacites.json).
+- « tout va bien » : bavardage, 7 s.
+
+## Noté le 02/12/2026 (après-midi, essais)
+- **« tout va bien » -> « Ça va bien, et toi ? »** : oOTA renvoie la question alors que l'utilisateur répondait à SA question « et toi ? ». Piste : la consigne du bavardage voit le dernier échange ; une réponse à « et toi ? » appelle « content de l'entendre », pas une nouvelle question.
+- **Glisser-déposer à la souris** : simulé (chemin entre guillemets, ce que Windows Terminal écrit) ; à essayer par l'utilisateur.
+
 ## Noté le 02/12/2026 (midi, essais de la fenêtre)
 - **« donne moi 12 prénoms de garçon, un par ligne » -> expert 14B** (54 s) ; même chose pour « donne moi 3 conseils pour mieux dormir » (73 s) : une liste simple à écrire devrait être une réponse directe (8B). Piste : la règle « texte à produire » ne connaît pas « donne-moi N … ».
 - **Le 8B répète des éléments dans une longue liste** (35 animaux : les mêmes 9 revenaient) : piste : le code retire les doublons d'une liste numérotée et le dit, ou redemande les éléments manquants.

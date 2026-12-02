@@ -114,6 +114,8 @@ Forcer un choix en début de message : `!simple`, `!expert`, `!web`, `!conseil`,
 - une réponse plus longue que l'écran s'arrête : Entrée pour la suite, Échap pour tout le reste ;
 - `!theme sombre | doux | contraste` change les couleurs.
 
+**Me donner un fichier** (02/12/2026) : glisse-le sur la fenêtre, ou `!fichier` (fenêtre « Ouvrir »), ou **Alt+V** pour coller un fichier ou une image copiés (capture d'écran Win+Maj+S). Je dis ce que j'ai reçu et je propose quoi en faire (résumer, lire le texte, voix, fautes) ; tes questions suivantes portent sur lui.
+**« Tu sais faire ça ? »** : je réponds oui ou non d'après ma liste (`capacites.json`) ; `!capacites` ou « qu'est-ce que tu sais faire ? » la montre en entier.
 `!habitudes` (ou « qu'est-ce que je te demande le plus souvent ? ») : ce que tu redemandes souvent ; ces demandes vont plus vite (oOTA reprend ce qui a marché la dernière fois), et « la météo » sans ville prend ta ville habituelle.
 Tape `nouveau` pour repartir de zéro, `quitter` pour fermer. L'assistant garde le fil de la conversation, et Goose reprend la même session d'une action à l'autre.
 

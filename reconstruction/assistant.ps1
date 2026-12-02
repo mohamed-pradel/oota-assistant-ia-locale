@@ -1897,7 +1897,7 @@ function Sans-Interpellation([string]$q) {
 # l'une refusant tout « mon » : « Yo oOTA, comment ça va mon matelot ? » (51 s), « Je te remercie, fidèle compagnon de bord mon bon
 # matelot » (52 à 60 s) prenaient le long chemin (réécriture, Besoin-Info, 8B). Les petits noms affectueux et l'appel « oOTA »
 # ne sont qu'une façon de s'adresser à elle : on les enlève avant de juger. Reste une demande dès qu'il y a un verbe d'action.
-$reBavardage = "(?i)^\W*((sinon|et|bon|alors|eh|h[eé]|ben|du coup|yo|oh|ah|ouais|oui|non)\W+){0,2}(bonjour|salut|coucou|bonsoir|hello|hey|yo|merci|je te remercie|[çcs]a va|comment (tu vas|vas-tu|[çc]a va|[çc]a se passe|tu te portes|te portes-tu)|quoi de neuf|bonne (nuit|journ[eé]e|soir[eé]e)|au revoir|[àa] (plus|demain|tout [àa] l.heure)|ok|d.accord|super|cool|bien re[çc]u|[çc]a marche)\b"
+$reBavardage = "(?i)^\W*((sinon|et|bon|alors|eh|h[eé]|ben|du coup|yo|oh|ah|ouais|oui|non)\W+){0,2}(bonjour|salut|coucou|bonsoir|hello|hey|yo|merci|je te remercie|[çcs]a va|comment (tu vas|vas-tu|[çc]a va|[çc]a se passe|tu te portes|te portes-tu)|quoi de neuf|tout va (bien|tr[eè]s bien|super)|je vais (bien|tr[eè]s bien)|tr[eè]s bien(,? merci)?|bien,? et toi|bonne (nuit|journ[eé]e|soir[eé]e)|au revoir|[àa] (plus|demain|tout [àa] l.heure)|ok|d.accord|super|cool|bien re[çc]u|[çc]a marche)\b"
 $rePetitNom = "(?i)[\s,]*\b(mon (bon |cher |fid[eè]le |petit |vieux )?(matelot|capitaine|ami|amie|pote|vieux|compagnon( de bord)?)|fid[eè]le (matelot|compagnon( de bord)?)|l['’ ]?o+ta|o+ta)\b"
 # 20/11/2026 (bilan du soir, n°15) : « quand je te dis "réactive la connexion", ça veut dire "reconnecte-toi au Wi-Fi D8C6" » et
 # « un peu trop de mon capitaine à mon goût » n'étaient pas retenus (le 2e est même parti en recherche Internet). Seuls « retiens »,
@@ -1961,7 +1961,7 @@ function Trouver-Document([string]$q) {
 # d'écran » (dossier Captures d'écran de Windows) ou « la dernière photo / image » (Images, Bureau, Téléchargements). Rien = $null.
 function Trouver-Image([string]$q) {
     $d = Trouver-Document $q
-    if ($d -and $d -match "(?i)($reExtImage|\.pdf$)") { return $d }
+    if ($d) { return $d }   # (02/12 : aussi un document texte, pour « afficher tout son texte » d'un fichier joint)
     $s = Sans-Annexes $q
     $images = [Environment]::GetFolderPath('MyPictures')
     $dlWin = try { [Environment]::ExpandEnvironmentVariables((Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders' -ErrorAction Stop).'{374DE290-123F-4565-9164-39C4925E467B}') } catch { '' }
@@ -1977,7 +1977,7 @@ function Repondre-Texte-Image([string]$q) {
     $img = Trouver-Image $q
     if (-not $img) { return "je ne trouve pas l'image. Donne-moi son nom (avec .png, .jpg…) ou son chemin, ou dis « la dernière capture d'écran »." }
     Write-Host "  (je lis le texte de « $(Split-Path $img -Leaf) »…)" -ForegroundColor DarkGray
-    $t = Lire-Texte-Image $img
+    $t = if ($img -match "(?i)($reExtImage|\.pdf$)") { Lire-Texte-Image $img } else { Lire-Document $img }   # (02/12 : un document texte se lit directement)
     if ($t -match '^ÉCHEC : (.*)') { return $Matches[1] }
     $texte = (@($t -split "`r?`n" | Select-Object -Skip 1) -join "`n").Trim()
     if (-not $texte) { return "je n'ai reconnu aucun texte dans « $(Split-Path $img -Leaf) »." }
@@ -1988,7 +1988,7 @@ function Repondre-Texte-Image([string]$q) {
         elseif (Oreille-Disponible) { Envoyer-Oreille (Commande-Dire $texte); $voix = ' Je te le lis.' }
         else { $voix = " (Ma voix n'est pas disponible dans cette fenêtre : $(if ($script:raisonSansMicro) { $script:raisonSansMicro } else { 'F4 pour l''allumer' }).)" }
     }
-    "voici le texte écrit dans « $(Split-Path $img -Leaf) » (lu par la reconnaissance de texte de Windows, sans IA)$(if ($copie) { ' ; je l''ai aussi copié : Ctrl+V pour le coller' }).$voix`n`n$texte"
+    "voici le texte écrit dans « $(Split-Path $img -Leaf) » ($(if ($t -match '^TEXTE LU : [^\r\n]*texte du PDF, lu directement' -or $img -notmatch "(?i)($reExtImage|\.pdf$)") { 'lu directement dans le fichier' } else { 'lu par la reconnaissance de texte de Windows' }), sans IA)$(if ($copie) { ' ; je l''ai aussi copié : Ctrl+V pour le coller' }).$voix`n`n$texte"
 }
 # 02/12/2026 (chantier 5) : le texte d'une image ou d'un PDF scanné, lu par la reconnaissance de texte de Windows (outils\texte-image.ps1)
 function Lire-Texte-Image([string]$chemin) {
@@ -2737,6 +2737,8 @@ function Couper([string]$t, [int]$n) { if ($t.Length -gt $n) { $t.Substring(0, $
 . (Join-Path $dossier 'modules\goose.ps1')     # Lancer-Goose (gardien, boucles, budget, contrôles de fin), Demarrer-Gardien, Verifier-Annonces
 . (Join-Path $dossier 'modules\aiguillage.ps1')    # l'aiguilleur IA : Classer, Consigne-Classer (le tri par règles, Trier-Rapide, reste ici)
 . (Join-Path $dossier 'modules\habitudes.ps1')     # 02/12/2026 : ce que l'utilisateur demande souvent (Habitude-Pour, Valeur-Habituelle, Parcours-Memoire)
+. (Join-Path $dossier 'modules\capacites.ps1')     # 02/12/2026 : ce qu'oOTA sait faire (capacites.json) : « tu sais faire ça ? » -> oui / non
+. (Join-Path $dossier 'modules\pieces-jointes.ps1')   # 02/12/2026 : donner un fichier dans la conversation (glisser, !fichier, Alt+V)
 . (Join-Path $dossier 'modules\correcteur.ps1')    # 02/12/2026 : correcteur rapide (« corrige-moi ça : … ») : LanguageTool + petit modèle, vérifié par le code
 $script:modeProjet = $false; $script:actionsEtapeProjet = $null
 # Apprendre de ses réussites sans ré-entraîner le modèle (17/11/2026) : une demande proche d'une réussite passée avec le même outil
@@ -5576,6 +5578,30 @@ function Repondre-Sans-Agir([string]$q, [string]$rep, [string]$libelle, [string]
 }
 function Traiter-Demande([string]$q) {
     $script:ctxExpert = $null
+    # 02/12/2026 (pièce jointe, modules\pieces-jointes.ps1) : !fichier = choisir un fichier ; un fichier déposé SEUL = « reçu, que veux-tu
+    # que j'en fasse ? » ; un choix (1, 2…) ou une question sur « le fichier », « dedans »… = sur le fichier joint. Avant toute retouche
+    # de la phrase (Corriger-Dictee abîmerait un chemin).
+    if ($q -match '^\s*!fichiers?\s*$') {
+        $c = if ($Test) { $null } else { Choisir-Fichier }
+        if (-not $c) { Repondre-Sans-Agir $q "Mon capitaine, aucun fichier choisi. Tu peux aussi le glisser sur ma fenêtre." 'Choisir un fichier' 'joint'; return }
+        $q = "`"$c`""
+    }
+    if ($q -match '^\s*!fautes-du-fichier\s*«\s*(.+?)\s*»\s*$') { $c = $Matches[1]; Repondre-Sans-Agir $q ('Mon capitaine, ' + (Repondre-Fautes-Fichier $c)) 'Correcteur rapide sur le fichier joint' 'correction'; return }
+    $deposes = @(Fichiers-Deposes $q)
+    if ($deposes.Count) {
+        Joindre $deposes[$deposes.Count - 1]
+        if (-not (Reste-Sans-Fichiers $q $deposes)) { $script:jointMenu = $true; Repondre-Sans-Agir $q ('Mon capitaine, ' + (Texte-Joint $script:fichierJoint)) "Fichier reçu : $(Split-Path $script:fichierJoint -Leaf)" 'joint'; return }
+    } elseif (Joint-Actif) {
+        $menu = [bool]$script:jointMenu; $script:jointMenu = $false
+        $choix = Demande-Pour-Choix $q $script:fichierJoint
+        if ($choix) { Write-Host "  (sur « $(Split-Path $script:fichierJoint -Leaf) » : $($choix -replace '\s*«.*$', '' -replace '^!fautes-du-fichier', 'corriger ses fautes'))" -ForegroundColor DarkGray; Traiter-Demande $choix; return }
+        # une question qui parle du fichier (« dedans », « le pdf »…), ou toute question posée juste après « reçu, que veux-tu que j'en fasse ? »
+        if ((Sans-Annexes $q) -match $reParleDuJoint -or ($menu -and -not (Est-Bavardage $q) -and -not (Est-Question-Savoir-Faire $q) -and -not (Est-Mot-Stop $q))) {
+            $c = $script:fichierJoint
+            $q = "que dit le document « $c » : $q"   # (le résumé de document sait lire une image, et répond à une question précise)
+            Write-Host "  (je regarde dans « $(Split-Path $c -Leaf) »)" -ForegroundColor DarkGray
+        }
+    }
     # 02/12/2026 (chantier 5) : « corrige-moi ça : <texte> » -> correcteur rapide, AVANT toute retouche de la phrase (Corriger-Dictee,
     # suites, réécritures) : elles changeraient le texte même qu'il faut corriger. La réponse est écrite par le code.
     if (Est-Correction-Fautes $q) {
@@ -5598,6 +5624,9 @@ function Traiter-Demande([string]$q) {
     # 21/11 (suite des sessions de test) : question sur ce qui a été fait, correction de l'objet, pronom seul : décidés par le code
     $qui = Reponse-Qui-A-Repondu $q
     if ($qui) { Repondre-Sans-Agir $q $qui 'Qui a fait quoi : je le lis dans mon dossier de demande' 'qui-a-repondu'; return }
+    # 02/12/2026 (l'utilisateur : « il faut qu'oOTA sache ce qu'elle sait faire : « tu sais faire ça ? » -> oui ou non ») : catalogue capacites.json
+    if (Est-Question-Liste-Capacites $q) { Repondre-Sans-Agir $q ("Mon capitaine, " + (Texte-Capacites)) 'Ce que je sais faire (ma liste, capacites.json)' 'capacites'; return }
+    if (Est-Question-Savoir-Faire $q) { Repondre-Sans-Agir $q ("Mon capitaine, " + (Repondre-Capacite $q)) 'Tu sais faire ça ? Je regarde dans ma liste (capacites.json)' 'capacite'; return }
     # 02/12/2026 (chantier 4) : « qu'est-ce que je te demande souvent ? », « mes habitudes », !habitudes : la liste lue par le code
     if ((Sans-Annexes $q) -match $reQuestionHabitudes) { Repondre-Sans-Agir $q ("Mon capitaine, " + (Texte-Habitudes)) 'Tes habitudes : je les lis dans mes dossiers de demande' 'habitudes'; return }
     # étape E : la porte d'entrée (parler / savoir / projet décidés par le code ; le reste va au tri habituel)
@@ -6822,6 +6851,8 @@ $commandesOota = @(
     [pscustomobject]@{ c = '!libre';   g = 'Qui répond'; arg = 'demande'; d = 'le modèle libre (passé par Heretic) répond directement, sans refus de règles' }
     [pscustomobject]@{ c = '!modele';  g = 'Qui répond'; arg = 'nom puis demande'; d = 'un modèle précis répond (ex. !modele qwen3:14b …)' }
     [pscustomobject]@{ c = '!theme'; g = 'oOTA'; arg = 'sombre, doux ou contraste'; d = 'les couleurs de la fenêtre (retenues pour la prochaine fois)' }
+    [pscustomobject]@{ c = '!fichier'; g = 'Mémoire'; arg = ''; d = 'me donner un fichier : la fenêtre « Ouvrir » (ou glisse-le sur ma fenêtre, ou Alt+V pour coller un fichier ou une image copiés)' }
+    [pscustomobject]@{ c = '!capacites'; g = 'oOTA'; arg = ''; d = 'tout ce que je sais faire (et ce que je ne sais pas faire)' }
     [pscustomobject]@{ c = '!habitudes'; g = 'Mémoire'; arg = ''; d = 'ce que tu me demandes le plus souvent (ces demandes vont plus vite : je reprends ce qui a marché)' }
     [pscustomobject]@{ c = '!qualite'; g = 'Qui répond'; arg = '';  d = 'pour toute la conversation : mes experts répondent aux questions de fond (plus lent) ; encore une fois = mode rapide' }
     [pscustomobject]@{ c = '!retiens'; g = 'Mémoire';    arg = 'info sur toi'; d = 'je retiens une info sur toi pour toujours' }
@@ -6885,7 +6916,7 @@ function Texte-Aide {
         foreach ($c in @($commandesOota | Where-Object { $_.g -eq $g })) { [void]$l.Add(("    {0,-28}{1}" -f ($c.c + $(if ($c.arg) { " <$($c.arg)>" })), $c.d)) }
     }
     [void]$l.Add('  Touches')
-    foreach ($x in @(@('!', 'menu des commandes (↑↓ choisir, Tab compléter, Entrée valider, Échap fermer)'), @('Tab', 'complète un nom de fichier ou de dossier commencé ; sinon choisir qui répond (Espace en coche plusieurs)'), @('↑ ↓', 'tes demandes d''avant, même celles des jours d''avant'), @('Ctrl+C (ligne vide)', 'copie ma dernière réponse ; deux fois = fermer oOTA'), @('Ctrl+L', 'efface l''écran'), @('Ctrl+clic', 'ouvre un fichier ou un lien d''une réponse'), @('Entrée / Échap', 'pendant une longue réponse : la suite / tout le reste'), @('F3 maintenue', 'parler : le texte s''écrit, Entrée pour l''envoyer'), @('F4', 'voix qui lit mes réponses'), @('F2', 'micro toujours ouvert'), @('Échap ou stop', 'm''arrêter pendant que je travaille'), @('F1', 'cette aide'))) { [void]$l.Add(("    {0,-28}{1}" -f $x[0], $x[1])) }
+    foreach ($x in @(@('!', 'menu des commandes (↑↓ choisir, Tab compléter, Entrée valider, Échap fermer)'), @('Tab', 'complète un nom de fichier ou de dossier commencé ; sinon choisir qui répond (Espace en coche plusieurs)'), @('↑ ↓', 'tes demandes d''avant, même celles des jours d''avant'), @('Ctrl+C (ligne vide)', 'copie ma dernière réponse ; deux fois = fermer oOTA'), @('Ctrl+L', 'efface l''écran'), @('glisser un fichier', 'sur la fenêtre : je le reçois et je propose quoi en faire (ou !fichier)'), @('Alt+V', 'colle un fichier copié ou une image copiée (capture d''écran)'), @('Ctrl+clic', 'ouvre un fichier ou un lien d''une réponse'), @('Entrée / Échap', 'pendant une longue réponse : la suite / tout le reste'), @('F3 maintenue', 'parler : le texte s''écrit, Entrée pour l''envoyer'), @('F4', 'voix qui lit mes réponses'), @('F2', 'micro toujours ouvert'), @('Échap ou stop', 'm''arrêter pendant que je travaille'), @('F1', 'cette aide'))) { [void]$l.Add(("    {0,-28}{1}" -f $x[0], $x[1])) }
     ($l -join "`n")
 }
 function Afficher-Aide { Write-Host ""; foreach ($x in ((Texte-Aide) -split "`n")) { if ($x -match '^  \S') { Write-Host $x -ForegroundColor Cyan } else { Write-Host $x -ForegroundColor DarkGray } } }
@@ -7101,6 +7132,11 @@ function Lire-Suite-Riche([string]$debut) {
             if (Ctrl-C-Pour-Quitter) { $etat.fantome = ''; Redessiner-Saisie $etat; Write-Host ""; return 'quitter' }
             # 02/12/2026 (affichage, point 6) : le 1er Ctrl+C sur une ligne vide copie aussi la dernière réponse
             $etat.fantome = if (Copier-Derniere-Reponse) { 'dernière réponse copiée (Ctrl+V pour la coller) · encore Ctrl+C pour fermer' } else { 'encore Ctrl+C pour fermer oOTA (ou tape « quitter »)' }; Redessiner-Saisie $etat; continue
+        }
+        if ($k.Key -eq 'V' -and ($k.Modifiers -band [ConsoleModifiers]::Alt)) {   # 02/12 : Alt+V colle un fichier ou une image copiés (pièce jointe)
+            $cj = Coller-Fichier
+            if ($cj) { Inserer-Au-Curseur $etat "`"$cj`""; $etat.fantome = '' } else { $etat.fantome = 'rien à coller : copie un fichier (clic droit > Copier) ou une image (Win+Maj+S)' }
+            $etat.menu = $null; Redessiner-Saisie $etat; continue
         }
         if ($k.Key -eq 'L' -and ($k.Modifiers -band [ConsoleModifiers]::Control)) {   # 02/12 : Ctrl+L efface l'écran, la ligne tapée reste
             $etat.menu = $null; $etat.fantome = ''; Effacer-Ecran; Invite-Toi; & $replacer; Redessiner-Saisie $etat; continue
@@ -7772,7 +7808,7 @@ if (-not $Question -and -not $Test -and -not $Simuler -and $env:OOTA_TABLEAU -eq
 if (-not $Question -and (Activer-Couleurs)) {
     $e = [char]27; $c = "$e[38;2;0;255;231m"; $g = "$e[38;2;140;150;170m"; $f = "$e[0m"
     # 21/11/2026 (l'utilisateur : « que ça ne prenne pas énormément de place ») : une seule ligne ; tout le reste est dans le menu « ! » et F1
-    [Console]::Out.Write("`n  ${c}!${g} = choisir qui répond   ·   ${c}Tab${g} = changer mon choix   ·   ${c}F1${g} = aide   ·   ${c}F3${g} parler   ·   ${c}F4${g} voix   ·   ${c}Échap${g} = stop${f}`n")
+    [Console]::Out.Write("`n  ${c}!${g} = choisir qui répond   ·   ${c}Tab${g} = changer mon choix   ·   ${c}F1${g} = aide   ·   ${c}F3${g} parler   ·   ${c}F4${g} voix   ·   ${c}Échap${g} = stop   ·   glisse un ${c}fichier${g} ici${f}`n")
 } else {
 Write-Host "  ! = commandes (!expert, !web, !goose…)   |   aide = toutes les commandes   |   F3 parler, F4 voix   |   Échap ou 'stop' = m'arrêter" -ForegroundColor DarkGray
 }
@@ -7936,6 +7972,11 @@ function Lire-Demande {
             if ($k.Key -eq 'Enter') { Write-Host ""; return '' }
             if ($k.Key -eq 'F1') { Write-Host ""; Afficher-Aide; Invite-Toi -SansLigne; continue }   # 21/11 : aide complète
             if ($k.Key -eq 'L' -and ($k.Modifiers -band [ConsoleModifiers]::Control)) { Effacer-Ecran; Invite-Toi; continue }   # 02/12 : Ctrl+L
+            if ($k.Key -eq 'V' -and ($k.Modifiers -band [ConsoleModifiers]::Alt) -and (Saisie-Riche)) {   # 02/12 : Alt+V (pièce jointe)
+                $cj = Coller-Fichier
+                if ($cj) { $tj = "`"$cj`""; Microsoft.PowerShell.Utility\Write-Host $tj -NoNewline; return (Lire-Suite $tj) }
+                Write-Host ""; Write-Host "  (rien à coller : copie un fichier (clic droit > Copier) ou une image (Win+Maj+S), puis Alt+V)" -ForegroundColor DarkGray; Invite-Toi -SansLigne; continue
+            }
             if (Est-CtrlC $k) { if (Ctrl-C-Pour-Quitter) { Write-Host ""; return 'quitter' }; Write-Host ""; if (Copier-Derniere-Reponse) { Write-Host "  (dernière réponse copiée : Ctrl+V pour la coller · encore Ctrl+C pour fermer oOTA)" -ForegroundColor DarkGray } else { Write-Host "  (encore Ctrl+C pour fermer oOTA, ou tape « quitter »)" -ForegroundColor DarkGray }; Invite-Toi -SansLigne; continue }
             if ($k.Key -eq 'Tab' -and (Saisie-Riche)) { Microsoft.PowerShell.Utility\Write-Host '!' -NoNewline; return (Lire-Suite '!') }
             # 02/12/2026 (essai physique) : ↑ ↓ comme 1re touche étaient ignorées ici (touche « de contrôle ») : les demandes d'avant

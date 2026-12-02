@@ -125,12 +125,12 @@ Add-Type -Namespace OotaEssai -Name Clavier -MemberDefinition @"
 if (-not [OotaEssai.Clavier]::AttachConsole($Proc)) { exit 2 }
 $hIn = [OotaEssai.Clavier]::CreateFileW('CONIN$', [uint32]3221225472, 3, [IntPtr]::Zero, 3, 0, [IntPtr]::Zero)
 $evts = New-Object System.Collections.ArrayList
-# (21/11/2026) -SansEntree : les touches spéciales s'écrivent {TAB} {HAUT} {BAS} {ENTREE} {ECHAP} {F1} {EFFACER} {GAUCHE} {DROITE} {DEBUT} {FIN} {SUPPR} {CTRLEFFACER} {CTRLL} ; rien n'est validé à la fin
-$speciales = @{ TAB = @(9, [char]9); HAUT = @(38, [char]0); BAS = @(40, [char]0); ENTREE = @(13, [char]13); ECHAP = @(27, [char]27); F1 = @(112, [char]0); EFFACER = @(8, [char]8); CTRLC = @(67, [char]3); GAUCHE = @(37, [char]0); DROITE = @(39, [char]0); DEBUT = @(36, [char]0); FIN = @(35, [char]0); SUPPR = @(46, [char]0); CTRLEFFACER = @(8, [char]127, 8); CTRLL = @(76, [char]12, 8) }   # 01/12 : flèches, Début, Fin, Suppr, Ctrl+Effacer (3e nombre = touches Ctrl)
+# (21/11/2026) -SansEntree : les touches spéciales s'écrivent {TAB} {HAUT} {BAS} {ENTREE} {ECHAP} {F1} {EFFACER} {GAUCHE} {DROITE} {DEBUT} {FIN} {SUPPR} {CTRLEFFACER} {CTRLL} {ALTV} ; rien n'est validé à la fin
+$speciales = @{ TAB = @(9, [char]9); HAUT = @(38, [char]0); BAS = @(40, [char]0); ENTREE = @(13, [char]13); ECHAP = @(27, [char]27); F1 = @(112, [char]0); EFFACER = @(8, [char]8); CTRLC = @(67, [char]3); GAUCHE = @(37, [char]0); DROITE = @(39, [char]0); DEBUT = @(36, [char]0); FIN = @(35, [char]0); SUPPR = @(46, [char]0); CTRLEFFACER = @(8, [char]127, 8); CTRLL = @(76, [char]12, 8); ALTV = @(86, [char]'v', 2) }   # 01/12 : flèches, Début, Fin, Suppr, Ctrl+Effacer (3e nombre = touches Ctrl)
 $touches = New-Object System.Collections.ArrayList
 if ($Echap) { [void]$touches.Add(@(27, [char]27)) }
 else {
-    foreach ($m in [regex]::Matches($Texte, '\{(TAB|HAUT|BAS|ENTREE|ECHAP|F1|EFFACER|CTRLC|GAUCHE|DROITE|DEBUT|FIN|SUPPR|CTRLEFFACER|CTRLL)\}|[\s\S]')) { if ($m.Groups[1].Success) { [void]$touches.Add($speciales[$m.Groups[1].Value]) } else { $c = [char]$m.Value; [void]$touches.Add(@($(if ($c -eq "`r") { 13 } else { 0 }), $c)) } }
+    foreach ($m in [regex]::Matches($Texte, '\{(TAB|HAUT|BAS|ENTREE|ECHAP|F1|EFFACER|CTRLC|GAUCHE|DROITE|DEBUT|FIN|SUPPR|CTRLEFFACER|CTRLL|ALTV)\}|[\s\S]')) { if ($m.Groups[1].Success) { [void]$touches.Add($speciales[$m.Groups[1].Value]) } else { $c = [char]$m.Value; [void]$touches.Add(@($(if ($c -eq "`r") { 13 } else { 0 }), $c)) } }
     if (-not $SansEntree) { [void]$touches.Add(@(13, [char]13)) }
 }
 foreach ($t in $touches) {
