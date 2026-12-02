@@ -9,7 +9,7 @@ Script : `C:\Users\<utilisateur>\Desktop\All projects\Assistant oOTA\outils\ecri
 Il fabrique le .docx sans Word et le PDF avec Edge (présent sur tout Windows), puis relit le fichier avant de dire « FAIT ». N'écris pas ton propre code Word ou PDF : Word n'est pas toujours installé, et un document que personne n'a relu peut être vide.
 
 ## Étape 1 — Écrire le texte dans un fichier
-Mets le texte complet dans un fichier `.md` (UTF-8), dans `$env:TEMP`. Mise en forme comprise : `# Titre`, `## Sous-titre`, `- élément` (puces), `**gras**`. Une ligne = un paragraphe.
+Mets le texte complet dans un fichier `.md` (UTF-8), dans `$env:TEMP`. Mise en forme comprise : `# Titre`, `## Sous-titre`, `- élément` (puces), `**gras**`. Une ligne = un paragraphe. Le fichier doit être lu avec `Get-Content -Raw -Encoding UTF8`.
 ```powershell
 Set-Content -Path "$env:TEMP\texte.md" -Value $texte -Encoding UTF8
 ```

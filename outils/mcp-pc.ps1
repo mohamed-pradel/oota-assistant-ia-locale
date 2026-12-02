@@ -63,7 +63,12 @@ $tools = @(
     @{ name = 'carnet_commandes'
        description = "Donne la bonne commande pour une action (Windows, PowerShell, page des Paramètres, adb/téléphone, git, winget…) avec des exemples prêts à copier, ou les étapes de Microsoft pour une panne Windows. À utiliser avant d'écrire une commande dont tu n'es pas sûr, au lieu de l'inventer."
        inputSchema = @{ type = 'object'; properties = @{
-            quoi = @{ type = 'string'; description = "2 à 5 mots sur l'action (ex. « fermer un processus », « adresse ip », « désinstaller application téléphone »)" } }; required = @('quoi') } }
+            quoi = @{ type = 'string'; description = "2 à 5 mots sur l'action (ex. « fermer un processus », « adresse ip », « désinstaller application téléphone »)" } }; required = @('quoi') } },
+    # 28/11 (refonte, étape B) : Goose avait inventé quel modèle avait répondu ; le dossier de demande le dit
+    @{ name = 'qui_a_repondu'
+       description = "Dit qui a traité les dernières demandes d'oOTA (outil, Goose et son modèle, juge, relances), lu dans son dossier. Ne devine jamais un modèle : appelle cet outil."
+       inputSchema = @{ type = 'object'; properties = @{
+            combien = @{ type = 'integer'; description = 'Nombre de demandes (1 par défaut)' } } } }
 )
 
 while ($null -ne ($ligne = $in.ReadLine())) {
@@ -86,6 +91,7 @@ while ($null -ne ($ligne = $in.ReadLine())) {
                     'inspecter_projet' { $texte = Lancer 'inspecter-projet.ps1' @{ Depot = $a.depot; Dossier = $a.dossier } }
                     'php_extensions'   { $texte = if ($a.activer) { Lancer 'php-extensions.ps1' @{ Activer = $a.activer } } else { Lancer 'php-extensions.ps1' @{} } }
                     'carnet_commandes' { $texte = Lancer 'carnet-commandes.ps1' @{ Quoi = $a.quoi } }
+                    'qui_a_repondu'    { $texte = Lancer 'qui-a-repondu.ps1' @{ Combien = $(if ($a.combien) { [string]$a.combien } else { '' }) } }
                     'tester_page'      { $texte = Lancer 'tester-page.ps1' @{ Adresse = $a.adresse; Dossier = $a.dossier } }
                     'lancer_en_fond'   { $texte = Lancer 'lancer-en-fond.ps1' @{ Programme = $a.programme; Arguments = $a.arguments; Dossier = $a.dossier; Attendre = $(if ($a.attendre) { [string]$a.attendre } else { '' }) } }
                     default            { $texte = "Outil inconnu : $($msg.params.name)"; $erreur = $true }

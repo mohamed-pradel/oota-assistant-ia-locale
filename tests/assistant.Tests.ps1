@@ -31,10 +31,28 @@ Describe 'Tri sans IA (Trier-Rapide) : les 82 questions du banc décidées par d
 
 Describe 'Petites fonctions' {
     It 'Sans-Accents retire les accents ET met en minuscules (la vérification d''installer_logiciel en dépend)' { Sans-Accents 'Téléchargements à VLC' | Should BeExactly 'telechargements a vlc' }
-    It 'une seule fonction Sans-Accents (16/11 : un doublon remplaçait l''originale)' {
-        $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $projet 'assistant.ps1'), [ref]$null, [ref]$null)
-        $noms = @($ast.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }, $false) | ForEach-Object Name)
+    It 'une seule fonction Sans-Accents (16/11 : un doublon remplaçait l''originale) ; aucun doublon entre assistant.ps1 et ses modules (28/11)' {
+        $fichiers = @((Join-Path $projet 'assistant.ps1')) + @(Get-ChildItem (Join-Path $projet 'modules') -Filter *.ps1 | ForEach-Object FullName)
+        $noms = @(foreach ($f in $fichiers) { $ast = [Management.Automation.Language.Parser]::ParseFile($f, [ref]$null, [ref]$null); $ast.FindAll({ $args[0] -is [Management.Automation.Language.FunctionDefinitionAst] }, $false) | ForEach-Object Name })
         @($noms | Group-Object | Where-Object Count -gt 1 | ForEach-Object Name) | Should BeNullOrEmpty
+    }
+    It 'refonte I (28/11) : une variable de haut niveau n''est définie que dans un seul fichier (assistant.ps1 ou un module)' {
+        # piège vu pendant le découpage : « $reVerbeAction » existait déjà, une 2e définition plus bas l'aurait remplacée pour tout le monde
+        $par = @{}
+        foreach ($f in @((Join-Path $projet 'assistant.ps1')) + @(Get-ChildItem (Join-Path $projet 'modules') -Filter *.ps1 | ForEach-Object FullName)) {
+            $ast = [Management.Automation.Language.Parser]::ParseFile($f, [ref]$null, [ref]$null)
+            foreach ($st in $ast.EndBlock.Statements) {
+                if ($st -is [Management.Automation.Language.AssignmentStatementAst] -and $st.Left -is [Management.Automation.Language.VariableExpressionAst] -and $st.Operator -eq 'Equals') {
+                    $n = $st.Left.VariablePath.UserPath -replace '^script:', ''
+                    if (-not $par.ContainsKey($n)) { $par[$n] = @() }; $par[$n] += (Split-Path $f -Leaf)
+                }
+            }
+        }
+        @($par.Keys | Where-Object { @($par[$_] | Select-Object -Unique).Count -gt 1 } | ForEach-Object { "$_ : $($par[$_] -join ', ')" }) | Should BeNullOrEmpty
+    }
+    It 'refonte I (28/11) : chaque module de modules\ est chargé par assistant.ps1' {
+        $a = [IO.File]::ReadAllText((Join-Path $projet 'assistant.ps1'), [Text.Encoding]::UTF8)
+        foreach ($m in Get-ChildItem (Join-Path $projet 'modules') -Filter *.ps1) { $a | Should Match ([regex]::Escape("'modules\$($m.Name)'")) }
     }
     It 'Mots-Sujet garde les mots de sujet, sans les mots vides ni le pluriel' {
         $m = Mots-Sujet 'quels sont les plus gros fichiers dans mes téléchargements'
@@ -312,6 +330,11 @@ Describe 'Question-Autonome (réponse du modèle imposée)' {
         $historique = Nouvel-Historique @(@('user', "c'est quoi les 3 plus gros fichier dans mes telechargement ?"), @('assistant', 'Les 3 plus gros fichiers dans tes Téléchargements sont : …'))
         Mock Envoyer { [pscustomobject]@{ message = @{ content = "C'est quoi les 3 plus gros fichiers dans mes documents ?" } } }
         Question-Autonome 'et dans mes documents ?' | Should Be "C'est quoi les 3 plus gros fichiers dans mes documents ?"
+    }
+    It '28/11 soir : une réécriture qui perd les nombres de la question (la question d''avant à la place) est refusée' {
+        $historique = Nouvel-Historique @(@('user', 'je suis bien connecté a internet ?'), @('assistant', 'WiFi : On, connecté à « La_Fibre ».'))
+        Mock Envoyer { [pscustomobject]@{ message = @{ content = 'Je suis bien connecté à internet ?' } } }
+        Question-Autonome 'et ça fait combien 19,99 ttc en ht avec la tva a 20' | Should Be 'et ça fait combien 19,99 ttc en ht avec la tva a 20'
     }
     It '16/11 : une réécriture qui invente un sujet (« le jeu du serpent ») est refusée' {
         $historique = Nouvel-Historique @(@('user', 'est ce que mon site oota-v2 marche en ce moment ?'), @('assistant', 'Ton site oota-v2 marche, code HTTP 200.'))

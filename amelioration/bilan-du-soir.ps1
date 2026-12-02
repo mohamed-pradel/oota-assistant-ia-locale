@@ -27,7 +27,7 @@ $consigne = @"
 Bilan du soir d'oOTA, lancé automatiquement (l'utilisateur n'est pas devant le PC : ne lui pose aucune question, décide toi-même avec l'option recommandée). Réponds et écris tout en français.
 
 But : qu'oOTA s'améliore seule, sans que l'utilisateur ait à signaler chaque erreur. Regarde ce qui s'est passé depuis le $depuis :
-- amelioration\donnees\oota-reponses.jsonl (dates en UTC) : types « juge-action-refus-* », « juge-refus », « erreur », réponses qui disent avoir fait quelque chose, mauvais outil ou mauvaise fiche pour la demande ;
+- amelioration\donnees\oota-reponses.jsonl (dates en UTC) : types « juge-action-refus-* », « juge-refus », « erreur », réponses qui disent avoir fait quelque chose, mauvais outil ou mauvaise fiche pour la demande (les lignes marquées « essai » ou « banc » viennent des essais, pas de l'utilisateur : leurs erreurs comptent quand même, mais pas ses plaintes) ;
 - memoire_conversation.json : la dernière conversation (ce que l'utilisateur a demandé, s'il a dû répéter ou corriger, s'il s'est plaint) ;
 - %LOCALAPPDATA%\oOTA\commandes-goose.jsonl : commandes de Goose (boucles, refus, commandes en erreur) ;
 - amelioration\rapports\entretien.log : la fin (tests en ÉCHEC, journal des échecs) ;

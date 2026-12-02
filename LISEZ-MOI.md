@@ -1,4 +1,4 @@
-# Assistant oOTA — fiche récapitulative
+﻿# Assistant oOTA — fiche récapitulative
 
 Installé le 09/11/2026. Tout est gratuit et local, sans abonnement.
 
@@ -102,7 +102,7 @@ Raccourci **oOTA** sur le Bureau (ou **oOTA (super IA)** dans ce dossier, script
 
 Le tableau des experts est dans `experts.json` (modifiable sans toucher au script).
 **L'équipe d'IA (5 agents) a été retirée le 16/11/2026** : au banc « grosses tâches », elle faisait moins bien qu'un seul expert sur le code et à peine mieux sur un conseil, en 4 à 8 fois plus de temps (`amelioration\rapports\banc-equipe-20261116_1436.md`). Un « deuxième avis » plus léger (un autre modèle relit, l'expert corrige) a été essayé ensuite : +1 point sur 30 pour 2,4 fois plus de temps (`banc-equipe-20261116_1617.md`), retiré aussi.
-Forcer un choix en début de message : `!simple`, `!expert`, `!web`, `!conseil`, `!goose`, `!8b`, `!docs`, `!modele <nom>`. Exemple : `!conseil quel téléphone acheter ?`
+Forcer un choix en début de message : `!simple`, `!expert`, `!web`, `!conseil`, `!goose`, `!8b`, `!docs`, `!libre` (le modèle libre, passé par Heretic, répond sans refus de règles), `!modele <nom>`. Exemple : `!conseil quel téléphone acheter ?`
 Tape `nouveau` pour repartir de zéro, `quitter` pour fermer. L'assistant garde le fil de la conversation, et Goose reprend la même session d'une action à l'autre.
 
 ## Conseil d'IA : plusieurs agents qui travaillent ensemble

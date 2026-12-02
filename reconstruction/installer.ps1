@@ -24,7 +24,12 @@ $versionOllama = '0.40.16'
 $modelesBase = 'qwen3.5:4b', 'qwen3:8b', 'gemma4:e2b-it-qat', 'nomic-embed-text', 'paraphrase-multilingual', 'hf.co/unsloth/Qwen3-8B-GGUF:Q3_K_M'
 # Modèles fabriqués sur ce PC à partir des précédents (nom -> Modelfile de reconstruction\, ou « copie:<modèle> »)
 # qwen3.5:4b-32k = le modèle PRINCIPAL d'oOTA (assistant.ps1, $modeleRapide) : sans lui, oOTA ne répond pas
-$modelesFabriques = [ordered]@{ 'qwen3.5:4b-32k' = 'Modelfile-qwen3.5-4b-32k'; 'qwen3:8b-q3' = 'copie:hf.co/unsloth/Qwen3-8B-GGUF:Q3_K_M' }
+# qwen3:8b-q3 = le 8B compressé : depuis le 23/11/2026, le modèle des réponses courantes d'assistant.ps1 ($modele8b), et l'expert code en mode modification
+# 27/11/2026 : cette ligne avait été collée à la fin du commentaire au-dessus : la liste n'existait plus et rien n'était fabriqué.
+# qwen3.5-4b-libre(-32k) = le 4B passé par Heretic (« heretic:<Modelfile> » = Modelfile dans ..\heretic\modeles, à côté du GGUF) ;
+# absent sur un PC sans ces fichiers : oOTA reprend alors qwen3.5:4b-32k tout seul.
+$modelesFabriques = [ordered]@{ 'qwen3.5:4b-32k' = 'Modelfile-qwen3.5-4b-32k'; 'qwen3:8b-q3' = 'copie:hf.co/unsloth/Qwen3-8B-GGUF:Q3_K_M'
+    'qwen3.5-4b-libre' = 'heretic:Modelfile-qwen3.5-4b-libre'; 'qwen3.5-4b-libre-32k' = 'heretic:Modelfile-qwen3.5-4b-libre-32k' }
 $utf8 = New-Object System.Text.UTF8Encoding($false)
 $bilan = New-Object System.Collections.ArrayList
 
@@ -400,8 +405,13 @@ else {
     foreach ($nom in $modelesFabriques.Keys) {
         if ($liste -match "(?m)^$([regex]::Escape($nom))\s") { Ok "$nom déjà présent"; continue }
         $source = $modelesFabriques[$nom]
+        if ($source -like 'heretic:*') {
+            $mf = Join-Path (Split-Path $projet) ('heretic\modeles\' + $source.Substring(8))
+            if (-not (Test-Path $mf)) { Info "$nom non fabriqué (pas de $mf) : oOTA utilisera qwen3.5:4b-32k"; continue }
+        }
         Faire "fabrication du modèle $nom" {
             if ($source -like 'copie:*') { & $ollama cp $source.Substring(6) $nom }
+            elseif ($source -like 'heretic:*') { & $ollama create $nom -f $mf }
             else { & $ollama create $nom -f (Join-Path $projet "reconstruction\$source") }
             if ($LASTEXITCODE -ne 0) { Attention "$nom : non fabriqué (relance installer.ps1)" } else { Ok $nom }
         }

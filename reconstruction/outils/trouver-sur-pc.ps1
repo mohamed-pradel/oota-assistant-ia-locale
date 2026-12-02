@@ -11,7 +11,7 @@ param([Parameter(Mandatory = $true)][string]$Quoi, [switch]$Ouvrir, [int]$Max = 
 
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
-$carte = Join-Path (Split-Path $PSScriptRoot) 'connaissances\carte_machine.md'
+$carte = if ($env:OOTA_CARTE) { $env:OOTA_CARTE } else { Join-Path (Split-Path $PSScriptRoot) 'connaissances\carte_machine.md' }   # OOTA_CARTE : tests
 if (-not (Test-Path $carte) -or ((Get-Date) - (Get-Item $carte).LastWriteTime).TotalDays -gt 7) {
     Write-Output "(carte absente ou de plus de 7 jours : régénération, ~15 s)"
     & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'carte-machine.ps1') -SansTailles | Out-Null
@@ -72,6 +72,9 @@ $notes = foreach ($l in $lignes) {
     if ($s -match '^- (appli|panneau) ') { $n += 0.4 }                    # se lancent toujours
     if ($s -match '^- programme ' -and $s -match 'pas de lanceur') { $n -= 0.5 }
     if ($s -match 'composants systeme|desinstall|uninstall|reset|website|site web|manual|\(cible speciale\)') { $n -= 1.5 }
+    # 29/11/2026 (soir, cas g50) : « ouvre 7-Zip » a ouvert « 7-Zip Help » (à égalité avec le gestionnaire, nom plus court). Une aide,
+    # un lisez-moi ou une notice n'est pas le programme : elle ne passe devant que si on la demande.
+    if ($q -notmatch '\b(aide|help|manuel|notice|documentation|doc|lisez-moi|readme)\b' -and ($nom -match '\b(help|aide|readme|lisez-moi|documentation|manuel)\b' -or $avantLancer -match '\.(chm|pdf|txt|url|html?)\b')) { $n -= 1.5 }
     [pscustomobject]@{ note = [math]::Round($n, 2); long = $nom.Length; ligne = $l }
 }
 # Question sur un TYPE de lignes (« programmes au démarrage », « mes imprimantes ») : on donne toute la liste, pas seulement 8 lignes
@@ -90,8 +93,33 @@ if ($Ouvrir) {
     # jamais Invoke-Expression : un nom de raccourci pourrait contenir du code. On ne lance qu'un chemin entre guillemets.
     if ($commande -notmatch '^Start-Process (?:(explorer\.exe) )?"([^"]+)"$') { Write-Output "`nÉCHEC : commande inattendue, pas lancée : $commande"; exit 1 }
     $prog = $Matches[1]; $cible = $Matches[2]
+    # 29/11/2026 (soir, cas g48) : « OUVERT : Start-Process … » ne disait que la commande lancée ; le juge n'y voyait pas de preuve, Goose
+    # relançait et ouvrait une 2e calculatrice. La preuve, c'est une fenêtre apparue (ou déjà là, au nom de la chose) : elle est cherchée 10 s.
+    if (-not ('OotaOuv.W' -as [type])) {
+        Add-Type -Namespace OotaOuv -Name W -MemberDefinition @'
+[DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc f, IntPtr l);
+public delegate bool EnumProc(IntPtr h, IntPtr l);
+[DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+[DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
+public static System.Collections.Generic.List<string> Lister() {
+  var l = new System.Collections.Generic.List<string>();
+  EnumWindows((h, x) => { if (IsWindowVisible(h)) { var s = new System.Text.StringBuilder(512); GetWindowText(h, s, 512); if (s.Length > 0) l.Add(h.ToInt64() + "|" + s.ToString()); } return true; }, IntPtr.Zero);
+  return l; }
+'@
+    }
+    $avantF = @{}; foreach ($w in [OotaOuv.W]::Lister()) { $avantF[($w -split '\|', 2)[0]] = $true }
+    $nomVise = (($premier -split ' — ')[0] -replace '^\s*\S+\s+', '').Trim()   # « APPLI Calculatrice » -> « Calculatrice »
     try {
         if ($prog) { Start-Process -FilePath $prog -ArgumentList "`"$cible`"" } else { Start-Process -FilePath $cible }
-        Write-Output "`nOUVERT : $commande"
     } catch { Write-Output "`nÉCHEC à l'ouverture : $($_.Exception.Message)"; exit 1 }
+    $vue = $null; $fin = (Get-Date).AddSeconds(10)
+    while (-not $vue -and (Get-Date) -lt $fin) {
+        Start-Sleep -Milliseconds 500
+        foreach ($w in [OotaOuv.W]::Lister()) {
+            $h, $titre = $w -split '\|', 2
+            if (-not $avantF.ContainsKey($h) -or ($nomVise.Length -ge 4 -and (Simple $titre).Contains((Simple $nomVise)))) { $vue = $titre; break }
+        }
+    }
+    if ($vue) { Write-Output "`nOUVERT : $commande (vérifié : fenêtre « $vue » à l'écran)" }
+    else { Write-Output "`nOUVERT : $commande (lancé, mais aucune fenêtre nouvelle vue en 10 s : il démarre peut-être encore)" }
 }

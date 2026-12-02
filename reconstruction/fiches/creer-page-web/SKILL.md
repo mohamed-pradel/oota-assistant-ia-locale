@@ -5,7 +5,8 @@ description: Créer ou réparer une page web ou un petit jeu HTML (serpent, quiz
 
 # Créer une page web ou un jeu HTML
 
-Une page = UN seul fichier .html (CSS et JavaScript dedans), sur le Bureau.
+Une page = UN seul fichier .html (CSS et JavaScript dedans), avec le nom et dans le dossier que l'utilisateur donne ; s'il n'en donne pas, sur le Bureau (c'est là qu'il cherche ses pages).
+Pas : il demande « chrono.html dans Documents\essais-oota », tu écris `Desktop\chronomètre.html`. Mais : tu écris `C:\Users\<utilisateur>\Documents\essais-oota\chrono.html`.
 
 ## Étapes
 
@@ -20,7 +21,7 @@ Une page = UN seul fichier .html (CSS et JavaScript dedans), sur le Bureau.
    - Garde TOUT le code et change SEULEMENT les lignes nécessaires (ex. vitesse = le nombre de millisecondes de la minuterie).
    - Enregistre-le SOUS LE MÊME NOM (pas de nouveau fichier), puis fais les étapes 2 et 3.
 
-1. Écris le fichier avec l'outil d'écriture de fichier (text_editor / write), chemin complet :
+1. Écris le fichier avec l'outil d'écriture de fichier (text_editor / write), chemin complet (le dossier demandé, sinon le Bureau) :
    `C:\Users\<utilisateur>\Desktop\<nom>.html`
    Si tu n'as que le shell, utilise un here-string. Le `'@` de fin doit être SEUL au début de la ligne :
    ```

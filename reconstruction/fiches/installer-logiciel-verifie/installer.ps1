@@ -40,7 +40,12 @@ function Nettoyer($lignes) { $lignes | ForEach-Object { "$_" } | Where-Object { 
 if ($Rechercher) {
     $r = @(Nettoyer (winget search $Rechercher --source winget @commun 2>&1))
     $rien = ($r -join ' ') -match 'Aucun package|No package'
-    if (-not $rien) { $r | Select-Object -First 12 }
+    # 28/11/2026 (essai en vrai : « quelle version de python est installée ? » -> « 3.15.2 », la version DISPONIBLE du lanceur ;
+    # installée : 3.14.4). La liste du catalogue ne disait pas qu'elle n'est pas ce qui est installé : les deux sont dits séparément.
+    $inst = @(Nettoyer (winget list $Rechercher @commun 2>&1)) | Where-Object { $_ -notmatch 'Aucun package|No installed package' }
+    if ($inst.Count -ge 2) { "DÉJÀ INSTALLÉ SUR CE PC (colonne Version = version installée ; Disponible = mise à jour possible) :"; $inst | Select-Object -First 8; '' }
+    else { "DÉJÀ INSTALLÉ SUR CE PC : rien qui s'appelle « $Rechercher »."; '' }
+    if (-not $rien) { "CATALOGUE WINGET (versions qu'on PEUT télécharger, PAS ce qui est installé) :"; $r | Select-Object -First 12 }
     # 17/11/2026 : winget ne cherche que des NOMS (« un lecteur vidéo » -> rien). Pour un usage décrit en plusieurs mots, ou si
     # rien n'est trouvé, le catalogue winget d'oOTA (étiquettes + sens des 16 000 logiciels) propose des logiciels qui conviennent.
     $catalogue = Join-Path $env:USERPROFILE 'Desktop\All projects\Assistant oOTA\outils\catalogue-winget.py'

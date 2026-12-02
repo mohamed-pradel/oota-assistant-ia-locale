@@ -152,7 +152,9 @@ function element(id) {
   const o = {
     textContent: "", innerHTML: "", innerText: "", value: "", style: {}, dataset: {}, className: "",
     width: +(largeur || 400), height: +(hauteur || 400),
-    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+    // 01/12/2026 : les classes sont retenues (pour comparer l'état affiché d'un clic à l'autre) ; contains reste « false » comme avant
+    _classes: new Set(),
+    classList: { add(...c) { c.forEach(x => o._classes.add(x)); }, remove(...c) { c.forEach(x => o._classes.delete(x)); }, toggle(x) { if (o._classes.has(x)) o._classes.delete(x); else o._classes.add(x); }, contains: () => false },
     getContext: () => objetMuet(), addEventListener: ajouterEcouteur,
     removeEventListener() {}, appendChild() {}, removeChild() {}, setAttribute() {}, getAttribute: () => null,
     focus() {}, blur() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 400, height: 400 })
@@ -165,10 +167,13 @@ function element(id) {
   // 20/11/2026 (banc v9) : « Vies : <span id="lives-display">5</span> » : le code n'écrit que « 4 » dans l'élément. Le testeur ne
   // voyait jamais les vies (il cherchait « Vies : 4 » dans le texte) : tous ses contrôles des vies passaient à tort. Un nombre écrit
   // dans un élément dont l'id parle de vies compte aussi.
-  return new Proxy(o, { set: (c, p, v) => { if (p !== "id") changements++; if (/text|html/i.test(String(p))) { noterTexte(v); if (/vie|live/i.test(String(monId)) && /^\s*-?\d+\s*$/.test(String(v))) viesVues.push(+v); } c[p] = v; return true; } });
+  return new Proxy(o, { set: (c, p, v) => { if (p !== "id") changements++; if (compterChiffres && /text|html|value/i.test(String(p)) && /\d/.test(String(v))) chiffresEcritsApresClic++; if (/text|html/i.test(String(p))) { noterTexte(v); if (/vie|live/i.test(String(monId)) && /^\s*-?\d+\s*$/.test(String(v))) viesVues.push(+v); } c[p] = v; return true; } });
 }
 const idsCrees = new Set();
 let changements = 0;
+// 23/11/2026 (test en vrai, oOTA) : « rajoute un texte qui compte les clics » -> phi4 a ajouté <div id="clics">Clics : 0</div> SANS code
+// qui compte, et a écrit « il s'incrémente à chaque clic » ; le test disait « aucun défaut ». Un compteur affiché doit CHANGER quand on clique.
+let compterChiffres = false, chiffresEcritsApresClic = 0;
 const elements = {};
 const documentFaux = {
   getElementById: id => { if (idsCrees.has(String(id))) return elements[id]; if (!ids.has(id)) { erreurs.push('getElementById("' + id + '") : aucun élément avec cet id dans la page'); return null; } return (elements[id] = elements[id] || element(id)); },
@@ -231,6 +236,11 @@ if (syntaxeOk) {
   }
   if (tourAlerte) graves.push("sans aucune action du joueur, la page affiche déjà une alerte ou se recharge (" + (alertes[0] || "reload") + ") au tour " + tourAlerte + " de la boucle de jeu : la partie se termine toute seule"
     + (bougeSeul ? ". Entre-temps, l'écran changeait à chaque tour alors qu'aucune touche n'était appuyée : le jeu avance tout seul dès l'ouverture de la page, au lieu d'attendre le joueur" : ""));
+  // 02/12/2026 (nuit, essai en vrai) : « un chronomètre avec un bouton démarrer » -> startTimer() appelé au chargement : le chrono
+  // tournait avant tout clic, et le test disait « ok ». Une page qui a un bouton pour démarrer ne doit rien faire avancer avant lui.
+  const boutonDepart = (texte.match(/<button[^>]*>\s*([^<]{0,30}?\b(d[ée]marrer|commencer|lancer|jouer|start|go)\b[^<]{0,20})<\/button>/i) || [])[1];
+  if (boutonDepart && bougeSeul && !tourAlerte)
+    graves.push("la page a un bouton « " + boutonDepart.trim() + " », mais elle avance déjà toute seule dès l'ouverture, avant tout clic (l'affichage change à chaque seconde) : la fonction de départ est appelée au chargement. Ne lance la minuterie (setInterval) que dans la fonction appelée par le bouton.");
   if (erreurs.length > erreursChargement) phase = "sans action";
   // 5 bis. On appuie sur les boutons (« Commencer »…) comme un joueur, puis on laisse tourner le jeu sans toucher :
   // la partie ne doit pas se terminer toute seule juste après le début (Serpent.html : départ en (1,1) vers le haut
@@ -241,9 +251,26 @@ if (syntaxeOk) {
   aDemarrerTest = aDemarrer;
   if (aDemarrer) {
     const avantClic = alertes.length + rechargements, textesAvant = textesAffiches.length;
+    compterChiffres = true;
     for (const c of clics) executer(() => vm.runInContext(c, contexte, { timeout: 2000 }), "clic sur un bouton (" + c.slice(0, 40) + ")");
     for (const f of ecouteurs.click || []) executer(() => f({ preventDefault() {}, target: element("bouton") }), "clic sur la page");
     faireTourner(6);
+    compterChiffres = false;
+    // un compteur de clics affiché (id / classe ou texte « clics », « compteur », « count ») que les clics ne changent jamais
+    const compteurAffiche = /(id|class)\s*=\s*["'][^"']*(clic|click|compt|count)[^"']*["']/i.test(texte) || />[^<]{0,40}\b(clics?|clicks?|compteur|count(er)?)\b[^<]{0,20}\d/i.test(texte);
+    if (compteurAffiche && chiffresEcritsApresClic === 0)
+      graves.push("la page affiche un compteur de clics, mais cliquer sur le bouton ne change jamais ce nombre : il manque le code qui compte et met l'affichage à jour (ex. let n = 0; au clic : n++; document.getElementById('clics').textContent = 'Clics : ' + n;)");
+    // 01/12/2026 (essai en vrai) : « un bouton qui change le fond de couleur à chaque clic » -> la fonction remettait toujours la MÊME
+    // couleur (ou un index remis à 0 dans la fonction) : 1er clic visible, puis plus rien, et le test disait « aucun défaut ». Quand la
+    // demande (TESTER_DEMANDE) exige un changement à CHAQUE clic, on reclique et on compare ce qui est affiché.
+    const demande = process.env.TESTER_DEMANDE || "";
+    if (/(à|a) chaque (clic|fois|appui)|chaque fois qu|alterne|altern(er|ance)|bascul|tour (à|a) tour|(l'une|l.un) apr(è|e)s l.autre|cycle|au hasard|al(é|e)atoire/i.test(demande)) {
+      const etat = () => JSON.stringify([documentFaux.body, documentFaux.documentElement, ...Object.keys(elements).sort().map(k => elements[k])].map(e => e ? [e.textContent, e.innerHTML, e.value, e.className, Object.assign({}, e.style), [...(e._classes || [])].sort()] : null));
+      const cliquer = () => { for (const c of clics) executer(() => vm.runInContext(c, contexte, { timeout: 2000 }), "clic sur un bouton (" + c.slice(0, 40) + ")"); for (const f of ecouteurs.click || []) executer(() => f({ preventDefault() {}, target: element("bouton") }), "clic sur la page"); faireTourner(1); };
+      const e1 = etat(); cliquer(); const e2 = etat(); cliquer(); const e3 = etat();
+      if (e1 === e2 && e2 === e3)
+        graves.push("la demande dit « " + (demande.match(/(à|a) chaque (clic|fois|appui)|chaque fois qu\w*|altern\w*|bascul\w*|tour (à|a) tour|cycle|au hasard|al(é|e)atoire/i) || ["à chaque clic"])[0] + " », mais après le 1er clic, les clics suivants ne changent plus rien à l'écran (même couleur, même texte) : le code remet toujours la même valeur, ou repart de zéro à chaque clic (variable déclarée DANS la fonction). Garde l'état EN DEHORS de la fonction, ex. let i = 0; au clic : i = (i + 1) % couleurs.length; document.body.style.backgroundColor = couleurs[i];");
+    }
     if (alertes.length + rechargements === avantClic && textesAffiches.length > textesAvant) alertes.push("texte affiché : « " + textesAffiches[textesAffiches.length - 1] + " »");
     // 20/11/2026 (serpent v3, 4 corrections sans progrès) : le message ne parlait que des murs ; la vraie cause était un serpent immobile
     // (direction 0,0) dont la tête « suivante » est à la même place que la tête : « se mord » au 1er tour. On donne les DEUX causes.

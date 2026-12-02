@@ -8,6 +8,15 @@ Elle répond aux questions, agit sur l'ordinateur (réglages, logiciels, fichier
 cherche sur Internet et dans les documents, écrit et teste du code, et apprend de ses tâches réussies.
 Tout ce qu'elle fait sur le PC est vérifié, et rien de ce qui existait ne se supprime sans permission.
 
+**Des IA plus libres** : quand ils sont installés, oOTA utilise des modèles passés par
+[Heretic](https://github.com/p-e-w/heretic), un outil qui retire les refus d'un modèle en le changeant le moins possible.
+Le 4B refuse ainsi 3 % des demandes du test au lieu de 99 %. Elle peut aller beaucoup plus loin, surtout dans ses
+recherches sur Internet et pour le savoir-faire pratique. Elle ne répond plus « je ne peux pas » à une demande légitime.
+
+`!libre <demande>` fait répondre directement le modèle libre. Une réponse qui refuse ou qui esquive est redonnée au
+modèle libre. Sans ces modèles, oOTA garde les modèles d'origine. Pour les fabriquer, voir
+[INSTALLATION.md](INSTALLATION.md#modèles-libres-heretic-facultatif) et le dossier `heretic-outils/`.
+
 ![Aperçu du démarrage](image/apercu-demarrage.gif)
 
 ## Installer oOTA (le plus simple)
@@ -61,7 +70,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer.ps1          # i
 | `equipe/` | outils de vérification et mémoire : bac à sable du code Python, testeur de pages web, mémoire du profil |
 | `amelioration/` | banc d'essai, juge, journal des échecs, sauvegarde |
 | `outils/` | carte de la machine, recherche sur le PC, permissions, corbeille, auto-évolution |
-| `tests/` | tests de non-régression (~450 tests sans IA, ~2 min : `tests\lancer-tests.ps1`) |
+| `tests/` | tests de non-régression (~1 400 tests sans IA, dont un faux Goose qui rejoue des sessions ; `tests\lancer-tests.ps1`) |
+| `heretic-outils/` | scripts pour fabriquer les modèles libres avec Heretic (lancement de nuit, choix du meilleur essai, conversion pour Ollama) et leurs Modelfiles |
 | `reconstruction/` | tout pour réinstaller : config Goose, fiches de procédure (skills), Modelfile |
 | `voix/` | écoute et parole hors ligne |
 | `image/` | logos et animation |

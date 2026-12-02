@@ -37,11 +37,15 @@ if ($cmdSeule) {
     # 15/11 (soir, installation d'oOTA-v2) : « New-Item composer.json -ItemType File -Force » a VIDÉ le composer.json du projet (0 octet) :
     # sur un fichier qui existe, -Force le remplace par un fichier vide. Sur un dossier, -Force ne supprime rien : permis.
     elseif ($cmdSeule -match '(?i)(^|[;|{(]\s*)(New-Item|ni)\s[^;|]*-Force') {
-        $partie = [regex]::Match($cmdSeule, '(?i)(?:^|[;|{(]\s*)(?:New-Item|ni)\s[^;|]*').Value
+        # 28/11/2026 (essai en vrai) : Goose écrit les guillemets « \" » : le chemin lu gardait « \" » et IsPathRooted plantait
+        # (« Caractères non conformes »), ce qui faisait échouer un New-Item juste. Les guillemets sont remis à l'endroit avant de lire.
+        $partie = [regex]::Match(($cmdSeule -replace '\\"', '"'), '(?i)(?:^|[;|{(]\s*)(?:New-Item|ni)\s[^;|]*').Value
         $chemin = if ($partie -match '(?i)-(?:Path|LiteralPath)\s+(?:"([^"]+)"|''([^'']+)''|(\S+))') { "$($Matches[1])$($Matches[2])$($Matches[3])" } elseif ($partie -match '(?i)(?:New-Item|ni)\s+(?:"([^"]+)"|''([^'']+)''|([^\s-]\S*))') { "$($Matches[1])$($Matches[2])$($Matches[3])" } else { '' }
         if ($partie -match '(?i)-Name\s+(?:"([^"]+)"|''([^'']+)''|(\S+))') { $chemin = Join-Path $chemin "$($Matches[1])$($Matches[2])$($Matches[3])" }
         $dossierCmd = if ($cmdSeule -match '(?i)^\s*(?:Set-Location|cd)\s+(?:"([^"]+)"|''([^'']+)''|(\S+))\s*;') { "$($Matches[1])$($Matches[2])$($Matches[3])" } else { (Get-Location).Path }
-        if ($chemin -and -not [IO.Path]::IsPathRooted($chemin)) { $chemin = Join-Path $dossierCmd $chemin }
+        $chemin = $chemin.Trim('"', "'")
+        # un chemin illisible ne doit jamais faire échouer la commande de Goose : ce contrôle est une protection, pas un passage obligé
+        try { if ($chemin -and -not [IO.Path]::IsPathRooted($chemin)) { $chemin = Join-Path $dossierCmd $chemin } } catch { $chemin = '' }
         if ($chemin -and (Test-Path -LiteralPath $chemin -PathType Leaf)) {
             $taille = (Get-Item -LiteralPath $chemin).Length
             $refus = "« $chemin » existe déjà ($taille octets) : New-Item -Force le remplacerait par un fichier VIDE. Pour le lire : Get-Content. Pour changer son contenu : Set-Content (ou l'outil edit). Pour le créer seulement s'il manque : if (-not (Test-Path `"$chemin`")) { New-Item `"$chemin`" -ItemType File }."

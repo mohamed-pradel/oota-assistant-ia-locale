@@ -18,9 +18,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.age
 powershell -NoProfile -ExecutionPolicy Bypass -File "C:\Users\<utilisateur>\.agents\skills\fermer-programme\fermer.ps1" fermer firefox
 ```
 Le nom peut être mal écrit (« ferfox ») ou général (« navigateur », « word », « bloc-notes »).
+Pour une page ouverte dans le navigateur (« ferme le tableau de bord »), donne le nom de la PAGE, pas celui du navigateur : l'outil ferme alors seulement cet onglet, et les autres onglets de l'utilisateur restent ouverts. Pas : `fermer firefox` pour fermer une page. Mais : `fermer "tableau de bord"`.
 
 ## Lire le résultat
-- `FERMÉ : …, vérifié` : dis-le à l'utilisateur.
+- `FERMÉ : …, vérifié` (ou `FERMÉ : l'onglet … seulement`, ou `FERMÉ : la fenêtre …`) : dis-le à l'utilisateur.
+  Les applis du Microsoft Store (Calculatrice, Paramètres, Photos…) partagent un même processus hôte : l'outil ferme seulement leur fenêtre, pour ne pas fermer les autres. Pas : `Stop-Process -Name ApplicationFrameHost`. Mais : `fermer calculatrice`.
 - `À PRÉCISER : … correspond à N programmes` : rien n'est fermé ; demande lequel, puis relance avec son nom.
 - `PAS FERMÉ : … attend peut-être une réponse` : le programme demande sans doute « Enregistrer ? ». Dis-le. Ferme de force seulement si l'utilisateur le demande, car le travail non enregistré sera perdu :
   `... fermer.ps1 fermer firefox -Forcer`

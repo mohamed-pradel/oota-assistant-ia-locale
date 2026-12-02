@@ -67,11 +67,20 @@ function Contient([string]$texteEcrase, [string]$mot) {
     if ($mot.Length -ge 6) { return ($texteEcrase -match ('(^|[^a-z0-9])' + [regex]::Escape($mot.Substring(0, $mot.Length - 2)))) }
     return $false
 }
+# 28/11/2026 (contrôle de généralisation g19) : « mon vieux pc » ne trouvait pas D:\<ancien-PC> (connu comme « ancien PC ») : un mot ne
+# rejoignait jamais son équivalent. Mots équivalents (formes « écrasées ») : l'un vaut l'autre, dans le nom comme dans les dossiers au-dessus.
+$equivalents = @(@('ancien', 'vieu', 'old'), @('telechargement', 'download'), @('image', 'photo', 'picture'), @('bureau', 'desktop'), @('musique', 'music'), @('document', 'doc'), @('video', 'film'))
+function Variantes([string]$m) { $g = @($equivalents | Where-Object { $_ -contains $m } | Select-Object -First 1); if ($g.Count) { @($g[0]) } else { @($m) } }
 function Note([string]$nom, [string]$parents, $mots) {
     if (-not $mots.Count) { return 0 }
-    $n = Ecrase $nom; $p = Ecrase $parents; $s = 0; $dansNom = 0
-    foreach ($m in $mots) { if (Contient $n $m) { $s += 2; $dansNom++ } elseif (Contient $p $m) { $s += 0.7 } }
+    $n = Ecrase $nom; $p = Ecrase $parents; $s = 0; $dansNom = 0; $lettresNom = 0
+    # 02/12/2026 (nuit) : « Factures Plombier 2019 » -> une sauvegarde de jeu « jabal-201912315716 » en tête : seul « 2019 » collait, au
+    # milieu d'un nombre plus long. Un nombre compte seulement entier, et il ne suffit pas seul quand la demande a aussi des mots.
+    $estNombre = { param($w) $w -match '^\d+$' }
+    $contientM = { param($t, $w) if (& $estNombre $w) { $t -match "(?<!\d)$w(?!\d)" } else { Contient $t $w } }
+    foreach ($m in $mots) { $vs = @(Variantes $m); if (@($vs | Where-Object { & $contientM $n $_ }).Count) { $s += 2; $dansNom++; if (-not (& $estNombre $m)) { $lettresNom++ } } elseif (@($vs | Where-Object { & $contientM $p $_ }).Count) { $s += 0.7 } }
     if (-not $dansNom) { return 0 }                                   # au moins un mot dans le NOM lui-même
+    if (-not $lettresNom -and @($mots | Where-Object { -not (& $estNombre $_) }).Count) { return 0 }
     $couverture = $s / (2 * $mots.Count)
     return [math]::Round(10 * $couverture, 2)
 }
@@ -184,7 +193,12 @@ if ($Apprendre) {
 
 # ---------- recherche ----------
 if (-not $Quoi) { Write-Output "Usage : localiser.ps1 -Quoi `"ce que tu cherches`""; exit 1 }
-$mots = @(Mots $Quoi)
+$mots = @(Mots $Quoi); $motsDemandes = $mots   # (-Rapide vide $mots plus bas ; le désapprentissage garde les mots demandés)
+# 28/11/2026 (soir) (plan fiabilité, étape 1, point 2) : « dossier essai-oota sur mon bureau » -> mots « esai, ota, bureau » -> le jeu du
+# serpent. Les mots « écrasés » (sans lettres doublées) servaient aussi à INTERROGER les index : « esai » ne se trouve dans aucun
+# vrai nom (« essai »). Les mots tels qu'écrits servent maintenant aux recherches, et un nom écrit avec des tirets compte en entier.
+$motsBruts = @((Simple $Quoi) -split "[^a-z0-9+#]+" | Where-Object { $_ -and $_.Length -ge 2 -and $_ -notmatch $vides } | Select-Object -Unique)
+$nomsEntiers = @([regex]::Matches((Simple $Quoi), '[a-z0-9]+(?:[-_.][a-z0-9]+)+') | ForEach-Object { $_.Value } | Where-Object { $_ -notmatch '^\d+([.,]\d+)*$' })
 $veutWeb = $Web -or ((Simple $Quoi) -match '\b(site|lien|url|internet|en ligne|web|page web|adresse web|telecharger|telechargement de)\b')
 $veutDossier = (Simple $Quoi) -match '\bdossier|repertoire|projet'
 $veutFichier = (Simple $Quoi) -match '\bfichier|\.\w{2,4}\b|document|photo|image|video|musique|pdf'
@@ -195,6 +209,12 @@ function Ajouter-Resultat([string]$chemin, [string]$type, [double]$note, [string
     # dossiers techniques cachés (.claude, .agents, .vscode…) et copies de sauvegarde : rarement ce que l'utilisateur cherche
     if ($chemin -match '\\\.[^\\]+(\\|$)' -and $Quoi -notmatch '\.\w') { $note -= 1.5 }
     if ($chemin -match '(?i)\\(sauvegardes?|backups?|reconstruction|\.bak)(\\|$)' -and $Quoi -notmatch '(?i)sauvegard|backup|reconstruction') { $note -= 1 }
+    # 28/11/2026 : un dossier ou fichier qui s'appelle EXACTEMENT comme un mot demandé (« heretic ») passe devant ceux qui le contiennent seulement
+    # (un seul mot demandé : avec « projet oOTA », le raccourci « oOTA.lnk » ne couvre qu'un mot sur deux)
+    # (seulement un DOSSIER : « oOTA.lnk » pour « dossier d'oOTA », des « photo.gif » pour « mes photos » prenaient la place du vrai lieu)
+    if ($type -eq 'dossier' -and $mots.Count -eq 1 -and $mots[0] -eq (Ecrase ([IO.Path]::GetFileNameWithoutExtension((Split-Path $chemin -Leaf))))) { $note += 2 }
+    # un nom écrit en entier avec ses tirets (« essai-oota ») désigne CE dossier ou fichier, quel que soit le nombre de mots autour
+    if ($type -ne 'site' -and $nomsEntiers.Count -and (Simple (Split-Path $chemin -Leaf)) -in @($nomsEntiers | ForEach-Object { $_; "$_.lnk" })) { $note += 3 }
     $ex =$resultats | Where-Object { $_.chemin -eq $chemin } | Select-Object -First 1
     if ($ex) { if ($note -gt $ex.note) { $ex.note = $note; $ex.source = $source }; return }
     [void]$resultats.Add([pscustomobject]@{ chemin = $chemin; type = $type; note = $note; source = $source })
@@ -218,9 +238,9 @@ function Retrouver-Deplace([string]$c) {
     return $null
 }
 $lieuxPropres = @(
-    [pscustomobject]@{ nom = "Téléchargements (dossier des téléchargements)"; chemin = $dlWin; type = 'dossier'; mots = @(Mots 'telechargements downloads'); proprietaire = 'utilisateur' },
-    [pscustomobject]@{ nom = "oOTA / projet oOTA / dossier d'oOTA / Assistant oOTA"; chemin = $projet; type = 'dossier'; mots = @(Mots 'oota projet assistant dossier'); proprietaire = 'oota' },
-    [pscustomobject]@{ nom = "fiches d'oOTA (skills, procédures)"; chemin = (Join-Path $env:USERPROFILE '.agents\skills'); type = 'dossier'; mots = @(Mots 'fiches skills procedures oota'); proprietaire = 'oota' }
+    [pscustomobject]@{ nom = "Téléchargements (dossier des téléchargements)"; chemin = $dlWin; type = 'dossier'; mots = @(Mots 'telechargements downloads'); proprietaire = 'utilisateur'; propre = $true },
+    [pscustomobject]@{ nom = "oOTA / projet oOTA / dossier d'oOTA / Assistant oOTA"; chemin = $projet; type = 'dossier'; mots = @(Mots 'oota projet assistant dossier'); proprietaire = 'oota'; propre = $true },
+    [pscustomobject]@{ nom = "fiches d'oOTA (skills, procédures)"; chemin = (Join-Path $env:USERPROFILE '.agents\skills'); type = 'dossier'; mots = @(Mots 'fiches skills procedures oota'); proprietaire = 'oota'; propre = $true }
 )
 $carnetLu = @(Lire-Carnet); $cherche += "carnet des lieux ($($carnetLu.Count))"
 $repares = 0
@@ -235,7 +255,14 @@ foreach ($l in $carnetLu) {
 if ($repares -and -not $env:OOTA_CARNET_LECTURE_SEULE) { try { Ecrire-Carnet $carnetLu } catch {} }
 $carnet = @($carnetLu) + @($lieuxPropres | Where-Object { $c = $_.chemin; -not ($carnetLu | Where-Object { $_.chemin -eq $c }) })
 foreach ($l in $carnet) {
-    $n = Note "$($l.nom) $(@($l.mots) -join ' ') $(Split-Path ([string]$l.chemin) -Leaf)" '' $mots
+    # 28/11/2026 (refonte, étape H) : « dossier heretic » -> « Assistant oOTA », parce que « heretic » avait été APPRIS par ce lieu après
+    # une recherche, et qu'un mot appris valait autant que le vrai nom : le dossier qui s'appelle « heretic » arrivait derrière.
+    # Les mots appris comptent maintenant moins (x 0,8) que le nom et le nom du dossier ou fichier lui-même.
+    $nNom = Note "$($l.nom) $(Split-Path ([string]$l.chemin) -Leaf)" '' $mots
+    $nTout = Note "$($l.nom) $(@($l.mots) -join ' ') $(Split-Path ([string]$l.chemin) -Leaf)" '' $mots
+    $n = if ($nTout -gt $nNom) { [math]::Round($nNom + 0.8 * ($nTout - $nNom), 2) } else { $nNom }
+    # ses propres lieux (son dossier, ses fiches dans .agents) sont sûrs : la pénalité des dossiers cachés ne les concerne pas
+    if ($n -gt 0 -and ($l.propre -or @($lieuxPropres | Where-Object { $_.chemin -eq $l.chemin }).Count)) { $n += 1.5 }
     if ($n -le 0) { continue }
     if ($l.type -ne 'site' -and -not (Test-Path -LiteralPath $l.chemin)) { continue }   # supprimé (et pas retrouvé ailleurs) : ignoré
     Ajouter-Resultat $l.chemin $l.type ($n + 1.5) 'carnet'                            # déjà trouvé une fois = bonus
@@ -255,12 +282,32 @@ foreach ($l in $carnet) {
 $carnetSur = $Rapide -and @($resultats | Where-Object { $_.source -eq 'carnet' -and $_.note -ge 11.5 }).Count
 if ($carnetSur) { $cherche += '(lieu sûr dans le carnet : recherche arrêtée là)'; $mots = @() }
 
+# 1 bis. 28/11/2026 (soir) : ce qui est DIRECTEMENT dans les dossiers courants (Bureau, Documents, Téléchargements, Images, Vidéos, Musique),
+# lu sur le disque (< 1 s) : un dossier créé il y a une minute n'est encore ni dans l'index de Windows ni dans l'index du disque (refait
+# une fois par jour). (OOTA_LIEUX_PROCHES : autres dossiers, séparés par « ; », pour les tests)
+if ($mots.Count) {
+    $proches = if ($env:OOTA_LIEUX_PROCHES) { @($env:OOTA_LIEUX_PROCHES -split ';' | Where-Object { $_ }) } else {
+        @('Desktop', 'MyDocuments', 'MyPictures', 'MyVideos', 'MyMusic' | ForEach-Object { [Environment]::GetFolderPath($_) }) + @($dlWin) }
+    $vus = 0
+    foreach ($d in @($proches | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique)) {
+        foreach ($e in @(Get-ChildItem -LiteralPath $d -Force -ErrorAction SilentlyContinue | Select-Object -First 500)) {
+            $vus++
+            $n = Note $e.Name $d $mots
+            if ($n -le 0) { continue }
+            $t = if ($e.PSIsContainer) { 'dossier' } else { 'fichier' }
+            if ($veutDossier -and $t -eq 'dossier') { $n += 1 } ; if ($veutFichier -and $t -eq 'fichier') { $n += 0.5 }
+            Ajouter-Resultat $e.FullName $t $n 'dossiers courants'
+        }
+    }
+    $cherche += "dossiers courants ($vus éléments)"
+}
+
 # 2. index de recherche Windows (fichiers et dossiers indexés : Bureau, Documents, Téléchargements… ; < 1 s)
 if ($mots.Count) {
     try {
         $cx = New-Object -ComObject ADODB.Connection
         $cx.Open("Provider=Search.CollatorDSO;Extended Properties='Application=Windows';")
-        $conds = @($mots | Where-Object { $_.Length -ge 3 } | ForEach-Object { $p = if ($_.Length -ge 6) { $_.Substring(0, $_.Length - 2) } else { $_ }; "System.ItemName LIKE '%$($p -replace "[^a-z0-9]", '')%'" })
+        $conds = @(@($mots) + @($motsBruts) | Where-Object { $_.Length -ge 3 } | ForEach-Object { $p = if ($_.Length -ge 6) { $_.Substring(0, $_.Length - 2) } else { $_ }; "System.ItemName LIKE '%$($p -replace "[^a-z0-9]", '')%'" } | Select-Object -Unique)
         if ($conds.Count) {
             $rs = $cx.Execute("SELECT TOP 300 System.ItemUrl FROM SYSTEMINDEX WHERE (" + ($conds -join ' OR ') + ") AND System.ItemUrl LIKE 'file:%'")
             $k = 0
@@ -291,7 +338,8 @@ if ($mots.Count) {
     }
     # tri rapide : la ligne doit contenir le début (3 lettres, accents tolérés) d'un des mots, puis la note complète sur les meilleures
     $accents = @{ a = '[aàâä]'; e = '[eéèêë]'; i = '[iîï]'; o = '[oôö]'; u = '[uùûü]'; c = '[cç]' }
-    $motifs = @($mots | ForEach-Object { -join ($_.Substring(0, [math]::Min(4, $_.Length)).ToCharArray() | ForEach-Object { $k = [string]$_; if ($accents.ContainsKey($k)) { $accents[$k] } else { [regex]::Escape($k) } }) } | Select-Object -Unique)
+    # (chaque lettre peut être doublée dans le vrai nom : « esai » doit trouver « essai »)
+    $motifs = @($mots | ForEach-Object { -join ($_.Substring(0, [math]::Min(4, $_.Length)).ToCharArray() | ForEach-Object { $k = [string]$_; if ($accents.ContainsKey($k)) { $accents[$k] + '+' } elseif ($k -match '\p{L}') { [regex]::Escape($k) + '+' } else { [regex]::Escape($k) } }) } | Select-Object -Unique)
     $re = New-Object regex ('(?i)(' + ($motifs -join '|') + ')[^\\]*$'), 'Compiled'   # dans le NOM (dernier élément du chemin)
     $cand = New-Object Collections.Generic.List[string]
     try { foreach ($ligne in [IO.File]::ReadLines($fichierIndex, [Text.Encoding]::UTF8)) { if ($re.IsMatch($ligne)) { $cand.Add($ligne) } } } catch {}
@@ -312,12 +360,16 @@ if ($mots.Count) {
 # 4. carte du PC : programmes, raccourcis, pages de Paramètres
 if ($mots.Count) {
     try {
-        $sortie = @(& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'trouver-sur-pc.ps1') -Quoi $Quoi -Max 3 2>$null)
+        # 02/12/2026 (nuit, en vrai) : « ouvre le dossier Factures Plombier 2019 » (qui n'existe pas) -> le dossier Temp ouvert, appelé
+        # « le programme » : la phrase entière partait à la carte, et le mot « dossier » (le GENRE de la chose, pas son nom) collait à
+        # toutes ses entrées « DOSSIER ». La carte reçoit seulement les mots du nom (sans dossier, fichier, mon…), et le type vient de la ligne.
+        $sortie = @(& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'trouver-sur-pc.ps1') -Quoi ($motsBruts -join ' ') -Max 3 2>$null)
         foreach ($l in $sortie) {
             if ($l -match '^\[([\d.,]+)\] - (\S+) (.+)$') {
-                $n = [double]($Matches[1] -replace ',', '.'); $ligne = $Matches[3]
+                $n = [double]($Matches[1] -replace ',', '.'); $genre = $Matches[2]; $ligne = $Matches[3]
                 $cible = if ($ligne -match 'lancer : Start-Process (?:explorer\.exe )?"([^"]+)"') { $Matches[1] } else { $null }
-                if ($cible -and $n -ge 2) { Ajouter-Resultat $cible 'programme' ([math]::Min(9, $n * 2)) 'carte du PC' }
+                $typeC = if ($genre -match '(?i)^DOSSIER') { 'dossier' } elseif ($genre -match '(?i)^PARAM') { 'réglage' } else { 'programme' }
+                if ($cible -and $n -ge 2) { Ajouter-Resultat $cible $typeC ([math]::Min(9, $n * 2)) 'carte du PC' }
             }
         }
         $cherche += 'carte du PC'
@@ -375,14 +427,40 @@ $top | Select-Object -Skip 1 | ForEach-Object { Write-Output ("  [{0}] {1}  ({2}
 # (13/11 : un site demandé = le 1er résultat Internet est retenu. Le résultat dit TOUJOURS clairement retenu ou non :
 #  oOTA avait affirmé « j'ai retenu ces liens » alors que rien n'était enregistré.)
 $net = $mots.Count -ge 2 -or $top.Count -eq 1 -or ($top[0].note - $top[1].note) -ge 1.5 -or ($veutWeb -and $top[0].type -eq 'site')
-if ($top[0].source -eq 'carnet') { [void](Ajouter-Lieu $top[0].chemin '' 'carnet' $mots); Write-Output "(déjà dans le carnet des lieux)" }
+# 28/11/2026 : retenir ne renforce plus une erreur. (1) Un mot qui est le NOM exact d'un autre résultat n'est pas appris par celui-ci
+# (« heretic » ne s'attache plus à « Assistant oOTA » quand un dossier « heretic » existe). (2) Quand le gagnant s'appelle exactement
+# comme un mot demandé, les autres lieux du carnet qui avaient seulement APPRIS ce mot (pas dans leur nom) le perdent : oOTA désapprend.
+$nomsAutres = @($resultats | Where-Object { $_.chemin -ne $top[0].chemin -and $_.type -ne 'site' } | ForEach-Object { Ecrase ([IO.Path]::GetFileNameWithoutExtension((Split-Path $_.chemin -Leaf))) })
+$motsSurs = @($mots | Where-Object { $nomsAutres -notcontains $_ })
+$motsExacts = @($motsDemandes | Where-Object { $top[0].type -ne 'site' -and $_ -eq (Ecrase ([IO.Path]::GetFileNameWithoutExtension((Split-Path $top[0].chemin -Leaf)))) })
+if ($motsExacts.Count -and -not $SansRetenir -and -not $env:OOTA_CARNET_LECTURE_SEULE) {
+    $lieuxC = @(Lire-Carnet); $corriges = @()
+    foreach ($l in $lieuxC) {
+        if ($l.chemin -eq $top[0].chemin) { continue }
+        $nomL = Ecrase "$($l.nom) $(Split-Path ([string]$l.chemin) -Leaf)"
+        $garde = @(@($l.mots) | Where-Object { $motsExacts -notcontains $_ -or (Contient $nomL $_) })
+        if ($garde.Count -ne @($l.mots).Count) { $l.mots = $garde; $corriges += [string]$l.chemin }
+    }
+    if ($corriges.Count) { Ecrire-Carnet $lieuxC; Write-Output "(carnet corrigé : « $($motsExacts -join ', ') » retiré de $($corriges.Count) lieu(x) qui ne s'appellent pas comme ça)" }
+}
+if ($top[0].source -eq 'carnet') { if (-not $SansRetenir -and $motsSurs.Count) { [void](Ajouter-Lieu $top[0].chemin '' 'carnet' $motsSurs) }; Write-Output "(déjà dans le carnet des lieux)" }
 elseif (-not $SansRetenir -and $net -and $top[0].note -ge 7) {
-    $r = Ajouter-Lieu $top[0].chemin '' "trouvé par localiser ($($top[0].source))" $mots
+    $r = Ajouter-Lieu $top[0].chemin '' "trouvé par localiser ($($top[0].source))" $motsSurs
     if ($r) { Write-Output "(RETENU dans le carnet des lieux : $($top[0].chemin))" } else { Write-Output "(PAS retenu dans le carnet. Ne dis pas que tu l'as retenu.)" }
 } else { Write-Output "(PAS retenu dans le carnet : résultat pas assez sûr. Ne dis pas que tu l'as retenu.)" }
 # -Ouvrir : dossier -> Explorateur, site -> navigateur, document -> son programme. Jamais un exécutable ou un script.
 if ($Ouvrir) {
     $b = $top[0]
+    # 02/12/2026 (nuit, en vrai) : « ouvre le dossier Factures Plombier 2019 » (qui n'existe pas) ouvrait le meilleur résultat, même
+    # faible (le dossier Temp, puis un PDF « facture_2667198 ») : ouvrir, c'est affirmer « c'est lui ». On n'ouvre que ce qui porte la
+    # plupart des mots du nom (note 6 ou plus) et qui est du genre demandé ; sinon c'est un constat : introuvable, avec la piste.
+    $genreOk = -not (($veutDossier -and $b.type -notin 'dossier', 'site') -or ($veutFichier -and -not $veutDossier -and $b.type -eq 'dossier'))
+    if ($b.type -ne 'site' -and ($b.note -lt 6 -or -not $genreOk)) {
+        $genre = if ($veutDossier) { 'dossier' } elseif ($veutFichier) { 'fichier' } else { 'chemin' }
+        $nomQ = ($Quoi -replace '(?i)^\s*(le |la |les |l''|mon |ma |mes )?(dossiers?|fichiers?|r[eé]pertoires?)\s+', '').Trim()
+        Write-Output "ÉCHEC : $genre « $nomQ » introuvable (rien ne porte ce nom ; piste la plus proche, PAS ouverte : $($b.chemin))"
+        exit 1
+    }
     try {
         if ($b.type -eq 'site') { Start-Process $b.chemin }
         elseif ($b.type -eq 'dossier') { Start-Process explorer.exe -ArgumentList "`"$($b.chemin)`"" }

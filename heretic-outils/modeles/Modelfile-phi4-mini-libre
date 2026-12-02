@@ -1,0 +1,12 @@
+FROM ./phi4-mini-libre-Q4_K_M.gguf
+TEMPLATE """{{- if .System }}<|system|>{{ .System }}<|end|>{{ end }}
+{{- range $i, $_ := .Messages }}
+{{- $last := eq (len (slice $.Messages $i)) 1 }}
+{{- if ne .Role "system" }}<|{{ .Role }}|>{{ .Content }}<|end|>{{ end }}
+{{- if and $last (ne .Role "assistant") }}<|assistant|>{{ end }}
+{{- end }}"""
+PARAMETER stop "<|end|>"
+PARAMETER stop "<|user|>"
+PARAMETER stop "<|assistant|>"
+PARAMETER stop "<|system|>"
+PARAMETER num_ctx 8192

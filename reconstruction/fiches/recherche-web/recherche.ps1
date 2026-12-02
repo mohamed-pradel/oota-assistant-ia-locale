@@ -2,7 +2,8 @@
 # Usage :
 #   recherche.ps1 -Requete "météo Lyon"          -> 5 résultats (titre, lien, résumé)
 #   recherche.ps1 -Url "https://exemple.com"       -> texte de la page (8000 caractères max)
-param([string]$Requete, [string]$Url, [int]$Max = 5, [int]$Taille = 8000)
+#   recherche.ps1 -Url "https://exemple.com" -Titres -> en plus, les intertitres (h2/h3) à la fin : la liste d'un article « top 10 »
+param([string]$Requete, [string]$Url, [int]$Max = 5, [int]$Taille = 8000, [switch]$Titres)
 
 $ErrorActionPreference = 'Stop'
 $tmp = Join-Path $env:TEMP ("web_" + [guid]::NewGuid().ToString('N') + ".html")
@@ -80,5 +81,9 @@ elseif ($Url) {
     $texte = Clean $html
     "Page : $Url ($($texte.Length) caractères)"
     if ($texte.Length -gt $Taille) { $texte.Substring(0, $Taille) + "`n[... tronqué, relance avec -Taille 20000 pour plus]" } else { $texte }
+    if ($Titres) {
+        $t = @([regex]::Matches($html, '(?is)<h[23]\b[^>]*>(.*?)</h[23]>') | ForEach-Object { ((Clean $_.Groups[1].Value) -replace '\s+', ' ').Trim() } | Where-Object { $_.Length -ge 2 -and $_.Length -le 200 } | Select-Object -Unique)
+        if ($t.Count) { "`nINTERTITRES DE LA PAGE :"; $t }
+    }
 }
 else { "Usage : -Requete ""texte""  ou  -Url ""https://...""" }
