@@ -7,7 +7,7 @@ param([int]$Combien = 1, [string]$Fichier = '')
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 $racine = Split-Path $PSScriptRoot
 . (Join-Path $racine 'modules\dossier.ps1')
-if (-not $Fichier) { $Fichier = Join-Path $racine 'amelioration\donnees\parcours.jsonl' }
+if (-not $Fichier) { $Fichier = Join-Path $racine 'donnees\parcours.jsonl' }
 $ds = @(Lire-Derniers-Dossiers $Fichier ([math]::Max(1, $Combien)))
 if (-not $ds.Count) { Write-Output "AUCUNE DEMANDE NOTÉE : le dossier des demandes ($Fichier) est vide ou absent."; exit 0 }
 foreach ($d in $ds) { Write-Output (Detail-Qui $d); Write-Output '' }

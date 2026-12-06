@@ -146,3 +146,25 @@ Describe 'Fiches de Claude cachées à Goose (problème n°123, 20/11/2026)' {
         } finally { Set-Location $avant }
     }
 }
+
+# 05/12/2026 (restructuration) : les deux journaux écrits par oOTA en marche vivent dans donnees\ à la racine,
+# l'outillage de mesure dans amelioration\. Ce test empêche qu'un script vivant se remette à les chercher à l'ancien endroit
+# (le dossier « amelioration » mélangeait données vivantes, outils et historique : on ne voyait plus ce qu'était le projet).
+Describe 'Rangement : les journaux vivants d''oOTA sont dans donnees\' {
+    It 'assistant.ps1 écrit parcours et réponses dans donnees\' {
+        $t = [IO.File]::ReadAllText((Join-Path $projet 'assistant.ps1'), [Text.Encoding]::UTF8)
+        $t | Should Match ([regex]::Escape("Join-Path `$dossier 'donnees\parcours.jsonl'"))
+        $t | Should Match ([regex]::Escape("Join-Path `$dossier 'donnees\oota-reponses.jsonl'"))
+    }
+    It 'aucun script vivant ne cite l''ancien chemin amelioration\donnees\(parcours|oota-reponses)' {
+        $scripts = @(Get-ChildItem $projet -Recurse -File -Include *.ps1, *.py | Where-Object { $_.FullName -notmatch '\\(sauvegardes|reconstruction|tests)\\' })
+        $fautifs = @($scripts | Select-String -Pattern "amelioration\\+donnees\\+(parcours|oota-reponses)|\(ICI, 'donnees', 'parcours" | ForEach-Object { "$($_.Filename):$($_.LineNumber)" })
+        ($fautifs -join ', ') | Should Be ''
+    }
+    # 05/12 : l'archivage des rapports de novembre avait emporté banc-specialistes-*-cles.json, que banc-juge-reponses.ps1 déduit
+    # du nom du fichier « -aveugle » (jamais cité tel quel, donc vu comme « non cité »). Une notation à l'aveugle garde ses clés.
+    It 'chaque rapport « -aveugle.json » gardé a son fichier de clés à côté' {
+        $orphelins = @(Get-ChildItem (Join-Path $projet 'amelioration\rapports') -Filter '*-aveugle.json' | Where-Object { -not (Test-Path -LiteralPath ($_.FullName -replace '-aveugle\.json$', '-cles.json')) } | ForEach-Object Name)
+        ($orphelins -join ', ') | Should Be ''
+    }
+}

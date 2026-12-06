@@ -15,7 +15,7 @@ param([int]$Max = 30, [string]$Accepter = '', [switch]$Refaire)
 $ErrorActionPreference = 'Continue'
 $ici = $PSScriptRoot; $projet = Split-Path $ici
 $fRef = Join-Path $ici 'donnees\reference-decisions.json'
-$fParcours = Join-Path $ici 'donnees\parcours.jsonl'
+$fParcours = Join-Path (Split-Path $ici) 'donnees\parcours.jsonl'
 $rapports = Join-Path $ici 'rapports'; New-Item -ItemType Directory -Force $rapports | Out-Null
 $jour = Get-Date -Format 'yyyyMMdd'
 $utf8 = New-Object Text.UTF8Encoding $true

@@ -360,11 +360,13 @@ Describe 'Question-Autonome (réponse du modèle imposée)' {
 }
 
 Describe 'Accord à une question d''oOTA (Reponse-Acceptee)' {
-    It '« oui » après « je lance l''installation ? » devient la demande d''avant, à faire' {
+    It '« oui » après « je lance l''installation ? » fait la proposition d''oOTA (passe coordination 04/12)' {
+        # 04/12/2026 : quand oOTA propose elle-même l'action dans sa question (« je lance l'installation ? »), un « oui » fait
+        # CETTE proposition, pas la reconstruction de la demande d'avant. Le résultat installe VLC de la même façon (Goose a tout le fil).
         $historique = Nouvel-Historique @(@('user', 'tu serais capable d''installer VLC ?'), @('assistant', 'Oui, il faut winget, il est là. Je lance l''installation ?'))
         $r = Reponse-Acceptee 'oui'
-        $r | Should Match 'installer VLC'
-        $r | Should Match 'fais-le maintenant'
+        $r | Should Match 'lance l''installation'
+        $r | Should Match 'fais exactement ce que tu avais proposé'
     }
     It '20/11 : « vasy explique moi » choisit dans la proposition d''oOTA (pas une explication du mot « vas-y »)' {
         $historique = Nouvel-Historique @(@('user', 'tu penses pouvoir refaire le jeu du serpent ?'), @('assistant', 'Bien sûr ! Tu veux que je commence par le code ou tu préfères que je t''explique comment ça fonctionne d''abord ?'))

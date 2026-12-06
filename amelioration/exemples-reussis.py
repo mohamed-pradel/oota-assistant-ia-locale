@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Exemples tirés des RÉUSSITES d'oOTA, pour ré-entraîner le petit modèle plus tard (idée « ré-entraîner sur ses réussites », 17/11/2026).
 
-Source : amelioration\\donnees\\parcours.jsonl (idée n°17), sans le banc d'essai. Une demande est une réussite quand :
+Source : donnees\\parcours.jsonl (idée n°17), sans le banc d'essai. Une demande est une réussite quand :
   - un outil sûr a été lancé et a réussi, avec les paramètres choisis par le modèle ;
   - aucun incident sur le chemin (outil en échec, juge qui refuse, relance) ;
   - la demande suivante de l'utilisateur, dans les 10 minutes, n'est pas un reproche (« non », « c'est faux », « pas ça »…).
@@ -17,7 +17,7 @@ Rien n'est envoyé nulle part ; le fichier reste dans « donnees » (exclu de la
 import collections, datetime, json, os, re, sys
 
 ICI = os.path.dirname(os.path.abspath(__file__))
-PARCOURS = os.path.join(ICI, 'donnees', 'parcours.jsonl')
+PARCOURS = os.path.join(os.path.dirname(ICI), 'donnees', 'parcours.jsonl')  # journal d'oOTA en marche (racine, 05/12)
 SORTIE = os.path.join(ICI, 'donnees', 'exemples-reussis.jsonl')
 OUTILS = os.path.join(os.path.dirname(ICI), 'outils.json')
 REPROCHE = re.compile(r"^\W*(non\b|pas (ça|ca|celui)|c.est (faux|pas (ça|ca|bon))|tu (t.es|tes) tromp|n.importe quoi|ça marche pas|ca marche pas|t.as rien fait|tu n.as rien fait)", re.I)

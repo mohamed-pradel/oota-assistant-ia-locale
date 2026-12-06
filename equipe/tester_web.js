@@ -275,6 +275,25 @@ if (syntaxeOk) {
     // 20/11/2026 (serpent v3, 4 corrections sans progrès) : le message ne parlait que des murs ; la vraie cause était un serpent immobile
     // (direction 0,0) dont la tête « suivante » est à la même place que la tête : « se mord » au 1er tour. On donne les DEUX causes.
     if (alertes.length + rechargements > avantClic) graves.push("juste après « Commencer », sans toucher aux flèches, la partie se termine en quelques tours (" + (alertes[alertes.length - 1] || "rechargement").slice(0, 60) + "). Deux causes possibles : 1) le serpent est immobile (direction 0,0) : sa nouvelle tête est à la MÊME place que l'ancienne, et le test « se mord-il ? » la trouve dans le corps → la boucle ne doit rien faire (ni bouger, ni tester les collisions) tant que la direction vaut 0,0 ; 2) il part déjà vers un mur trop proche");
+    // 02/12/2026 (nuit, essai en vrai) : un minuteur « 5 min » avec un bouton « Démarrer » arrivait à 00:00, puis recliquer ne
+    // repartait pas (ex. « if (tid) return » alors que tid garde l'id d'une minuterie déjà finie). Le testeur ne rejouait jamais un
+    // minuteur, faute de clavier : les parties rejouées (étape 7) n'ont lieu que pour un jeu aux flèches. Pour une page à bouton de
+    // départ, avec une minuterie et un affichage de temps (MM:SS), SANS clavier : on la laisse aller jusqu'au bout, puis on reclique.
+    const aDesTouchesClic = !!(ecouteurs.keydown || ecouteurs.keyup || ecouteurs.keypress);
+    const estMinuteur = !aDesTouchesClic && /\b\d{1,2}\s*:\s*\d{2}\b/.test(texte) && /\b(setInterval|setTimeout|requestAnimationFrame)\s*\(/.test(code);
+    if (estMinuteur) {
+      const debut = changements;
+      let fini = false;   // le compte à rebours s'arrête tout seul = l'écran ne change plus (un chrono qui monte sans fin n'est pas concerné)
+      for (let i = 0; i < 60 && !fini; i++) { const av = changements; faireTourner(20); if (changements === av) fini = true; }
+      if (fini && changements > debut) {   // il a bien tourné puis s'est arrêté : on reclique « Démarrer »
+        const apresFin = changements;
+        for (const c of clics) executer(() => vm.runInContext(c, contexte, { timeout: 2000 }), "2e clic sur « Démarrer »");
+        for (const f of ecouteurs.click || []) executer(() => f({ preventDefault() {}, target: element("bouton") }), "2e clic sur « Démarrer »");
+        faireTourner(20);
+        if (changements === apresFin)
+          graves.push("après la fin du compte à rebours, recliquer sur « Démarrer » ne relance rien (l'affichage ne bouge plus) : le bouton doit remettre le temps de départ et redémarrer. Souvent « if (minuterie) return » bloque, car la variable garde l'id d'une minuterie déjà terminée (clearInterval ne la remet pas à null). Remets-la à null à la fin, et au clic repars du temps de départ.");
+      }
+    }
   }
   // 7. Parties rejouées à neuf (nuit du 13/11, essai 3 d'oOTA : la page passait le test, mais les vies ne baissaient jamais,
   // la flèche après « Game Over » relançait le serpent contre le même mur, et Espace deux fois avant de jouer = Game Over)

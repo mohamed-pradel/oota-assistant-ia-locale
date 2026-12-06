@@ -141,7 +141,7 @@ if ($politique -in 'AllSigned', 'Restricted') { Bloquer "les scripts PowerShell 
 if ($env:USERPROFILE -match '[^\x20-\x7E]') { Attention "le dossier du compte Windows contient des accents ($env:USERPROFILE) : installation jamais testée dans ce cas" }
 
 # Données locales (absentes du dépôt) : dossiers vides
-foreach ($d in 'amelioration\donnees\conversations', 'amelioration\rapports', 'equipe\journaux', 'equipe\memoire', 'connaissances', 'conseil_logs') {
+foreach ($d in 'donnees', 'amelioration\donnees\conversations','amelioration\rapports', 'equipe\journaux', 'equipe\memoire', 'connaissances', 'conseil_logs') {
     if (-not (Test-Path (Join-Path $projet $d))) { Faire "création du dossier $d" { New-Item -ItemType Directory -Force (Join-Path $projet $d) | Out-Null } }
 }
 Faire 'débloquer les scripts téléchargés (Unblock-File)' { Get-ChildItem $projet -Recurse -File | Unblock-File }

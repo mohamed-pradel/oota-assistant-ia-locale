@@ -7,8 +7,8 @@
 # Une copie du journal est gardée avant (parcours.jsonl.avant-marquage-<date>). Relancer ne change rien de plus (idempotent).
 param([switch]$Essai)   # -Essai : compte seulement, n'écrit rien
 $projet = Split-Path $PSScriptRoot
-$fichier = Join-Path $projet 'amelioration\donnees\parcours.jsonl'
-$reponses = Join-Path $projet 'amelioration\donnees\oota-reponses.jsonl'
+$fichier = Join-Path $projet 'donnees\parcours.jsonl'
+$reponses = Join-Path $projet 'donnees\oota-reponses.jsonl'
 function Norm([string]$t) { ($t.ToLower() -replace '\s+', ' ').Trim() }
 # une fenêtre d'essai encore ouverte tient sa transcription : lecture en partage
 function Lire-Partage([string]$f) { $fs = [IO.File]::Open($f, 'Open', 'Read', 'ReadWrite'); try { (New-Object IO.StreamReader($fs, [Text.Encoding]::UTF8)).ReadToEnd() } finally { $fs.Dispose() } }

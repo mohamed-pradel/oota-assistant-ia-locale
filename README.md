@@ -11,6 +11,10 @@ Elle lit aussi le texte des images et des PDF scannés (reconnaissance de texte 
 toute seule une régression.
 Tout ce qu'elle fait sur le PC est vérifié, et rien de ce qui existait ne se supprime sans permission.
 
+> ⚠️ **oOTA n'est pas un logiciel parfait.** C'est un projet personnel, en construction : il reste des
+> bugs, des limites et des choses à améliorer. **Toute amélioration est la bienvenue** — idée, correction,
+> test, documentation. N'hésitez pas à ouvrir une *issue* ou une *pull request* (voir [Contribuer](#contribuer)).
+
 **Des IA plus libres** : quand ils sont installés, oOTA utilise des modèles passés par
 [Heretic](https://github.com/p-e-w/heretic), un outil qui retire les refus d'un modèle en le changeant le moins possible.
 Le 4B refuse ainsi 3 % des demandes du test au lieu de 99 %. Le 8B (`qwen3-8b-libre`, réponses courantes et recherches sur
@@ -73,7 +77,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\installer.ps1          # i
 | `experts.json`, `outils.json` | experts et outils sûrs qu'oOTA lance elle-même |
 | `oota_identite.md` | identité et règles d'oOTA |
 | `equipe/` | outils de vérification et mémoire : bac à sable du code Python, testeur de pages web, mémoire du profil |
-| `amelioration/` | banc d'essai, juge, journal des échecs, sauvegarde |
+| `amelioration/` | outils de mesure (ne tournent pas dans oOTA) : bancs, bilan du soir, rejeu de nuit, journal des échecs, sauvegarde |
+| `donnees/` | (local, pas sur GitHub) les deux journaux qu'oOTA écrit en marche : `parcours.jsonl` et `oota-reponses.jsonl` |
 | `outils/` | carte de la machine, recherche sur le PC, permissions, corbeille, auto-évolution |
 | `tests/` | tests de non-régression (~1 400 tests sans IA, dont un faux Goose qui rejoue des sessions ; `tests\lancer-tests.ps1`) |
 | `heretic-outils/` | scripts pour fabriquer les modèles libres avec Heretic (lancement de nuit, choix du meilleur essai, conversion pour Ollama) et leurs Modelfiles |
@@ -90,3 +95,22 @@ mémoire, conversations, rapports, carte de la machine, profil utilisateur, sauv
 
 Cette copie est anonymisée : dans les chemins, `<utilisateur>` remplace le nom du compte Windows
 (par exemple `C:\Users\<utilisateur>\.ollama`). L'installation le remplace toute seule par le bon chemin.
+
+## Licence
+
+oOTA est un logiciel libre sous **GNU General Public License v3.0** (voir le fichier [LICENSE](LICENSE)).
+Vous pouvez l'utiliser, l'étudier, le modifier et le redistribuer. En contrepartie, toute version
+modifiée que vous distribuez doit elle aussi rester libre sous la même licence (GPLv3) : les
+améliorations profitent à tout le monde.
+
+## Contribuer
+
+Les améliorations sont bienvenues.
+
+- **Une idée, un bug, une question ?** Ouvrez une *issue* sur GitHub (onglet « Issues »).
+- **Une amélioration de code ?** *Forkez* le dépôt, créez une branche, puis ouvrez une *pull request* :
+  elle sera relue avant d'être intégrée. Rien n'est fusionné sans relecture.
+- Avant de proposer du code, lancez les tests de non-régression : `tests\lancer-tests.ps1` doit afficher
+  « TOUT PASSE » (environ 2 minutes, sans IA).
+- Gardez le projet exempt de données personnelles : aucun chemin de compte réel, nom, e-mail ou clé
+  dans une contribution.

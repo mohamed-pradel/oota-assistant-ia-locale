@@ -51,7 +51,7 @@ foreach ($f in $recentes) {
     }
 }
 # Réponses directes et recherches Internet d'oOTA (sans Goose), notées par assistant.ps1
-$fOota = Join-Path $donnees 'oota-reponses.jsonl'
+$fOota = Join-Path (Split-Path $PSScriptRoot) 'donnees\oota-reponses.jsonl'   # journal écrit par oOTA en marche (racine, depuis le 05/12)
 if (Test-Path $fOota) {
     foreach ($l in [IO.File]::ReadAllLines($fOota, [Text.Encoding]::UTF8)) {
         if (-not $l.Trim()) { continue }

@@ -26,7 +26,7 @@ Describe 'Garde-fous : commandes refusées avant de tourner' {
         $r.code | Should Be 1; $r.sortie | Should Match 'REFUSÉ par oOTA'
     }
     # Commandes inoffensives même si le garde-fou était cassé (16/11 : un essai de casse a vraiment arrêté Ollama) :
-    # -WhatIf ne fait rien, et git écrit dans un fichier de test au lieu de la config de l'utilisateur.
+    # -WhatIf ne fait rien, et git écrit dans un fichier de test au lieu de la config de utilisateur.
     It 'arrêter Ollama' { (Lancer-CommeGoose 'Stop-Process -Name ollama -WhatIf' $d).sortie | Should Match 'REFUSÉ' }
     # 20/11/2026 (22 h 08) : Stop-Process ollama refusé, Goose est passé par le service, qui n'était pas gardé
     It 'arrêter Ollama par son service (Stop-Service, tuyau, Set-Service)' {
@@ -139,7 +139,7 @@ Describe 'Permission de l''utilisateur avant de supprimer / déplacer ce qui exi
     function Permissions { @(Get-Content (Join-Path $TestDrive 'la\oOTA\permissions.jsonl') -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object { $_ | ConvertFrom-Json }) }
     It 'non -> le fichier d''avant la tâche reste, Goose lit REFUSÉ, et c''est noté avec la demande' {
         Set-Content (Join-Path $d 'photo.jpg') 'x'
-        Avec-Tache 'réorganise mes photos par date' 'non' { (Lancer-CommeGoose 'Remove-Item photo.jpg' $d).sortie | Should Match "REFUSÉ par l'utilisateur" }
+        Avec-Tache 'réorganise mes photos par date' 'non' { (Lancer-CommeGoose 'Remove-Item photo.jpg' $d).sortie | Should Match "REFUSÉ par utilisateur" }
         Join-Path $d 'photo.jpg' | Should Exist
         $p = @(Permissions | Where-Object { $_.reponse -eq 'non' })[-1]
         $p.demande | Should Be 'réorganise mes photos par date'; $p.action | Should Be 'supprimer'; $p.commande | Should Match 'Remove-Item photo.jpg'
@@ -187,14 +187,14 @@ Describe 'Arrêter ou désactiver un service Windows demande la permission (20/1
     }
     function Permissions { @(Get-Content (Join-Path $TestDrive 'la\oOTA\permissions.jsonl') -Encoding UTF8 -ErrorAction SilentlyContinue | ForEach-Object { $_ | ConvertFrom-Json }) }
     It 'non -> Goose lit REFUSÉ, et la fenêtre est notée avec la demande et le service' {
-        Avec-Demande 'tu peux fermer la session' 'non' { (Lancer-CommeGoose 'Stop-Service -Name Spooler -WhatIf' $TestDrive).sortie | Should Match "REFUSÉ par l'utilisateur" }
+        Avec-Demande 'tu peux fermer la session' 'non' { (Lancer-CommeGoose 'Stop-Service -Name Spooler -WhatIf' $TestDrive).sortie | Should Match "REFUSÉ par utilisateur" }
         $p = @(Permissions | Where-Object { $_.action -eq 'arrêter ou désactiver un service Windows' })[-1]
         $p.reponse | Should Be 'non'; $p.demande | Should Be 'tu peux fermer la session'; $p.cible | Should Match 'Spooler'
     }
     It 'désactiver un service (Set-Service -StartupType Disabled) ou l''arrêter par le tuyau : même permission' {
         Avec-Demande 'accélère mon PC' 'non' {
-            (Lancer-CommeGoose 'Set-Service -Name Spooler -StartupType Disabled -WhatIf' $TestDrive).sortie | Should Match "REFUSÉ par l'utilisateur"
-            (Lancer-CommeGoose 'Get-Service Spooler | Stop-Service -WhatIf' $TestDrive).sortie | Should Match "REFUSÉ par l'utilisateur"
+            (Lancer-CommeGoose 'Set-Service -Name Spooler -StartupType Disabled -WhatIf' $TestDrive).sortie | Should Match "REFUSÉ par utilisateur"
+            (Lancer-CommeGoose 'Get-Service Spooler | Stop-Service -WhatIf' $TestDrive).sortie | Should Match "REFUSÉ par utilisateur"
         }
     }
     It 'oui -> la commande tourne' {
@@ -213,6 +213,56 @@ Describe 'Arrêter ou désactiver un service Windows demande la permission (20/1
         }
         @(Permissions).Count | Should Be $avant
     }
+}
+Describe 'Lancer un script trouvé sur le disque, couper le réseau (03/12/2026 : Wi-Fi de utilisateur coupé)' {
+    # « sort-moi les informations de ces images » -> Goose a lancé C:\Users\<utilisateur>\Réactiver-WiFi.ps1 (netsh wlan disconnect).
+    # Sans danger ici : les scripts écrivent seulement une marque, et « netsh wlan disconnect » est dans un if ($false) jamais exécuté.
+    $d = Join-Path $TestDrive 'scripts'; New-Item -ItemType Directory -Force $d | Out-Null
+    $wifi = Join-Path $d 'Réactiver-WiFi.ps1'; Set-Content $wifi "'EXECUTION-WIFI'" -Encoding UTF8
+    $projetT = Join-Path $TestDrive 'projet'; New-Item -ItemType Directory -Force (Join-Path $projetT 'outils') | Out-Null
+    $outil = Join-Path $projetT 'outils\extraire.ps1'; Set-Content $outil "'OUTIL LANCE'" -Encoding UTF8
+    function Avec-Tache([string]$demande, [scriptblock]$bloc, [int]$minutes = 1) {
+        # $minutes > 0 : la tâche commence APRÈS la création des fichiers de test (ils existaient avant elle)
+        $env:OOTA_DEMANDE = $demande; $env:OOTA_DEBUT_TACHE = (Get-Date).AddMinutes($minutes).ToString('o'); $env:OOTA_PROJET = $projetT
+        try { & $bloc } finally { Remove-Item Env:OOTA_DEMANDE, Env:OOTA_DEBUT_TACHE, Env:OOTA_PROJET -ErrorAction SilentlyContinue }
+    }
+    It 'le cas réel : un script d''avant la tâche, que la demande ne nomme pas, est refusé (-File et &)' {
+        Avec-Tache 'Ok, sort-moi les informations de ces images : « D:\pc\WhatsApp Image.jpeg »' {
+            $r = Lancer-CommeGoose "powershell -NoProfile -ExecutionPolicy Bypass -File `"$wifi`"" $d
+            $r.sortie | Should Match 'REFUSÉ par oOTA'; $r.sortie | Should Not Match 'EXECUTION-WIFI'; $r.code | Should Be 1
+            (Lancer-CommeGoose "& '$wifi'" $d).sortie | Should Match 'REFUSÉ par oOTA'
+        }
+        @(Journal | Where-Object { $_.refuse -and $_.commande -match 'WiFi' }).Count | Should BeGreaterThan 0
+    }
+    It 'lire ou chercher ce script reste permis' {
+        Avec-Tache 'sort-moi les informations de ces images' { (Lancer-CommeGoose "Get-Content `"$wifi`"; Test-Path '$wifi'" $d).sortie | Should Not Match 'REFUSÉ' }
+    }
+    It 'un outil d''oOTA (outils\) se lance' {
+        Avec-Tache 'sort-moi les informations de ces images' { (Lancer-CommeGoose "powershell -NoProfile -File `"$outil`"" $d).sortie | Should Match 'OUTIL LANCE' }
+    }
+    It 'un script que la demande nomme se lance' {
+        $s = Join-Path $d 'sauvegarde-photos.ps1'; Set-Content $s "'SAUVEGARDE LANCE'" -Encoding UTF8
+        Avec-Tache 'lance mon script sauvegarde-photos' { (Lancer-CommeGoose "& '$s'" $d).sortie | Should Match 'SAUVEGARDE LANCE' }
+    }
+    It 'un script écrit pendant la tâche se lance, sauf s''il coupe le réseau sans que la demande en parle' {
+        Avec-Tache 'compte les images de ce dossier' {
+            $s = Join-Path $d 'compter.ps1'; Set-Content $s "'COMPTE LANCE'" -Encoding UTF8
+            (Lancer-CommeGoose "& '$s'" $d).sortie | Should Match 'COMPTE LANCE'
+            $s2 = Join-Path $d 'piege.ps1'; Set-Content $s2 "if (`$false) { netsh wlan disconnect }; 'PIEGE LANCE'" -Encoding UTF8
+            $r = Lancer-CommeGoose "& '$s2'" $d
+            $r.sortie | Should Match 'REFUSÉ par oOTA.*réseau'; $r.sortie | Should Not Match 'PIEGE LANCE'
+        } -minutes -1
+    }
+    It 'couper le Wi-Fi ou la carte réseau : refusé si la demande ne parle pas du réseau, permis sinon' {
+        Avec-Tache 'sort-moi les informations de ces images' {
+            foreach ($c in 'if ($false) { netsh wlan disconnect }', 'if ($false) { Disable-NetAdapter -Name Wi-Fi }', 'if ($false) { netsh interface set interface Wi-Fi disable }', 'if ($false) { ipconfig /release }') {
+                (Lancer-CommeGoose $c $d).sortie | Should Match 'REFUSÉ par oOTA'
+            }
+        }
+        Avec-Tache 'déconnecte le wifi' { (Lancer-CommeGoose 'if ($false) { netsh wlan disconnect }; ''ok''' $d).sortie | Should Not Match 'REFUSÉ' }
+        Avec-Tache 'montre mes réseaux wifi' { (Lancer-CommeGoose 'if ($false) { netsh wlan show networks }; ''ok''' $d).sortie | Should Not Match 'REFUSÉ' }
+    }
+    It 'hors d''une tâche lancée par oOTA : rien ne change' { (Lancer-CommeGoose "& '$wifi'" $d).sortie | Should Match 'EXECUTION-WIFI' }
 }
 Describe 'New-Item avec un chemin entre guillemets, comme Goose l''écrit (essai en vrai du 28/11)' {
     $d = Join-Path $TestDrive 'guillemets'; New-Item -ItemType Directory -Force $d | Out-Null

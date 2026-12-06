@@ -22,8 +22,37 @@ function Verifier-Annonces([string]$fin) {
             $p = $m.Value.Trim()
             if ($p -and -not (Test-Path -LiteralPath $p) -and $manquants -notcontains $p) { [void]$manquants.Add($p) }
         }
+        # 05/12/2026 (l'utilisateur, essai en vrai : « le dossier a été créé » alors qu'il n'existe pas) : une création de DOSSIER
+        # annoncée avec un lieu connu (« sur ton bureau », « dans Documents ») mais SANS chemin complet passait à travers (le 4B a
+        # décrit une réussite sans agir). On résout le lieu (Dossier-Connu) et on vérifie que le dossier nommé y est vraiment.
+        $mDoss = [regex]::Match($ligne, '(?i)\bdossier\s+(?:nomm[ée]|appel[ée]|intitul[ée])?\s*[«"'']?([\w .\-]+?)[»"'']?\s+(?:a\s+|ont\s+|est\s+|a bien\s+)?(?:été\s+|bien\s+)?(?:cr[éeè]{2}|enregistr\w*|plac[ée]\w*|g[ée]n[ée]r\w*)\b')
+        if ($mDoss.Success) {
+            $nomD = $mDoss.Groups[1].Value.Trim()
+            $mLieu = [regex]::Match($ligne, '(?i)\b(?:sur|dans|sous)\s+(?:ton\s+|le\s+|la\s+|mon\s+|mes\s+|tes\s+)*(bureau|documents?|t[ée]l[ée]chargements?|images?|photos?|musiques?|vid[ée]os?)\b')
+            if ($nomD -and $mLieu.Success) {
+                $lieuP = Dossier-Connu ($mLieu.Groups[1].Value -replace '(?i)^photos?$', 'images')
+                if ($lieuP) {
+                    $chemD = Join-Path $lieuP $nomD
+                    if (-not (Test-Path -LiteralPath $chemD) -and $manquants -notcontains $chemD) { [void]$manquants.Add($chemD) }
+                }
+            }
+        }
     }
     return @($manquants)
+}
+# Session Goose : une VRAIE session continue tant qu'on travaille sur la MÊME tâche (ce que l'utilisateur voulait depuis le début),
+# neuve quand la tâche change. Avant le 05/12 : une session neuve à CHAQUE demande (aucune continuité, « des petits Goose jetables »).
+# Encore avant (jusqu'au 13/11) : toujours la même session (--resume), qui ramenait de vieux sujets après une compaction.
+# Le milieu : on garde le nom de session tant que la tâche vit, et on la reprend (--resume) ; une tâche neuve => session neuve.
+# On ne reprend qu'une session que CE processus a déjà ouverte ($sessionsGooseOuvertes) : après un redémarrage d'oOTA, on repart propre
+# (on ne tente pas de reprendre une session qu'on n'est pas sûr de retrouver sur le disque).
+$script:sessionsGooseOuvertes = @{}
+function Choisir-Session-Goose {
+    if ($null -eq $script:sessionsGooseOuvertes) { $script:sessionsGooseOuvertes = @{} }
+    if ((Tache-Active) -and $script:tache.sessionGoose -and $script:sessionsGooseOuvertes[[string]$script:tache.sessionGoose]) {
+        return [pscustomobject]@{ nom = [string]$script:tache.sessionGoose; reprendre = $true }
+    }
+    return [pscustomobject]@{ nom = ('oota_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff')); reprendre = $false }
 }
 function Lancer-Goose([string]$q, [switch]$Expert, [switch]$Docs, [string]$Fiche = 'aucune', [string]$Plan = '', [string]$PourHistorique = '', [string]$ModeleImpose = '') {
     Verifier-Lanceur
@@ -98,13 +127,28 @@ function Lancer-Goose([string]$q, [switch]$Expert, [switch]$Docs, [string]$Fiche
     $env:OOTA_MANQUE = if ($script:tache -and $script:tache.reperage -match '(?m)^MANQUE : (.*)$') { $Matches[1] } else { '' }
     # 17/11 : début de la tâche (corbeille.ps1) : ce qui existait AVANT ne se supprime / déplace / renomme pas sans permission de l'utilisateur
     $env:OOTA_DEBUT_TACHE = if ($script:tache -and $script:tache.debut) { ([datetime]$script:tache.debut).ToString('o') } else { (Get-Date).ToString('o') }
+    # 03/12 (Wi-Fi coupé) : corbeille.ps1 ne laisse lancer que les scripts d'oOTA (outils\), des fiches, ou écrits pendant la tâche
+    $env:OOTA_PROJET = $dossier
     $racineAvant = @(Get-ChildItem -LiteralPath $script:dossier -Force -ErrorAction SilentlyContinue | ForEach-Object Name)
     Titre-Fenetre "travaille : $(if ($script:tache) { $script:tache.objectif } else { Sans-Annexes $q })"
+    # nom de session choisi UNE fois pour cette demande : repris si on continue la même tâche, neuf sinon (voir Choisir-Session-Goose)
+    $sess = Choisir-Session-Goose; $nomSession = $sess.nom; $reprendreDepart = $sess.reprendre
+    # 05/12/2026 (l'utilisateur : « rends les transitions visibles, comme je vois ») : oOTA dit en toutes lettres qu'elle passe la main à Goose
+    # (l'IA qui agit sur le PC), et si elle RESTE dans la même session (même tâche, Goose se souvient) ou en ouvre une neuve. Pas en mode
+    # -Question (banc) ni pendant une relance (Relancer-Goose affiche déjà « ⚠ … avec <modèle> »), pour ne pas répéter.
+    if (-not $Question -and -not $script:relanceLieu -and -not $script:relanceMesure) {
+        $surQuoi = if ($script:tache) { $script:tache.objectif } else { Couper ((Sans-Annexes $q) -replace '\s+', ' ') 70 }
+        if ($reprendreDepart) { Write-Host "  → je reste en session avec Goose pour continuer : « $surQuoi »" -ForegroundColor DarkCyan }
+        else { Write-Host "  → je passe la main à Goose (il agit sur ton PC) pour : « $surQuoi »" -ForegroundColor DarkCyan }
+    }
     for ($essai = 1; $essai -le 2; $essai++) {
         if ($essai -gt 1) { $horsBudget = Budget-Depasse; if ($horsBudget) { $script:budgetEpuise = $horsBudget; break } }
         if ($script:parcours) { $script:parcours.goose_sessions = [int]$script:parcours.goose_sessions + 1 }
-        $script:sessionGoose = 'oota_' + (Get-Date -Format 'yyyyMMdd_HHmmss_fff'); $script:gooseDemarre = $false
-        $a = @('run', '--name', $script:sessionGoose)
+        # essai 1 : la session choisie (reprise ou neuve) ; essai 2 : une relance/escalade a déjà fixé une session NEUVE plus bas (jamais reprise)
+        if ($essai -eq 1) { $script:sessionGoose = $nomSession }
+        $script:gooseDemarre = $false
+        $reprendreSession = ($essai -eq 1) -and $reprendreDepart
+        $a = @('run', '--name', $script:sessionGoose) + $(if ($reprendreSession) { @('--resume') } else { @() })
         $a += @('--model', $modele)
         # contexte selon le modèle (voir $ctxRapide) : Goose lit GOOSE_INPUT_LIMIT et l'envoie à Ollama (num_ctx), vérifié dans llm_request.jsonl
         $ancienLimite = $env:GOOSE_INPUT_LIMIT; $env:GOOSE_INPUT_LIMIT = if ($modele -eq $modeleRapide) { "$ctxRapide" } else { '16384' }   # le 8B reste à 16 384 (à 32 768 il déborde de la carte graphique)
@@ -227,6 +271,11 @@ function Lancer-Goose([string]$q, [switch]$Expert, [switch]$Docs, [string]$Fiche
         # étape A : CHAQUE session de Goose entre dans le dossier (avant, seule la dernière, celle qui répondait, était notée ;
         # les sessions relancées disparaissaient, et le surveillant ne pouvait pas savoir ce qui avait déjà été essayé)
         Etape-Parcours 'goose' @{ session = $script:sessionGoose; modele = $modele; fiche = $Fiche; essai = $essai; commandes = @($actions | Select-Object -First 40 | ForEach-Object { Couper ([string]$_) 400 }); finale = (Couper $reponseG.ToString().Trim() 1500) }
+        # la session a vraiment tourné (du texte, une commande ou une réponse) : le prochain tour de la MÊME tâche la reprend (--resume)
+        if ($brouillon.Length -or $reponseG.Length -or $actions.Count) {
+            $script:sessionsGooseOuvertes[$script:sessionGoose] = $true
+            if (Tache-Active) { $script:tache.sessionGoose = $script:sessionGoose }
+        }
         if ($script:modeProjet -and $script:actionsEtapeProjet -is [Collections.ArrayList]) { foreach ($x in $actions) { [void]$script:actionsEtapeProjet.Add([string]$x) } }   # étape G : les sorties entières, pour vérifier la preuve
         Set-Location -LiteralPath $dossierAvantGoose
         $env:GOOSE_INPUT_LIMIT = $ancienLimite; $env:GOOSE_TEMPERATURE = $ancienneTemp
@@ -347,9 +396,9 @@ function Lancer-Goose([string]$q, [switch]$Expert, [switch]$Docs, [string]$Fiche
     if (-not $relance) {
         $manquants = @(Verifier-Annonces $finGoose)
         if ($manquants.Count) {
-            $relance = @{ type = 'annonce'; raison = "fichiers annoncés mais absents : $($manquants -join ' ; ')"; message = "oOTA a vérifié : Goose annonce des fichiers qui n'existent pas ($($manquants -join ' ; ')) : je lui fais refaire le travail."
-                          incident = "fichiers annoncés comme créés mais absents : $($manquants -join ' ; ')"
-                          consigne = "$q`n`n(oOTA a vérifié ton travail : ces fichiers que tu as annoncés comme créés n'existent pas : $($manquants -join ' ; '). La tâche n'est donc pas finie. Fais-la vraiment, puis prouve-le avec Test-Path avant de répondre.)" }
+            $relance = @{ type = 'annonce'; raison = "fichiers ou dossiers annoncés mais absents : $($manquants -join ' ; ')"; message = "oOTA a vérifié : Goose annonce des fichiers ou dossiers qui n'existent pas ($($manquants -join ' ; ')) : je lui fais refaire le travail."
+                          incident = "fichiers ou dossiers annoncés comme créés mais absents : $($manquants -join ' ; ')"
+                          consigne = "$q`n`n(oOTA a vérifié ton travail : ces fichiers ou dossiers que tu as annoncés comme créés n'existent pas : $($manquants -join ' ; '). La tâche n'est donc pas finie. Fais-la vraiment, puis prouve-le avec Test-Path avant de répondre.)" }
         }
     }
     # 13/11/2026 (l'utilisateur : « quand elle dit qu'elle va faire quelque chose, elle s'arrête ») : Goose finissait par « je vais vérifier… »

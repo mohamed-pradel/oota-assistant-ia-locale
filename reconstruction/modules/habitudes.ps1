@@ -1,7 +1,7 @@
 ﻿# modules\habitudes.ps1 : ce que l'utilisateur demande souvent (chantier 4, 02/12/2026).
 # Demande de l'utilisateur : « une mémoire de tes habitudes, très intéressant, il faut mettre ça » : ce qu'il redemande souvent doit aller
 # plus vite, sans repasser par les mêmes hésitations. Trois usages, tous décidés par le code à partir des VRAIS dossiers de demande
-# (amelioration\donnees\parcours.jsonl), jamais d'une supposition :
+# (donnees\parcours.jsonl), jamais d'une supposition :
 #   1. une demande déjà faite plusieurs fois, réussie la dernière fois, reprend la même décision (pas d'aiguilleur IA, 5 à 10 s) ;
 #   2. si c'était un outil, les mêmes paramètres sont repris (pas de 4B pour les choisir, ~7 s), toujours vérifiés par le code ;
 #   3. une valeur qui manque reprend la valeur habituelle (« la météo » sans ville -> la ville la plus demandée).

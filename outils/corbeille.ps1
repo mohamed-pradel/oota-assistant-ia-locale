@@ -80,6 +80,52 @@ if ($cmdSeule) {
             elseif ($env:OOTA_DEMANDE -and -not @($mots | Where-Object { Proche $_ $nomP }).Count) { $refus = "le processus $pidOota est « $($procOota.ProcessName) », qui ne correspond pas à la demande (« $(([string]$env:OOTA_DEMANDE).Trim()) »). Retrouve d'abord le bon programme avec Get-Process -Name <nom> (ou Get-Process | Where-Object MainWindowTitle -like '*<nom>*'), puis ferme-le par son nom." }
         }
     }
+    # 03/12/2026 (8 h 36, l'utilisateur) : « sort-moi les informations de ces images » -> Goose a cherché un script qui n'existe pas, a listé
+    # les .ps1 de tout le disque, puis a lancé C:\Users\<utilisateur>\Réactiver-WiFi.ps1, dont le nom ment : il fait « netsh wlan disconnect ».
+    # Le Wi-Fi de l'utilisateur a été coupé. Rien ne gardait « lancer un script trouvé sur le disque » ni « couper le réseau ».
+    # Pendant une tâche lancée par oOTA :
+    #  1) un script ne se lance que s'il est un outil d'oOTA (outils\, fiches dans .agents\skills), s'il a été écrit pendant la tâche,
+    #     ou si la demande le nomme : sinon personne ne sait ce qu'il fait ;
+    #  2) couper le réseau (Wi-Fi, carte réseau, remise à zéro de la connexion) seulement si la demande parle du réseau. Ce contrôle
+    #     lit aussi le contenu d'un script écrit pendant la tâche.
+    if (-not $refus -and $env:OOTA_DEMANDE) {
+        $demandeR = ([string]$env:OOTA_DEMANDE).ToLower()
+        function Sans-Accents-Oota([string]$t) { (($t.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '').ToLower()) -replace '[^a-z0-9]', '' }
+        $reCoupeReseau = '(?i)\bnetsh(\.exe)?\s+(wlan\s+(disconnect|delete\s+profile|set\s+autoconfig[^;|\r\n]*enabled\s*=\s*no)|(interface|int)\s+(set\s+interface[^;|\r\n]*\bdisabled?\b|ip\s+reset|ipv4\s+reset)|winsock\s+reset)|\b(Disable|Restart)-NetAdapter\b|\bipconfig(\.exe)?\s+/release|\bSet-NetAdapter\b[^;|\r\n]*-AdminStatus\s+Down|\bDisable-NetAdapterBinding\b|\bRemove-NetIPAddress\b'
+        $parleReseau = $demandeR -match '(?i)wi-?fi|r[eé]seau|internet|connexion|connect|ethernet|\bip\b|\bdns\b|netsh|carte r[eé]seau|hors ligne'
+        $propreR = ($cmdSeule -replace '\\"', '"' -replace '"\s*$', '').Trim()
+        if (-not $parleReseau -and $propreR -match $reCoupeReseau) {
+            $refus = "cette commande coupe ou réinitialise le réseau (« $($Matches[0]) ») alors que la demande (« $(([string]$env:OOTA_DEMANDE).Trim()) ») ne parle pas du réseau : l'utilisateur perdrait sa connexion. Fais la demande sans toucher au réseau."
+        }
+        if (-not $refus) {
+            $projetR = if ($env:OOTA_PROJET) { $env:OOTA_PROJET.TrimEnd('\') } else { '' }
+            $surs = @((Join-Path $env:USERPROFILE '.agents\skills'), $(if ($projetR) { Join-Path $projetR 'outils' }), (Join-Path $env:LOCALAPPDATA 'oOTA')) | Where-Object { $_ }
+            $debutR = $(try { [datetime]::Parse($env:OOTA_DEBUT_TACHE) } catch { $null })
+            $reLance = '(?i)(-File\s+|&\s*|^\s*\.\s+|^\s*|\b(python\d*|py|cmd(\.exe)?\s+/[ck]|start|Start-Process(\s+-FilePath)?|wscript|cscript|call|bash)\s+)$'
+            foreach ($segR in ($propreR -split '[;|\r\n]')) {
+                foreach ($mR in [regex]::Matches($segR, '(?i)"([^"]+?\.(?:ps1|psm1|bat|cmd|vbs|py))"|''([^'']+?\.(?:ps1|psm1|bat|cmd|vbs|py))''|([^\s"''&]+?\.(?:ps1|psm1|bat|cmd|vbs|py))(?=\s|$)')) {
+                    $avantR = $segR.Substring(0, $mR.Index)
+                    if ($avantR -notmatch $reLance) { continue }   # lire, tester, chercher un script (Get-Content, Test-Path…) reste permis
+                    $cheminR = "$($mR.Groups[1].Value)$($mR.Groups[2].Value)$($mR.Groups[3].Value)"
+                    try { if (-not [IO.Path]::IsPathRooted($cheminR)) { $cheminR = Join-Path (Get-Location).Path $cheminR } } catch { continue }
+                    if (-not (Test-Path -LiteralPath $cheminR -PathType Leaf)) { continue }   # un script absent ne fait rien
+                    $itemR = Get-Item -LiteralPath $cheminR -Force
+                    if (@($surs | Where-Object { $itemR.FullName.StartsWith($_ + '\', [StringComparison]::OrdinalIgnoreCase) }).Count -or ($itemR.FullName -match '(?i)\\Assistant oOTA\\outils\\')) { continue }
+                    $ecritPendant = $debutR -and $itemR.CreationTime -ge $debutR.AddSeconds(-2)
+                    $nomR = Sans-Accents-Oota $itemR.BaseName
+                    $nomme = $nomR.Length -ge 4 -and (Sans-Accents-Oota $env:OOTA_DEMANDE).Contains($nomR)
+                    if ($ecritPendant -or $nomme) {
+                        $contenuR = $(try { [IO.File]::ReadAllText($itemR.FullName) } catch { '' })
+                        if (-not $parleReseau -and $contenuR -match $reCoupeReseau) { $refus = "le script « $($itemR.FullName) » coupe ou réinitialise le réseau (« $($Matches[0]) ») alors que la demande ne parle pas du réseau : l'utilisateur perdrait sa connexion." ; break }
+                        continue
+                    }
+                    $refus = "« $($itemR.FullName) » n'est pas un outil d'oOTA, n'a pas été écrit pendant cette tâche et la demande ne le nomme pas : on ne lance pas un script trouvé sur le disque, son nom ne dit pas ce qu'il fait vraiment. Si aucun outil ni aucune fiche ne fait la demande, dis-le simplement dans ta réponse au lieu de chercher d'autres scripts."
+                    break
+                }
+                if ($refus) { break }
+            }
+        }
+    }
     # 16/11/2026 (idée n°15) : journal de TOUTES les commandes de Goose + copie des fichiers AVANT qu'une commande les change.
     # Pourquoi : nuit du 15 au 16/11, il a fallu retrouver à la main ce que Goose avait changé (git config --global, 12 fichiers
     # du jeu du serpent mal rangés). Avec le journal on sait quoi défaire, avec la copie on remet l'ancien contenu

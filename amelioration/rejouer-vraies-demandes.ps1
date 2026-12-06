@@ -14,7 +14,7 @@ param([string]$Depuis = '2026-11-23', [string]$Jusqu = '2026-11-28', [int]$Max =
 $ici = $PSScriptRoot
 $racine = Split-Path $ici
 $assistant = Join-Path $racine 'assistant.ps1'
-$fParcours = Join-Path $ici 'donnees\parcours.jsonl'
+$fParcours = Join-Path (Split-Path $ici) 'donnees\parcours.jsonl'
 
 function Lire-Rejeu([string]$f) { [IO.File]::ReadAllText($f, [Text.Encoding]::UTF8) | ConvertFrom-Json }
 function Stats($lignes, [string]$champDuree) {

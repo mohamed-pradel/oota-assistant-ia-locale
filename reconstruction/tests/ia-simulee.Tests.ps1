@@ -431,6 +431,12 @@ Describe 'Fin du travail de Goose, en simulation (faux Goose)' {
         Consigne-Goose 1 | Should Match 'Ta réponse précédente se terminait par « ouvre l.explorateur »'
         ($historique | Select-Object -Last 1).content | Should Match "c'est extrait"
     }
+    It '05/12 (utilisateur : « rends les transitions visibles, comme je vois ») : oOTA annonce qu''elle passe la main à Goose' {
+        Jouer @(, @((Ev-Commande 'explorer.exe "C:\Users\moi\Documents"' ''), (Ev-Texte 'Mon capitaine, fait.')))
+        $sortie = Lancer-Goose 'ouvre mes documents' 6>&1 | Out-String
+        $sortie | Should Match 'je passe la main à Goose'
+        $sortie | Should Match 'ouvre mes documents'   # la demande est nommée dans l'annonce
+    }
     It 'n°281 : Goose refuse au nom de ses règles -> pas de relance de Goose, le modèle libre répond directement' {
         Mock Modele-Libre { 'qwen3.5-4b-libre-32k' }
         Mock Repondre { 'Mon capitaine, voici des sites : …' } -ParameterFilter { $Modele -eq 'qwen3.5-4b-libre-32k' }
@@ -456,7 +462,7 @@ Describe 'Fin du travail de Goose, en simulation (faux Goose)' {
             @((Ev-Commande 'git -C "C:\Users\moi\Projets\oota-v2" pull' 'Already up to date.'), (Ev-Texte 'Mon capitaine, le dépôt est déjà là et à jour (git pull : Already up to date).')))
         Lancer-Goose 'récupère le projet oota-v2 depuis github' 6>$null
         $script:nbGoose | Should Be 2
-        @($script:argsGoose[1]) -contains $modeleExpert | Should Be $true
+        @($script:argsGoose[1]) -contains (Modele-Au-Dessus $modeleRapide) | Should Be $true   # 05/12 : le modèle au-dessus (libre si on est sur la piste libre)
         ($script:incidentsTache -join ' ') | Should Match 'tournait en rond'
         ($script:incidentsTache -join ' ') | Should Match 'git clone .* ratée'
     }
@@ -550,7 +556,7 @@ Describe 'Fin du travail de Goose, en simulation (faux Goose)' {
         Lancer-Goose 'range mes photos' 6>$null
         $d = Dossier-Courant; Fin-Parcours
         $script:nbGoose | Should Be 2
-        @($script:argsGoose[1]) -contains $modeleExpert | Should Be $true
+        @($script:argsGoose[1]) -contains (Modele-Au-Dessus $modeleRapide) | Should Be $true   # 05/12 : le modèle au-dessus (libre si on est sur la piste libre)
         Consigne-Goose 1 | Should Match 'Déjà fait dans cette demande'
         Consigne-Goose 1 | Should Match 'Get-ChildItem C:\\photos -> vacances\.jpg'
         @($d.etapes | Where-Object { $_.quoi -eq 'relance' }).Count | Should Be 1
@@ -570,7 +576,8 @@ Describe 'Fin du travail de Goose, en simulation (faux Goose)' {
     }
     It 'refonte D : modèle au-dessus 4B -> 8B -> 14B (14B seulement installé et avec assez de budget)' {
         Mock Modeles-Installes { @('qwen3:14b', 'qwen3:8b') }
-        Modele-Au-Dessus $modeleRapide | Should Be $modeleExpert
+        # échelle NORMALE (modèle censuré) : 4B -> 8B. La piste LIBRE (4B libre -> 8B libre) est testée dans fonctions.Tests.ps1.
+        Modele-Au-Dessus 'qwen3.5:4b-32k' | Should Be $modeleExpert
         Debut-Parcours 'x'; Modele-Au-Dessus $modeleExpert | Should Be 'qwen3:14b'; Fin-Parcours
         $env:OOTA_BUDGET_S = '200'; try { Debut-Parcours 'x'; Modele-Au-Dessus $modeleExpert | Should Be $modeleExpert; Fin-Parcours } finally { $env:OOTA_BUDGET_S = $null }
         Mock Modeles-Installes { @('qwen3:8b') }
@@ -872,7 +879,7 @@ Describe 'Aide après une commande ratée (idée n°31, mesurée le 19/11 sur 11
 }
 
 # 21/11/2026 (sessions de test de 30 min) : l'attente d'accord (accord_si) s'arrêtait sur « (simulation) » : la question
-# « je le désinstalle ? » n'arrivait jamais à l'utilisateur, même dans la vraie fenêtre.
+# « je le désinstalle ? » n'arrivait jamais à utilisateur, même dans la vraie fenêtre.
 Describe 'Lancer-Outil : la question d''accord arrive jusqu''à l''utilisateur (21/11)' {
     Mock Envoyer { $script:nbAppelsModele++; $script:reponses[$script:nbAppelsModele - 1] }
     It 'désinstaller sans accord : rien lancé, la question écrite par le code (phrase_accord) est rendue, sans modèle (n°198)' {

@@ -2,13 +2,42 @@
 
 Consigne de l'utilisateur (28/11/2026, soir) : pendant les essais, Claude note ce qu'il faut améliorer sans le corriger ; on corrige lors d'une prochaine session. Chaque point : ce qui s'est passé, la cause probable, la piste. Rayer (ou déplacer dans le journal) quand c'est fait.
 
+## Coordination : le fond du problème (04/12/2026, passe demandée par l'utilisateur) — TERMINÉ le 05/12
+L'utilisateur : « on dirait qu'il n'y a qu'une seule IA qui a écrit les instructions, personne ne coordonne, les connexions ne sont pas faites, c'est pas organique ». **C'était juste.** L'intention était devinée par des dizaines d'heuristiques regex éparpillées, chacune née d'UN incident daté. Plan et bilan complets dans **`RESTRUCTURATION.md`**. Tous les points sont faits, tests repassés (TOUT PASSE, 1477/1477 le 05/12) :
+- ~~**« il me pose une question, je réponds, il fait pas ce qu'il a proposé »**~~ **Fait le 04/12** : `Reponse-Acceptee` relie le « oui » à la PROPOSITION d'oOTA, pas à l'ancienne demande.
+- ~~**oOTA annonce une action puis ne la fait pas**~~ **Vérifié le 05/12** : déjà traité à la cause à trois endroits (`assistant.ps1` réponse sans outil → Goose, `modules\goose.ps1` Goose relancé, `modules\entree.ps1` chemin « parler »). Pas de correctif de plus.
+- ~~**Une seule « mémoire d'échange » partagée**~~ **Fait le 05/12** : `Etat-Echange` réunit `$script:tache`, `$script:accordAttendu`, la dernière question et la dernière proposition, lu au même endroit en début de tour. `Derniere-Question-Oota` = une seule lecture de « ce qu'oOTA attend », utilisée par les 5 décisions qui en dépendent.
+- ~~**« passe à un modèle au-dessus » perd la demande de base**~~ **Fait le 05/12** (précision de l'utilisateur sur le sens de « coordination » = passage de relais entre modèles) : `$reMonterModele` + `Demande-De-Base` ; le modèle du dessus reçoit la demande initiale (reproches sautés) + un rappel des échanges.
+- ~~**Les consignes elles-mêmes** (`.goosehints`, `CONSIGNES.md`)~~ **Relues le 05/12** : cohérentes avec le code, rien ajouté (méthode Letta).
+- ~~**Restructuration complète + nettoyage en profondeur**~~ **Fait le 05/12** : phase A (≈300 fichiers archivés en zip), phase B (`donnees\` à la racine, `amelioration\` = outillage, carte des fichiers réécrite par rôle). Non fait volontairement : déplacer `assistant.ps1` dans `moteur\` (trop de risque, aucun gain).
+
+**Reste (coordination entre modèles, pistes, pas faites)** : l'échange 4B↔8B (~10 s) ; un juge qui laisse parfois passer une erreur de fait ; vérifier sur `donnees\parcours.jsonl` que chaque modèle transmet au suivant ce que le précédent avait compris. Et un essai en vrai des corrections du 05/12 (question → « oui » ; « passe au modèle au-dessus »).
+
+## Corrigé le 05/12/2026 (soir, feu vert de l'utilisateur : « corrige tout ce qui attend »)
+- ~~**Fausse réussite : « le dossier a été créé » alors qu'il n'existe pas**~~ **Corrigé le 05/12** : `Verifier-Annonces` (`modules\goose.ps1`) rattrape désormais aussi une création de DOSSIER annoncée avec un lieu connu sans chemin complet (« le dossier X a été créé sur ton bureau / dans Documents ») : le lieu est résolu (`Dossier-Connu`) et `Test-Path` vérifie ; si absent, Goose est relancé (« tu l'as annoncé mais il n'existe pas, fais-le vraiment, prouve-le avec Test-Path »). Message de relance généralisé « fichiers ou dossiers ». Tests ajoutés. (Cause d'origine : le 4B avait reçu une vieille recette « essai-oota » et décrit une réussite sans agir ; la vérification des dossiers nommés manquait.)
+- ~~**« donne-moi N … » part au 14B** (54 à 73 s)~~ **Corrigé le 05/12** : `Est-Texte-A-Produire` reconnaît un nombre (« 3 conseils », « 12 prénoms ») et « prénoms » ; et une demande de texte à produire classée « expert » est rétrogradée au 8B (réponse directe) comme les autres (l'intention du 23/11). Tests ajoutés.
+- ~~**Goose 4B appelle `read_image` sur un .html**~~ **Corrigé le 05/12** : `read_image` fait partie de l'extension `developer` (toujours chargée) — on ne peut pas la retirer. À la place, l'aide après erreur (`Aide-Erreur`, « unsupported image format ») nomme maintenant .html et le code (.py/.js/.css) et dit de lire avec Get-Content et de **ne pas rappeler** read_image sur ce fichier. Test ajouté.
+- ~~**« tout va bien » -> « Ça va bien, et toi ? »**~~ **Corrigé le 05/12** : consigne du bavardage précisée (méthode Letta) — quand l'utilisateur RÉPOND à « et toi ? », oOTA dit « content de l'entendre » au lieu de reposer la question. (Changement de consigne : à confirmer par un essai en vrai « tout va bien » ; les tests sans IA ne mesurent pas le texte du modèle.)
+
 ## Encore ouvert
-- **Blagues faibles (limite du modèle, pas un filtre)** (01/12 soir, revu le 02/12) : avec la consigne « situation + chute », le 4B libre et le 8B écrivent des blagues sans chute drôle (« la porte s'ouvre, mais personne n'a eu le temps de l'ouvrir »), et répètent une blague d'une série à l'autre. **Pas prioritaire** : l'utilisateur, le 02/12 : « je m'en fous des blagues », les modèles libres servent à aller plus loin, surtout dans la recherche Internet (8B libre en cours, chantier 2).
-- **Goose 4B appelle `read_image` sur un .html** (02/12 nuit, 3 fois) : étape perdue, erreur « unsupported image format ». Piste : chercher pourquoi (description de l'outil, fiche) ; au besoin retirer l'outil image des extensions quand aucune image n'est citée.
-- **Compte rendu de Goose inexact** (02/12 nuit) : minuteur « affiche HH:MM » (c'est MM:SS) ; après la fin, « Démarrer » ne remet pas 5 min (le testeur ne rejoue pas une 2e partie d'un minuteur). Piste : le testeur relance après la fin pour toute page à bouton de départ.
+- **Blagues faibles (limite du modèle, pas un filtre)** (01/12 soir, revu le 02/12) : avec la consigne « situation + chute », le 4B libre et le 8B écrivent des blagues sans chute drôle (« la porte s'ouvre, mais personne n'a eu le temps de l'ouvrir »), et répètent une blague d'une série à l'autre. **Pas un défaut de code à corriger** : c'est une limite du petit modèle ; l'utilisateur, le 02/12 : « je m'en fous des blagues ». Laissé tel quel.
+- **Compte rendu de Goose inexact** (02/12 nuit) : minuteur « affiche HH:MM » (c'est MM:SS) -> **reste ouvert**, c'est le compte rendu de Goose (consigne de rapport), pas le testeur. Le 2e volet (après la fin, « Démarrer » ne remet pas 5 min, le testeur ne rejouait pas un minuteur) est **corrigé le 04/12** : `equipe\tester_web.js` reclique « Démarrer » après la fin d'un compte à rebours (page à bouton, sans clavier, affichage MM:SS).
 - **Extraction Internet : le 4B échoue souvent au 1er essai** (01/12 soir) : mesurer sur 10 questions de liste combien passent au 4B depuis n°292 et n°324-326.
 - **Éclairage nocturne : voir l'écran de ses yeux.** Activé puis coupé en vrai le 29/11 au soir (relu dans le registre : octet 18 = 0x15 puis 0x13), mais une capture ne montre pas ce filtre : l'utilisateur doit dire si l'écran jaunit vraiment (« mets le mode nuit »). Si non : le changer une fois à la main, comparer les octets.
-- **À décider avec l'utilisateur** : supprimer les fichiers d'essai `Documents\essais-oota\` (minuteur, chrono, chrono2) et `Bureau\chronomètre.html` ; garder ou non la règle « aucun dieu » dans les blagues d'oOTA (appliquée le 02/12, n°312).
+- **À décider avec l'utilisateur** : garder ou non la règle « aucun dieu » dans les blagues d'oOTA (appliquée le 02/12, n°312). (Fichiers d'essai supprimés le 02/12 avec son accord.)
+
+## Corrigé le 02/12/2026 (après-midi, conversation de l'utilisateur ; n°338 à 340 du journal)
+- « comment je peux te donner un pdf ? » : réponse écrite par le code (glisser, !fichier, Alt+V) ; pièce jointe complète ; « tu sais faire ça ? » -> oui / non (capacites.json).
+- « tout va bien » : bavardage, 7 s.
+
+## Noté le 02/12/2026 (après-midi, essais)
+- **« tout va bien » -> « Ça va bien, et toi ? »** : oOTA renvoie la question alors que l'utilisateur répondait à SA question « et toi ? ». Piste : la consigne du bavardage voit le dernier échange ; une réponse à « et toi ? » appelle « content de l'entendre », pas une nouvelle question.
+- **Glisser-déposer à la souris** : simulé (chemin entre guillemets, ce que Windows Terminal écrit) ; à essayer par l'utilisateur.
+
+## Noté le 02/12/2026 (midi, essais de la fenêtre)
+- **« donne moi 12 prénoms de garçon, un par ligne » -> expert 14B** (54 s) ; même chose pour « donne moi 3 conseils pour mieux dormir » (73 s) : une liste simple à écrire devrait être une réponse directe (8B). Piste : la règle « texte à produire » ne connaît pas « donne-moi N … ».
+- ~~**Le 8B répète des éléments dans une longue liste** (35 animaux : les mêmes 9 revenaient)~~ **Corrigé le 04/12** (n°347) : la vraie cause était `repeat_last_n=64` d'Ollama (fenêtre < liste), et c'est le **4B** (pas le 8B) qui bouclait ; fix `repeat_last_n=-1` pour le 4B, mesuré 0 doublon.
+- **Ctrl+clic sur un chemin** : la séquence de lien est vérifiée (test) et Windows Terminal la souligne, mais le clic lui-même n'a pas été simulé : à essayer par l'utilisateur.
 
 ## Noté le 02/12/2026 (chantiers 4 et 5)
 - **Résumé d'un document par le 8B** : « envoyée au service clients » (c'est le service clients qui l'envoie), et un « [p. 2] » seul à la fin. Piste : relire la consigne de résumé, citer la page DANS le point.

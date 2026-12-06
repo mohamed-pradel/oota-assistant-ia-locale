@@ -67,6 +67,13 @@ function Peut-Relancer([string]$type) {
 }
 # 4B -> 8B -> 14B (le 14B seulement s'il est installé et s'il reste au moins 4 min de budget : sur 6 Go il tourne à ~2 mots/s)
 function Modele-Au-Dessus([string]$m) {
+    # 05/12/2026 (l'utilisateur : « je suis sur un libre petit modèle, je fais passe au-dessus -> il passe au modèle LIBRE au-dessus ») :
+    # sur la piste libre (modèles passés par Heretic), on monte en RESTANT libre. 4B libre -> 8B libre ($modele8b s'il est libre).
+    # Il n'y a pas de 14B libre : arrivé au 8B libre (sommet de la piste), on y reste au lieu de retomber sur un modèle censuré.
+    if ($m -match 'libre') {
+        if ($m -match '4b') { if ($modele8b -match 'libre') { return $modele8b } }   # sinon (pas de 8B libre) : on retombe sur l'échelle normale plus bas
+        else { return $m }
+    }
     if ($m -eq $modeleRapide -or ($m -match '4b' -and $m -notmatch '14b')) { return $modeleExpert }
     if ($m -eq $modeleExpert -or $m -match '(^|[:-])8b') {
         $r = Budget-Restant; if ($r -and $r.s -lt 240) { return $m }
@@ -86,10 +93,12 @@ function Deja-Essaye([int]$max = 8) {
 function Relancer-Goose([string]$consigne, $r, [string]$modeleAvant, [string]$Fiche = 'aucune', [string]$PourHistorique = '') {
     $sup = Modele-Au-Dessus $modeleAvant
     Write-Host "`n  ⚠ $($r.message)$(if ($sup -ne $modeleAvant) { " (avec $sup)" })" -ForegroundColor Yellow
-    Etape-Parcours 'relance' @{ type = $r.type; raison = $r.raison; vers = $sup }
     if ($r.incident) { Noter-Incident $r.incident }
     $deja = Deja-Essaye
     if ($deja -and $r.type -ne 'lieu') { $consigne += "`n(Déjà fait dans cette demande, ne le refais pas à l'identique :`n$deja)" }
+    # 05/12/2026 (coordination, piste c de RESTRUCTURATION §7) : on journalise CE QUE le modèle du dessus reçoit (transmis), tronqué,
+    # pour vérifier après coup que la demande de base et le contexte ont bien été transmis (pas perdus) lors d'un passage de relais.
+    Etape-Parcours 'relance' @{ type = $r.type; raison = $r.raison; vers = $sup; transmis = (Couper (($consigne -replace '\s+', ' ').Trim()) 500) }
     $lieu = $r.type -eq 'lieu'   # la relance « lieu » apporte déjà son contexte (les emplacements trouvés) : pas de fil de conversation en plus
     if ($lieu) { $script:relanceLieu = $true } else { $script:relanceMesure = $true }
     try { Lancer-Goose $consigne -Fiche $Fiche -PourHistorique $PourHistorique -ModeleImpose $sup } finally { if ($lieu) { $script:relanceLieu = $false } else { $script:relanceMesure = $false } }

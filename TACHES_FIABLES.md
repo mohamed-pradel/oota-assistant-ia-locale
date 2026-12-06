@@ -1,6 +1,6 @@
 ﻿# Les tâches qu'oOTA doit réussir à coup sûr (plan « oOTA fiable », étape 3)
 
-Écrit le 28/11/2026 (soir) à partir de ce que l'utilisateur demande VRAIMENT : les 369 demandes de `amelioration\donnees\parcours.jsonl` (17 au 28/11), sans les bancs.
+Écrit le 28/11/2026 (soir) à partir de ce que l'utilisateur demande VRAIMENT : les 369 demandes de `donnees\parcours.jsonl` (17 au 28/11), sans les bancs.
 (Attention : une partie de ces demandes sont des essais de Claude dans la vraie fenêtre, du 22 au 28/11, sur les sujets d'un assistant de tous les jours.) Chaque tâche a : le **chemin attendu** (qui répond : le code, un outil, un modèle), la **preuve** que c'est réussi (vérifiée par le code quand c'est possible), et des **phrases** (réelles, ou proches quand il n'y en a pas) jouées par le banc `amelioration\banc-taches-fiables.ps1`.
 
 Principe (diagnostic du 28/11) : une tâche fiable passe par **un chemin court et connu** : le code ou un outil vérifié d'abord, un seul modèle choisi d'avance quand il faut écrire, Goose seulement pour ce qu'aucun outil ne sait faire. Hors de cette liste : oOTA propose un plan (mode projet) ou dit franchement que c'est trop gros (étape 5).
