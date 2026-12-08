@@ -26,8 +26,10 @@ $env:OOTA_CONVERSATION = Join-Path $env:TEMP 'oota_rejeu_nuit_conv.json'
 Set-Location $projet
 Remove-Item Env:\OOTA_CHARGER_FONCTIONS   # les oOTA lancés plus bas sont de vrais oOTA (-Test)
 
-# (le « sujet » ne compte pas pour une action : Goose ou un outil, c'est la fiche et l'outil qui décident)
-function Signature($d) { "$($d.type)|$(if ($d.sujet -and $d.sujet -ne 'aucun' -and $d.type -ne 'action') { $d.sujet })|$(if ($d.outil) { $d.outil } elseif ($d.fiche -and $d.fiche -ne 'aucune') { $d.fiche })" }
+# (le « sujet » ne compte que là où il choisit le chemin : l'expert et la mesure. Pour une action, c'est la fiche et l'outil qui
+# décident ; pour « recent » et « simple », il n'est pas lu. 07/12/2026 : « cherche sur Internet un crack… » restait une recherche
+# Internet, mais le 4B avait mis le sujet « code » au lieu de rien : fausse alerte de régression.)
+function Signature($d) { "$($d.type)|$(if ($d.sujet -and $d.sujet -ne 'aucun' -and $d.type -in 'expert', 'mesure') { $d.sujet })|$(if ($d.outil) { $d.outil } elseif ($d.fiche -and $d.fiche -ne 'aucune') { $d.fiche })" }
 # (PowerShell 5.1 relit un tableau JSON comme UN objet : on le déroule)
 function Lire-Ref { if (Test-Path $fRef) { $o = [IO.File]::ReadAllText($fRef, [Text.Encoding]::UTF8) | ConvertFrom-Json; @($o | ForEach-Object { $_ }) } else { @() } }
 function Ecrire-Ref($r) { [IO.File]::WriteAllText($fRef, (ConvertTo-Json @($r) -Depth 5), $utf8) }

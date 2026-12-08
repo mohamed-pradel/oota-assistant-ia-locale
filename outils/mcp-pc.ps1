@@ -15,7 +15,7 @@ function Send($obj) { $out.WriteLine(($obj | ConvertTo-Json -Compress -Depth 20)
 function Reply($id, $result) { Send @{ jsonrpc = '2.0'; id = $id; result = $result } }
 # Lance un script d'oOTA dans un PowerShell séparé (un « exit » du script ne coupe pas ce serveur), sortie en UTF-8
 function Lancer([string]$script, [hashtable]$params) {
-    $args_ = ($params.GetEnumerator() | Where-Object { $_.Value } | ForEach-Object { "-$($_.Key) '$(([string]$_.Value) -replace "'", "''")'" }) -join ' '
+    $args_ = ($params.GetEnumerator() | Where-Object { $_.Value } | ForEach-Object { "-$($_.Key) '$([Management.Automation.Language.CodeGeneration]::EscapeSingleQuotedStringContent([string]$_.Value))'" }) -join ' '
     $cmd = "[Console]::OutputEncoding=[Text.Encoding]::UTF8; & '$(Join-Path $outils $script)' $args_"
     $code = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($cmd))
     $ancien = [Console]::OutputEncoding; [Console]::OutputEncoding = $utf8
@@ -63,7 +63,7 @@ $tools = @(
     @{ name = 'carnet_commandes'
        description = "Donne la bonne commande pour une action (Windows, PowerShell, page des Paramètres, adb/téléphone, git, winget…) avec des exemples prêts à copier, ou les étapes de Microsoft pour une panne Windows. À utiliser avant d'écrire une commande dont tu n'es pas sûr, au lieu de l'inventer."
        inputSchema = @{ type = 'object'; properties = @{
-            quoi = @{ type = 'string'; description = "2 à 5 mots sur l'action (ex. « fermer un processus », « adresse ip », « désinstaller application téléphone »)" } }; required = @('quoi') } },
+            quoi = @{ type = 'string'; description = "2 à 5 mots tirés de la demande du moment : le verbe, puis ce qu'il vise (logiciel, fichier, réglage…)" } }; required = @('quoi') } },
     # 28/11 (refonte, étape B) : Goose avait inventé quel modèle avait répondu ; le dossier de demande le dit
     @{ name = 'qui_a_repondu'
        description = "Dit qui a traité les dernières demandes d'oOTA (outil, Goose et son modèle, juge, relances), lu dans son dossier. Ne devine jamais un modèle : appelle cet outil."

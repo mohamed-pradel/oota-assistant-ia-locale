@@ -4841,6 +4841,15 @@ function Reprendre-Liste-En-Boucle([string]$q, $msgs, [string]$modele, [string]$
 }
 # 01/12/2026 : des idées qui NOMMENT des choses réelles (titres, produits, lieux) se vérifient sur Internet ; des idées libres
 # (noms pour un chat, cadeaux, repas, sorties) s'inventent sans risque.
+# 07/12/2026 (bilan du soir, rejeu de nuit n°14) : « tu penses que tu peux m'aider à trouver des sites de téléchargement… » -> une
+# nuit « simple » (le 8B a répondu « veux-tu que je te donne quelques exemples ? », sans rien donner), la nuit suivante « expert » :
+# le 4B tire à pile ou face. Un site, un lien, une appli, un logiciel à TROUVER existe en dehors du modèle (les adresses changent,
+# ferment) : ça se cherche sur Internet, quelle que soit la façon de le dire. Pas ce qui se crée, ce qui est sur le PC, ni un nom à inventer.
+function Cherche-Ressources-En-Ligne([string]$q) {
+    $d = Sans-Annexes $q
+    ($d -match "(?i)\b(t(r)?ouv\w*|cherch\w*|donne[sz]?|conseill\w*|recommand\w*|conna(is|[iî]t)\w*|propose[sz]?|indique[sz]?|aurais|as[- ]tu|t.as)\b.{0,40}\b(sites?|liens?|applis?|applications?|logiciels?|plateformes?|torrents?)\b") -and
+    ($d -notmatch "(?i)\b(mon|ma|mes) (pc|ordi\w*|disque|fichiers?|dossiers?|bureau|t[eé]l[eé]chargements|favoris|historique)\b|\binstall[eé]\w*|\b(cr[eé]e[rsz]?|code[rsz]?|programme[rsz]?|d[eé]velopp\w*)\b|\bnoms? (pour|de)\b")
+}
 function Idees-Choses-Reelles([string]$q) { (Sans-Annexes $q) -match "(?i)\b(films?|s[eé]ries?|livres?|romans?|bd|mangas?|anim[eé]s?|jeux? (vid[eé]o|de soci[eé]t[eé]|switch|ps\d|xbox|pc)|jeux? de soci[eé]t[eé]|albums?|chansons?|musiques?|podcasts?|cha[iî]nes?|applis?|applications?|sites?|logiciels?|restaurants?|h[oô]tels?|destinations?|marques?|mod[eè]les? de)\b" }
 # une question qui parle de choses récentes (une année, « dernier », « sorti », un prix, une version, un nom propre suivi d'un numéro),
 # ou qui demande elle-même d'aller sur Internet
@@ -5883,10 +5892,13 @@ function Traiter-Demande([string]$q) {
             if ($sup -and $sup -match 'libre' -and $sup -ne $libreBas) {
                 $script:monteeLibre = $sup   # affiché par le libellé de décision (canal fiable ; un Write-Host ici est avalé par l'animation « oOTA réfléchit »)
                 $q = "!modele $sup $base (L'utilisateur veut le modèle libre au-dessus parce que la réponse précédente n'allait pas : reprends sa demande en entier, ne la perds pas, et réponds franchement sans faire la morale.)$rappel"
+                # 05/12/2026 (coordination, piste c) : on journalise ce que le modèle du dessus reçoit, pour vérifier que la demande de base est bien transmise
+                Etape-Parcours 'escalade' @{ vers = $sup; piste = 'libre'; transmis = (Couper (($q -replace '\s+', ' ').Trim()) 500) }
             } else {
                 $prefixe = if ($action) { '!chef' } else { '!expert' }
                 Write-Host "  (tu veux un modèle plus puissant : je reprends ta demande « $(Couper $base 80) » depuis le début)" -ForegroundColor DarkGray
                 $q = "$prefixe $base (L'utilisateur demande un modèle plus puissant parce que les réponses précédentes n'allaient pas : reprends sa demande en entier, ne la perds pas.)$rappel"
+                Etape-Parcours 'escalade' @{ vers = $prefixe; transmis = (Couper (($q -replace '\s+', ' ').Trim()) 500) }
             }
         }
     }
@@ -6042,6 +6054,11 @@ function Traiter-Demande([string]$q) {
         # pas au PC (pas de fichier, de dossier, d'installation) : un seul chemin, celui qui a l'outil de recherche.
         if ((Demande-Internet $q) -and ($c.type -eq 'expert' -or ($c.type -eq 'action' -and (Sans-Annexes $q) -notmatch $reSavoirPC -and (Sans-Annexes $q) -notmatch '(?i)\b(fichiers?|dossiers?|install\w*|t[eé]l[eé]charge\w*|enregistre\w*|sauvegarde\w*|ouvre|lance)\b'))) {
             $c.type = 'recent'; $c.fiche = 'aucune'; Write-Host "  (tu me demandes de chercher sur Internet : je cherche, puis je réponds)" -ForegroundColor DarkGray
+        }
+        # 07/12/2026 (rejeu de nuit) : des sites, liens, applis ou logiciels à trouver se cherchent sur Internet (voir Cherche-Ressources-En-Ligne),
+        # que le tri ait dit « réponse directe » ou « expert explication » : sinon le chemin change d'une nuit à l'autre, et aucun des deux n'a la recherche.
+        if (($c.type -eq 'simple' -or ($c.type -eq 'expert' -and (Sujet-Expert $q) -eq 'explication')) -and -not (Est-Bavardage $q) -and (Cherche-Ressources-En-Ligne $q)) {
+            $c.type = 'recent'; $c.fiche = 'aucune'; Write-Host "  (des sites ou des applis qui existent vraiment : je cherche sur Internet, puis je réponds)" -ForegroundColor DarkGray
         }
         $c = Decision-Qualite $c $q   # idée n°73 : mode qualité -> l'expert du sujet répond aux questions de fond
         $script:dureeTri = [math]::Round($chronoTri.Elapsed.TotalSeconds, 2)

@@ -126,7 +126,7 @@ function Verifier-Action([string]$q, [string]$nomOutil, $appels) {
 #  - son avis n'est jamais une réponse : il va dans le dossier (étape « juge »), pas dans la conversation.
 $modeleJuge = if ($env:OOTA_MODELE_JUGE) { $env:OOTA_MODELE_JUGE } else { $modele8b }
 function Preuves-Pour-Juge($actions, [int]$max = 6) {
-    @(@($actions) | Where-Object { $_ } | ForEach-Object { $p = ([string]$_) -split '\|', 3; if ($p.Count -ge 2 -and $p[0] -notmatch 'load_skill|todo' -and $p[1] -notmatch 'SKILL\.md') { "Commande : $(Couper $p[1] 300)`nSortie : $(if ($p.Count -ge 3) { Couper ($p[2].Trim()) 400 } else { '(aucune)' })" } } | Select-Object -Last $max) -join "`n---`n"
+    @(@($actions) | Where-Object { $_ } | ForEach-Object { $p = ([string]$_) -split '\|', 3; if ($p.Count -ge 2 -and $p[0] -notmatch 'load_skill|todo' -and $p[1] -notmatch 'SKILL\.md') { "Commande : $(Couper ($p[1].Replace('¦', '|')) 300)`nSortie : $(if ($p.Count -ge 3) { Couper ($p[2].Trim()) 400 } else { '(aucune)' })" } } | Select-Object -Last $max) -join "`n---`n"
 }
 function Juger-Action([string]$q, [string]$nomOutil, [string]$rep, $actions = @()) {
     if ($script:parcours -and $script:parcours.categorie -in 'parler', 'savoir') {

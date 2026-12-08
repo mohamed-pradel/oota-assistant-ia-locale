@@ -319,19 +319,23 @@ def main(argv):
         return 1
     os.makedirs(dest, exist_ok=True)
     faits = 0
+    rates = []
     for rel, d, _ in lignes:
         if d:
             cible = os.path.join(dest, d)
-            os.makedirs(os.path.dirname(cible), exist_ok=True)
-            shutil.copy2(os.path.join(source, rel), cible)   # copie : l'original ne bouge pas
-            faits += 1
+            try:   # un fichier illisible n'arrête pas les autres
+                os.makedirs(os.path.dirname(cible), exist_ok=True)
+                shutil.copy2(os.path.join(source, rel), cible)   # copie : l'original ne bouge pas
+                faits += 1
+            except OSError:
+                rates.append(rel)
     with open(os.path.join(dest, 'index - origine vers nouveau.csv'), 'w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f, delimiter=';')
         w.writerow(['Fichier original', 'Nouvel emplacement'])
         for rel, d, dbl in lignes:
-            w.writerow([rel, d or f'DOUBLON de {dbl} (non copié)'])
+            w.writerow([rel, 'PAS COPIÉ (illisible ou chemin trop long)' if rel in rates else d or f'DOUBLON de {dbl} (non copié)'])
     # vérification : chaque copie existe avec la bonne taille, et l'original a toujours tous ses fichiers
-    manquants = [d for r, d, _ in lignes if d and os.path.getsize(os.path.join(dest, d)) != infos[r]['taille']]
+    manquants = [d for r, d, _ in lignes if d and (not os.path.exists(os.path.join(dest, d)) or os.path.getsize(os.path.join(dest, d)) != infos[r]['taille'])]
     restants = sum(1 for r in infos if os.path.exists(os.path.join(source, r)))
     if manquants:
         print(f"ÉCHEC : {len(manquants)} copies incomplètes, par exemple « {manquants[0]} ».")
