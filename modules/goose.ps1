@@ -188,7 +188,9 @@ function Lancer-Goose([string]$q, [switch]$Expert, [switch]$Docs, [string]$Fiche
         # Pendant une tâche sur un projet, Goose démarre DANS le dossier du projet (même effet pour toutes ses commandes).
         $dossierAvantGoose = (Get-Location).Path
         if ((Tache-Active) -and $script:tache.dossier -and (Test-Path -LiteralPath ([string]$script:tache.dossier) -PathType Container)) { Set-Location -LiteralPath ([string]$script:tache.dossier) }
-        & $goose @a 2>&1 | ForEach-Object {
+        # 09/12/2026 (essai en vrai, point 1) : Échap n'arrêtait pas Goose : goose.exe lisait le clavier de la console et prenait les touches
+        # avant le veilleur. Son entrée est une entrée vide : le clavier reste au veilleur (Échap / « stop »).
+        $null | & $goose @a 2>&1 | ForEach-Object {
             $ligneG = "$_"
             if ($ligneG -notmatch '^\s*\{') {   # bannière de Goose (logo, « goose is ready ») ou message d'erreur en texte
                 if ($ligneG -match '(?i)error|failed|erreur') { [void]$brouillon.AppendLine($ligneG) }
@@ -513,10 +515,12 @@ function Lancer-Goose([string]$q, [switch]$Expert, [switch]$Docs, [string]$Fiche
     }
     # 15/11 (points 9 et 20) : on affiche la réponse finale seule, mise en forme, et c'est ELLE qui va dans l'historique
     # (avant : les 1500 derniers caractères bruts, avec la liste « dir », les commandes et « Exceeded auto-compact… »).
-    if (-not $finale) { $finale = "Mon capitaine, Goose a fini sans écrire de réponse. Tape !details pour voir ce qu'il a fait." }
     # tutoiement imposé (point 3), en dehors des blocs de code
     $finale = (([regex]::Split($finale, '(```[\s\S]*?```)')) | ForEach-Object { if ($_.StartsWith('```')) { $_ } else { Tutoyer $_ } }) -join ''
     $finale = Sans-Consigne-Recopiee $finale ([string]$argGoose)   # n°210
+    # 09/12/2026 (essai en vrai, point 4) : « Mon capitaine, » seul, 3 fois : une réponse vide ou réduite à l'accroche est remplacée
+    # par ce que les commandes ont donné (bilan, ou le dernier résultat tel quel), sinon par un aveu clair
+    if (Est-Reponse-Vide $finale) { $finale = Reponse-De-Secours $q @($resultatsOutils) }
     $finale = Ajouter-Capitaine $finale
     Write-Host ""; Afficher-Texte $finale
     if ($suivi.n) { Write-Host "  ($($suivi.n) commande(s) lancée(s) · !details pour voir le travail de Goose)" -ForegroundColor DarkGray }

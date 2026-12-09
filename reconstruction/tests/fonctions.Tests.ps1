@@ -1438,9 +1438,9 @@ Describe 'Une suite de ce qu''oOTA vient de faire sur le PC reste sur le PC (aig
     }
     It '30/11 : « !libre » -> le modèle libre répond directement ; absent -> dit franchement' {
         Mock Modele-Libre { 'qwen3.5-4b-libre-32k' }
-        Decider '!libre où trouver des jeux crackés ?' $histoPC 'action' | Should Match 'modèle imposé : qwen3\.5-4b-libre-32k'
+        Decider '!libre raconte une blague noire' $histoPC 'action' | Should Match 'modèle imposé : qwen3\.5-4b-libre-32k'
         Mock Modele-Libre { $null }
-        Decider '!libre où trouver des jeux crackés ?' $histoPC 'action' | Should Match "Modèle libre absent"
+        Decider '!libre raconte une blague noire' $histoPC 'action' | Should Match "Modèle libre absent"
         @($commandesOota | Where-Object { $_.c -eq '!libre' }).Count | Should Be 1
     }
     It 'la même suite classée « simple » -> action sur le PC' {

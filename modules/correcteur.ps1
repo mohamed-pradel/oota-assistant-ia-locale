@@ -105,6 +105,21 @@ function Garder-Seulement-Fautes([string]$orig, [string]$corr, $spans) {
                 foreach ($s in $spans) { if ($s.debut -lt $f -and ($s.debut + $s.longueur) -gt $d) { $signale = $true; break } }
             } else { $signale = $true }   # un mot AJOUTÉ (« ne » de « je n'ai ») : gardé, il ne remplace rien de juste
             $garder = $memes -or $signale
+            # 09/12/2026 (A_AMELIORER du 02/12) : un mot SIGNALÉ pouvait être remplacé par un autre mot juste (« Pouvez vous » ->
+            # « Pourriez-vous ») : le modèle réécrivait au lieu de corriger. Sa version est gardée si elle reste proche de l'original
+            # (une faute corrigée change peu de lettres) ou si c'est une proposition de LanguageTool ; sinon la proposition la plus
+            # proche de sa version la remplace (pas forcément la 1re : « les enfant » -> « l'enfant » était faux).
+            if ($signale -and -not $memes -and $xs.Count -and $ys.Count) {
+                $deb = $xs[0].pos; $fin = $xs[$xs.Count - 1].pos + $xs[$xs.Count - 1].mot.Length
+                $origBloc = $orig.Substring($deb, $fin - $deb); $modBloc = @($ys | ForEach-Object { $_.mot }) -join ' '
+                $cands = @(foreach ($s in $spans) { if ($s.debut -ge $deb -and ($s.debut + $s.longueur) -le $fin) { foreach ($p in @($s.propositions)) { $origBloc.Remove($s.debut - $deb, $s.longueur).Insert($s.debut - $deb, $p) } } })
+                $sm = & $simple $modBloc; $so = & $simple $origBloc
+                $proche = (Distance-Mots $so $sm) -le [math]::Max(2, [math]::Floor($so.Length / 4))
+                if ($cands.Count -and -not $proche -and -not @($cands | Where-Object { (& $simple $_) -eq $sm }).Count) {
+                    $meilleur = @($cands | Sort-Object { Distance-Mots (& $simple $_) $sm } | Select-Object -First 1)[0]
+                    [void]$sb.Append($meilleur + $b.y[$b.y.Count - 1].sep); continue
+                }
+            }
         }
         if ($garder) { foreach ($w in $b.y) { [void]$sb.Append($w.mot + $w.sep) } }
         else {
@@ -149,7 +164,7 @@ function Corriger-Texte-Modele([string]$texte) {
             if ($r2) { $r = $r2; $passes = 2 }
         }
     }
-    if ($r) { $r = Garder-Seulement-Fautes $texte $r @($lt.matches | ForEach-Object { [pscustomobject]@{ debut = [int]$_.offset; longueur = [int]$_.length } }) }
+    if ($r) { $r = Garder-Seulement-Fautes $texte $r @($lt.matches | ForEach-Object { [pscustomobject]@{ debut = [int]$_.offset; longueur = [int]$_.length; propositions = @($_.replacements | Select-Object -First 3 | ForEach-Object { [string]$_.value }) } }) }
     # contrôle par le code : longueur proche, et pas plus de mots changés que de fautes repérées (+ 3 oubliées), sinon les
     # propositions de LanguageTool sont appliquées telles quelles
     $ch = Mots-Changes $texte $r

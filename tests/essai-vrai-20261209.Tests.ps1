@@ -148,8 +148,9 @@ Describe 'Essai en vrai 09/12 (contrôle de généralisation) : tâche de la vei
             $script:tache = [ordered]@{ objectif = 'tu peux faire l''étape 5'; fiche = 'aucune'; debut = (Get-Date).AddHours(-9).ToString('o'); maj = (Get-Date).AddHours(-9).ToString('o'); fini = $false; indexHisto = 0; derniere = '' }
             [void]$historique.Add(@{ role = 'user'; content = 'tu peux me mettre sumatra pdf sur le pc' }); [void]$historique.Add(@{ role = 'assistant'; content = 'Installation réussie de SumatraPDF.'; source = 'pc' })
             Suite-De-Tache 'oui' | Should Be $null
-            $script:tache.maj = (Get-Date).ToString('o')   # tâche touchée à l'instant : le « oui » la reprend toujours
-            Suite-De-Tache 'oui' | Should Be 'continuer'
+            $script:tache.maj = (Get-Date).ToString('o')   # tâche touchée à l'instant : « continue » la reprend toujours
+            Suite-De-Tache 'continue' | Should Be 'continuer'
+            Suite-De-Tache 'oui' | Should Be $null   # 09/12 (2e essai, point 6) : un « oui » seul répond à une question ; ici oOTA n'en a posé aucune
         } finally { $historique.Clear(); foreach ($m in $hAvant) { [void]$historique.Add($m) }; $script:tache = $tAvant; $script:accordAttendu = $aAvant }
     }
     It 'les verbes d''action courants sont connus de la porte d''entrée (le 4B ne tranche plus « parler »)' {

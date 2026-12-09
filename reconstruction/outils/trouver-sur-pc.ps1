@@ -117,9 +117,12 @@ public static System.Collections.Generic.List<string> Lister() {
         Start-Sleep -Milliseconds 500
         foreach ($w in [OotaOuv.W]::Lister()) {
             $h, $titre = $w -split '\|', 2
-            if (-not $avantF.ContainsKey($h) -or ($nomVise.Length -ge 4 -and (Simple $titre).Contains((Simple $nomVise)))) { $vue = $titre; break }
+            if (-not $avantF.ContainsKey($h) -or ($nomVise.Length -ge 4 -and (Simple $titre).Contains((Simple $nomVise)))) { $vue = $titre; $hVue = $h; break }
         }
     }
+    # 09/12/2026 (2e essai, point 6) : « écris dedans : … » juste après doit viser CETTE fenêtre (outils\ecrire-dans-fenetre.ps1)
+    if ($vue) { try { $fEtat = if ($env:OOTA_FENETRE_ETAT) { $env:OOTA_FENETRE_ETAT } else { Join-Path $env:LOCALAPPDATA 'oOTA\derniere-fenetre.json' }
+        [IO.File]::WriteAllText($fEtat, (@{ handle = [long]$hVue; titre = $vue; date = (Get-Date).ToString('o') } | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding $false)) } catch {} }
     if ($vue) { Write-Output "`nOUVERT : $commande (vérifié : fenêtre « $vue » à l'écran)" }
     else { Write-Output "`nOUVERT : $commande (lancé, mais aucune fenêtre nouvelle vue en 10 s : il démarre peut-être encore)" }
 }
