@@ -18,6 +18,8 @@ $dl = try { [Environment]::ExpandEnvironmentVariables((Get-ItemProperty 'HKCU:\S
 if (-not $dl -or -not (Test-Path -LiteralPath $dl)) { $dl = "$u\Downloads" }
 function Taille([double]$o) { if ($o -ge 1GB) { '{0:N1} Go' -f ($o / 1GB) } elseif ($o -ge 1MB) { '{0:N0} Mo' -f ($o / 1MB) } else { '{0:N0} Ko' -f [math]::Max(1, $o / 1KB) } }
 $connus = [ordered]@{ 'documents' = "$u\Documents"; 'images' = "$u\Pictures"; 'bureau' = "$u\Desktop"; 'videos' = "$u\Videos"; 'musique' = "$u\Music"; 'telechargements' = $dl }
+# dossiers déplacés (OneDrive, D:) : Windows connaît leur vraie place
+if ($u -eq [Environment]::GetFolderPath('UserProfile')) { foreach ($k in @{ documents = 'MyDocuments'; images = 'MyPictures'; bureau = 'Desktop'; videos = 'MyVideos'; musique = 'MyMusic' }.GetEnumerator()) { $v = [Environment]::GetFolderPath($k.Value); if ($v) { $connus[$k.Key] = $v } } }
 $alias = @{ 'photos' = 'images'; 'pictures' = 'images'; 'desktop' = 'bureau'; 'vidéos' = 'videos'; 'musiques' = 'musique'; 'music' = 'musique'; 'téléchargements' = 'telechargements'; 'downloads' = 'telechargements'; 'document' = 'documents'; 'image' = 'images' }
 
 # ---------------- point de restauration (admin) ----------------
@@ -70,7 +72,7 @@ $memeDisque = (Split-Path -Qualifier ([IO.Path]::GetFullPath($dest))) -eq $env:S
 $oem = [Text.Encoding]::GetEncoding([Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage)
 function A-Copier([string]$src, [string]$dst) {
     $ancien = [Console]::OutputEncoding; try { [Console]::OutputEncoding = $oem } catch {}
-    try { @(robocopy $src $dst /E /L /XJ /FFT /R:0 /W:0 /NJH /NJS /NDL /NC /BYTES /FP /XF desktop.ini thumbs.db /XD '$RECYCLE.BIN' 'System Volume Information' | Where-Object { $_ -match '^\s*(\d+)\s+(\S.*)$' } | ForEach-Object { [pscustomobject]@{ octets = [int64]$Matches[1]; fichier = $Matches[2].Trim() } }) }
+    try { @(robocopy $src $dst /E /L /XX /XJ /FFT /R:0 /W:0 /NJH /NJS /NDL /NC /BYTES /FP /XF desktop.ini thumbs.db /XD '$RECYCLE.BIN' 'System Volume Information' | Where-Object { $_ -match '^\s*(\d+)\s+(\S.*)$' } | ForEach-Object { [pscustomobject]@{ octets = [int64]$Matches[1]; fichier = $Matches[2].Trim() } }) }
     finally { try { [Console]::OutputEncoding = $ancien } catch {} }
 }
 
@@ -105,6 +107,7 @@ foreach ($k in $sources.Keys) {
     $copies += ($avant.Count - $manque.Count); $octets += (($avant | Measure-Object octets -Sum).Sum - ($manque | Measure-Object octets -Sum).Sum); $restants += $manque.Count
     "- $k : $($avant.Count - $manque.Count) fichier(s) copié(s)$(if ($manque.Count) { ", $($manque.Count) PAS copié(s)" })$(if ($code -ge 8) { " (robocopy : code $code)" })"
     foreach ($r in $manque | Select-Object -First 3) { "    · pas copié : $($r.fichier) (ouvert par un programme ou accès refusé ?)" }
+    if ($code -ge 8 -and -not $manque.Count) { $restants++ }   # source absente : rien à copier n'est pas une réussite
     $erreurs += $err
 }
 $duree = [math]::Round(((Get-Date) - $debut).TotalMinutes, 1)

@@ -50,7 +50,8 @@ function Version-Installee {
 function Noter-Version([string]$sha, [string]$date, [string]$message) {
     New-Item -ItemType Directory -Force (Split-Path $fichierVersion) | Out-Null
     $j = [ordered]@{ sha = $sha; date = $date; message = $message; installee_le = (Get-Date -Format 'yyyy-MM-dd HH:mm'); projet = $Projet } | ConvertTo-Json
-    [IO.File]::WriteAllText($fichierVersion, $j, $utf8)
+    [IO.File]::WriteAllText("$fichierVersion.tmp", $j, $utf8)   # écriture atomique : une coupure ne laisse pas un fichier tronqué
+    Move-Item -LiteralPath "$fichierVersion.tmp" -Destination $fichierVersion -Force
 }
 # Titre d'un changement : pour une fusion (« Merge pull request #7 from … »), le vrai titre est la ligne d'après
 function Titre-Changement([string]$message) {
@@ -86,6 +87,12 @@ function Executer([string]$script, [string[]]$arguments = @()) {
     $s = & powershell -NoProfile -ExecutionPolicy Bypass -File $script @arguments 2>&1 | ForEach-Object { "$_" } | Out-String
     return [pscustomobject]@{ code = $LASTEXITCODE; sortie = $s }
 }
+# « zip slip » : une entrée « ..\ » ou absolue écrirait hors du dossier de travail (Expand-Archive 5.1 ne le vérifie pas) -> exception
+function Verifier-Archive([string]$zip) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $zf = [IO.Compression.ZipFile]::OpenRead($zip)
+    try { foreach ($en in $zf.Entries) { if ($en.FullName -match '(^|[\\/])\.\.([\\/]|$)' -or [IO.Path]::IsPathRooted($en.FullName)) { throw "archive refusée : chemin dangereux « $($en.FullName) »" } } } finally { $zf.Dispose() }
+}
 # Copie l'arbre $de dans $vers ; renvoie la liste des chemins relatifs copiés
 function Copier-Arbre([string]$de, [string]$vers) {
     $liste = New-Object System.Collections.ArrayList
@@ -114,7 +121,7 @@ if ($Action -eq 'Installer' -and $env:OOTA_DANS_GOOSE -eq '1') {
 }
 
 if ($Action -eq 'Noter') {
-    if (-not $Sha) { Write-Output "ERREUR : -Sha manquant"; exit 1 }
+    if ($Sha -notmatch '^[0-9a-fA-F]{7,40}$') { Write-Output "ERREUR : -Sha manquant ou invalide"; exit 1 }   # le sha finit dans une URL de l'API
     $d = ''; $m = ''
     try { $c = Appel-GitHub "$api/commits/$Sha"; $d = $c.commit.committer.date; $m = Titre-Changement $c.commit.message } catch {}
     Noter-Version $Sha $d $m
@@ -125,6 +132,7 @@ if ($Action -eq 'Noter') {
 # --- Dernière version sur GitHub ---------------------------------------------------------------------
 try { $dernier = Appel-GitHub "$api/commits/main" } catch { Write-Output "ERREUR : $($_.Exception.Message)"; exit 1 }
 $nouveauSha = [string]$dernier.sha
+if ($nouveauSha -notmatch '^[0-9a-f]{40}$') { Write-Output "ERREUR : réponse de GitHub inattendue (identifiant de version invalide). Rien n'a été changé."; exit 1 }
 $nouvelleDate = try { ([datetime]$dernier.commit.committer.date).ToString('dd/MM/yyyy HH:mm') } catch { '' }
 $installee = Version-Installee
 if ($installee -and $installee.sha -eq $nouveauSha) {
@@ -154,6 +162,7 @@ try {
     $entetes = @{ 'User-Agent' = 'oOTA-mise-a-jour' }
     try { Invoke-WebRequest "$api/zipball/$nouveauSha" -Headers $entetes -OutFile $zip -UseBasicParsing -TimeoutSec 300 }
     catch { $entetes.Authorization = "Bearer $(Jeton-GitHub)"; Invoke-WebRequest "$api/zipball/$nouveauSha" -Headers $entetes -OutFile $zip -UseBasicParsing -TimeoutSec 300 }
+    Verifier-Archive $zip
     Expand-Archive $zip "$travail\x" -Force
     $racine = @(Get-ChildItem "$travail\x" -Directory)[0].FullName
     if (-not (Test-Path "$racine\assistant.ps1") -or -not (Test-Path "$racine\installer.ps1")) { throw "le fichier téléchargé n'est pas une version d'oOTA (assistant.ps1 absent)" }
@@ -221,7 +230,7 @@ if (-not $SansTests -and (Test-Path (Join-Path $Projet 'tests\lancer-tests.ps1')
             exit 1
         }
         Write-Output "Ces tests rataient déjà avant (rien de cassé par la mise à jour) : je remets la nouvelle version."
-        $r = Appliquer
+        try { $r = Appliquer } catch { $r = [pscustomobject]@{ ok = $false; aFaire = @(); sortie = $_.Exception.Message } }   # une exception ici laissait le projet à moitié remplacé
         if (-not $r.ok) { Revenir-En-Arriere; Write-Output "ERREUR : la nouvelle version ne s'est pas réinstallée ; tout est revenu comme avant."; exit 1 }
     } else { Write-Output "Tests : $($apres.bilan)" }
 }

@@ -26,7 +26,7 @@ function Budget-Depasse {
 # Les commandes (et leurs résultats) de toutes les sessions de Goose de la demande, pour le bilan honnête
 function Resultats-Du-Dossier {
     $d = $script:parcours; if (-not $d) { return @() }
-    @(foreach ($e in @($d.etapes | Where-Object { $_.quoi -eq 'goose' })) { foreach ($c in @($e.commandes)) { $p = ([string]$c) -split '\|', 3; if ($p.Count -ge 2 -and $p[0] -notmatch 'load_skill|todo') { "Commande : $($p[1])`nRésultat : $(if ($p.Count -ge 3) { $p[2] })" } } })
+    @(foreach ($e in @($d.etapes | Where-Object { $_.quoi -eq 'goose' })) { foreach ($c in @($e.commandes)) { $p = ([string]$c) -split '\|', 3; if ($p.Count -ge 2 -and $p[0] -notmatch 'load_skill|todo') { if ($p[0] -match 'carnet_commandes') { "Aide consultée (rien n'a été exécuté sur le PC) : $($p[1])" } else { "Commande : $($p[1].Replace('¦', '|'))`nRésultat : $(if ($p.Count -ge 3) { $p[2] })" } } } })
 }
 function Arreter-Budget([string]$q, [string]$raison, [string]$Fiche = 'aucune', [string]$PourHistorique = '', $resultats = @()) {
     Write-Host "`n  ⏸ oOTA : je m'arrête pour cette demande : $raison." -ForegroundColor Yellow
@@ -93,10 +93,12 @@ function Deja-Essaye([int]$max = 8) {
 function Relancer-Goose([string]$consigne, $r, [string]$modeleAvant, [string]$Fiche = 'aucune', [string]$PourHistorique = '') {
     $sup = Modele-Au-Dessus $modeleAvant
     Write-Host "`n  ⚠ $($r.message)$(if ($sup -ne $modeleAvant) { " (avec $sup)" })" -ForegroundColor Yellow
-    Etape-Parcours 'relance' @{ type = $r.type; raison = $r.raison; vers = $sup }
     if ($r.incident) { Noter-Incident $r.incident }
     $deja = Deja-Essaye
     if ($deja -and $r.type -ne 'lieu') { $consigne += "`n(Déjà fait dans cette demande, ne le refais pas à l'identique :`n$deja)" }
+    # 05/12/2026 (coordination, piste c de RESTRUCTURATION §7) : on journalise CE QUE le modèle du dessus reçoit (transmis), tronqué,
+    # pour vérifier après coup que la demande de base et le contexte ont bien été transmis (pas perdus) lors d'un passage de relais.
+    Etape-Parcours 'relance' @{ type = $r.type; raison = $r.raison; vers = $sup; transmis = (Couper (($consigne -replace '\s+', ' ').Trim()) 500) }
     $lieu = $r.type -eq 'lieu'   # la relance « lieu » apporte déjà son contexte (les emplacements trouvés) : pas de fil de conversation en plus
     if ($lieu) { $script:relanceLieu = $true } else { $script:relanceMesure = $true }
     try { Lancer-Goose $consigne -Fiche $Fiche -PourHistorique $PourHistorique -ModeleImpose $sup } finally { if ($lieu) { $script:relanceLieu = $false } else { $script:relanceMesure = $false } }

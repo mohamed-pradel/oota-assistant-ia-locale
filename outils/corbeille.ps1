@@ -185,18 +185,6 @@ if ($cmdSeule) {
         if (-not $exeOota) { continue }
         try { $pOota = Start-Process $exeOota -ArgumentList $serveursOota[$progOota] -WindowStyle Hidden -PassThru -ErrorAction Stop; [void]$pOota.WaitForExit(20000) } catch {}
     }
-    # 16/11/2026 (idée n°47) : Goose écrit souvent  powershell -Command "…$x…"  alors qu'il est DÉJÀ dans PowerShell. Le PowerShell
-    # extérieur remplace $x par du vide AVANT de lancer l'autre (« if() », « .SizeRemaining ») : 122 commandes sur 123 en erreur
-    # dans 19 sessions, d'où les boucles du test « disque ». Ici on a encore le texte intact : on lance la commande intérieure
-    # telle quelle, et on dit à Goose comment l'écrire la prochaine fois.
-    $propreOota = ($cmdSeule -replace '\\"', '"' -replace '"\s*$', '').Trim()
-    $interieure = if ($propreOota -match '(?is)^powershell(?:\.exe)?(?:\s+-(?:NoProfile|NonInteractive|NoLogo|(?:ExecutionPolicy|ep)\s+\w+))*\s+-(?:c|Command)\s+"(.*)"$') { $Matches[1] } else { '' }
-    if ($interieure -and $interieure -match '(?<!`)\$\w' -and $interieure -notmatch '(?<!`)"') {
-        [Console]::Out.WriteLine("(oOTA : tu es déjà dans PowerShell. « powershell -Command `"…`$…`" » vide les variables `$ avant de lancer la commande ; je l'ai lancée directement. La prochaine fois, écris la commande seule, sans « powershell -Command ».)")
-        $codeOota = 0
-        try { Invoke-Expression $interieure | Out-Default; if (-not $?) { $codeOota = 1 } } catch { [Console]::Error.WriteLine($_.ToString()); $codeOota = 1 }
-        [Console]::Out.Flush(); [Environment]::Exit($codeOota)
-    }
 }
 # 17/11/2026 : en rangeant des photos, Goose a supprimé le dossier d'origine, renommé les originaux et en a déplacé un sur le Bureau
 # (essai de Claude, sur des images d'essai). L'utilisateur : « les fenêtres qui demandent de supprimer ou faire quelque chose s'affichent sur
@@ -214,7 +202,7 @@ function Avant-Tache-Oota($e) {
 function Demande-Cite-Oota($e, [string]$verbes) {
     $d = ([string]$env:OOTA_DEMANDE).ToLower()
     if ($d -notmatch $verbes) { return $false }
-    $noms = @($e.FullName.ToLower()) + @(($e.FullName -split '\\' | Select-Object -Skip 1 | Select-Object -Last 3) | ForEach-Object { $_.ToLower() } | Where-Object { $_.Length -ge 4 })
+    $noms = @($e.FullName.ToLower()) + @(($e.FullName -split '\\' | Select-Object -Skip 1 | Select-Object -Last 3) | ForEach-Object { $_.ToLower() } | Where-Object { $_.Length -ge 4 -and $_ -notin 'users', 'desktop', 'documents', 'downloads', 'pictures', 'videos', 'music', 'projets', 'appdata', 'local', 'temp', "$env:USERNAME".ToLower() })
     return [bool](@($noms | Where-Object { $d.Contains($_) }).Count)
 }
 function Demander-Permission([string]$action, [string]$cible, [int]$nombre = 1) {
@@ -319,9 +307,24 @@ if ($cmdSeule -and $env:OOTA_DEMANDE -and $cmdSeule -match $reServiceOota) {
     }
 }
 # 17/11/2026 : la même permission pour « cmd /c del | rd | move | ren » (ces commandes ne passent pas par les fonctions ci-dessus)
-if ($cmdSeule -and $env:OOTA_DEMANDE -and $cmdSeule -match '(?i)\bcmd(\.exe)?\s+/[ck]\b.*\b(del|erase|rd|rmdir|move|ren|rename)\b') {
-    if (-not (Demander-Permission 'lancer une commande cmd qui supprime, déplace ou renomme' (($cmdSeule -replace '\\"', '"').Trim()))) {
-        [Console]::Out.WriteLine("REFUSÉ par l'utilisateur : il n'a pas autorisé cette commande cmd (suppression / déplacement). Fais la demande sans elle, ou demande-lui dans ta réponse.")
+if ($cmdSeule -and $env:OOTA_DEMANDE -and $cmdSeule -match '(?i)\bcmd(\.exe)?(\s+/[a-z](:\w+)?)*\s+/[ck]\b.*\b(del|erase|rd|rmdir|move|ren|rename)\b|\bIO\.(File|Directory)\]::(Delete|Move)\(|\.Delete\(|\brobocopy\b[^;|]*\s/(MIR|PURGE|MOVE)\b|(^|[;|{(&]\s*)Clear-Content\b') {
+    if (-not (Demander-Permission 'lancer une commande qui supprime, déplace, renomme ou vide' (($cmdSeule -replace '\\"', '"').Trim()))) {
+        [Console]::Out.WriteLine("REFUSÉ par l'utilisateur : il n'a pas autorisé cette commande (suppression / déplacement). Fais la demande sans elle, ou demande-lui dans ta réponse.")
         [Console]::Out.Flush(); [Environment]::Exit(1)
+    }
+}
+# Après les fonctions et contrôles ci-dessus : exécutée plus tôt, la commande intérieure les contournait (08/12/2026).
+if ($cmdSeule) {
+    # 16/11/2026 (idée n°47) : Goose écrit souvent  powershell -Command "…$x…"  alors qu'il est DÉJÀ dans PowerShell. Le PowerShell
+    # extérieur remplace $x par du vide AVANT de lancer l'autre (« if() », « .SizeRemaining ») : 122 commandes sur 123 en erreur
+    # dans 19 sessions, d'où les boucles du test « disque ». Ici on a encore le texte intact : on lance la commande intérieure
+    # telle quelle, et on dit à Goose comment l'écrire la prochaine fois.
+    $propreOota = ($cmdSeule -replace '\\"', '"' -replace '"\s*$', '').Trim()
+    $interieure = if ($propreOota -match '(?is)^powershell(?:\.exe)?(?:\s+-(?:NoProfile|NonInteractive|NoLogo|(?:ExecutionPolicy|ep)\s+\w+))*\s+-(?:c|Command)\s+"(.*)"$') { $Matches[1] } else { '' }
+    if ($interieure -and $interieure -match '(?<!`)\$\w' -and $interieure -notmatch '(?<!`)"') {
+        [Console]::Out.WriteLine("(oOTA : tu es déjà dans PowerShell. « powershell -Command `"…`$…`" » vide les variables `$ avant de lancer la commande ; je l'ai lancée directement. La prochaine fois, écris la commande seule, sans « powershell -Command ».)")
+        $codeOota = 0
+        try { Invoke-Expression $interieure | Out-Default; if (-not $?) { $codeOota = 1 } } catch { [Console]::Error.WriteLine($_.ToString()); $codeOota = 1 }
+        [Console]::Out.Flush(); [Environment]::Exit($codeOota)
     }
 }

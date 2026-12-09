@@ -308,6 +308,7 @@ while ($ecoute.IsListening) {
                 # idée n°75 (21/11/2026) : l'accueil « Bonjour, mon capitaine. » suit le surnom du profil (aucun = « Bonjour. »)
                 $pageD = [IO.File]::ReadAllText("$ici\discussion.html", [Text.Encoding]::UTF8)
                 $surn = ''; try { if ([IO.File]::ReadAllText((Join-Path (Split-Path $ici) 'profil_utilisateur.md'), [Text.Encoding]::UTF8) -match '(?im)^\s*-?\s*surnom\s*:[^\r\n]*?«\s*([^»\r\n]{1,40}?)\s*»') { $surn = $Matches[1].Trim() } } catch {}
+$surn = $surn -replace "'", [string][char]0x2019 -replace '[<>&"\\`$]', ''   # le surnom finit dans une chaîne JavaScript de discussion.html
                 if ($surn -ne 'mon capitaine') { $pageD = $pageD.Replace('Bonjour, mon capitaine.', $(if ($surn) { "Bonjour, $surn." } else { 'Bonjour.' })) }
                 Repondre $ctx 200 'text/html; charset=utf-8' ([Text.Encoding]::UTF8.GetBytes($pageD))
             }
@@ -315,6 +316,8 @@ while ($ecoute.IsListening) {
                 # même protection que « Tout arrêter » : POST + en-tête spécial (une page web malveillante ne peut pas l'envoyer)
                 if ($ctx.Request.HttpMethod -ne 'POST' -or $ctx.Request.Headers['X-oOTA'] -ne 'discussion') { Repondre $ctx 403 'text/plain' $utf8.GetBytes('interdit'); break }
                 $derniereDemande = Get-Date
+                # corps limité (Lancer-Demande refuse déjà > 4 000 caractères, mais après avoir tout lu en mémoire)
+                if ($ctx.Request.ContentLength64 -gt 64KB) { Repondre $ctx 413 'application/json; charset=utf-8' $utf8.GetBytes('{"erreur":"message trop long"}'); break }
                 $corps = (New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd()
                 $texte = ''; try { $texte = [string]($corps | ConvertFrom-Json).texte } catch {}
                 $r = Lancer-Demande $texte

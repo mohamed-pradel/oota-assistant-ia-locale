@@ -78,6 +78,20 @@ if ($codes.Count) {
     }
 }
 
+# ---- à quel programme appartient le .exe nommé ? (08/12/2026 : « GXT177.exe » = le logiciel de la souris, installé sur le PC) ----
+$exes = @([regex]::Matches($Texte, '(?i)\b([\w-]+)\.exe\b') | ForEach-Object { $_.Groups[1].Value } | Select-Object -Unique -First 2)
+if ($exes.Count) {
+    $installes = @(Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKCU:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object { $_.DisplayName })
+    foreach ($e in $exes) {
+        $cle = ($e -replace '[^A-Za-z0-9]', '').ToLower()
+        $trouves = @($installes | Where-Object { ($cle.Length -ge 4 -and ($_.DisplayName -replace '[^A-Za-z0-9]', '').ToLower().Contains($cle)) -or ([string]$_.DisplayIcon) -match "(?i)\\$([regex]::Escape($e))\.exe\b" } | ForEach-Object { "installé sous le nom « $($_.DisplayName) »$(if ($_.Publisher) { " ($($_.Publisher))" })$(if ($_.InstallLocation) { ", dossier $($_.InstallLocation)" })" } | Select-Object -Unique -First 2)
+        $p = Get-Process -Name $e -ErrorAction SilentlyContinue | Where-Object { $_.Path } | Select-Object -First 1
+        if ($p) { $trouves += "en marche en ce moment : $($p.Path)$(if ($p.Description) { " = « $($p.Description) »" })" }
+        if ($trouves.Count) { "PROGRAMME (identifié sur ce PC) : $e.exe : $($trouves -join ' ; ')" }
+        else { "PROGRAMME : $e.exe : aucun programme installé ou en marche ne porte ce nom." }
+    }
+}
+
 # ---- pistes connues -> ce qu'oOTA sait réparer (ses vrais outils) ----
 $tout = ($Texte + ' ' + ($decodes -join ' ')).ToLower()
 $pistes = [ordered]@{

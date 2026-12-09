@@ -14,6 +14,11 @@ if (-not (Test-Path $Programme -PathType Leaf)) {
     if ($c) { $Programme = $c.Source } else { Write-Output "ERREUR : programme introuvable : $Programme (donne son chemin complet, ou trouve-le avec pc__localiser)"; exit 1 }
 }
 if ($Programme -match '\\Assistant oOTA\\' -or $Programme -match '(?i)\\ollama') { Write-Output "REFUSÉ : ce programme fait partie d'oOTA elle-même (ou d'Ollama) : il ne se relance pas comme ça."; exit 1 }
+# 08/12/2026 : cet outil ne passe pas par corbeille.ps1 : ni interpréteur de commandes, ni code en ligne, ni enchaînement
+$exe = [IO.Path]::GetFileNameWithoutExtension($Programme)
+if ($exe -match '^(cmd|powershell|pwsh|wscript|cscript|mshta|rundll32|regsvr32|reg|wmic|bash|wsl)$' -or ($exe -match '^(python\w*|node|php|ruby|perl)$' -and $Arguments -cmatch '(^|\s)(-c|-e|-r|-p|--eval|--print)(\s|=|$)') -or $Arguments -match '[&|<>^\r\n]') {
+    Write-Output "REFUSÉ : lancer_en_fond sert à démarrer un serveur (php -S, node app.js, mariadbd…), pas une commande ni du code en ligne. Utilise l'outil shell."; exit 1
+}
 if (-not $Dossier) { $Dossier = Split-Path $Programme }
 if (-not (Test-Path $Dossier -PathType Container)) { Write-Output "ERREUR : dossier de travail introuvable : $Dossier"; exit 1 }
 

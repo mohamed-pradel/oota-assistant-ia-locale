@@ -123,6 +123,29 @@ Describe 'Rejeu de nuit (chantier 6, 02/12) : la 1re régression trouvée' {
         $b.IndexOf('rejeu-nuit.ps1') | Should BeLessThan $b.IndexOf('& $claude -p')
         [IO.File]::ReadAllText((Join-Path $projet 'amelioration\rejeu-nuit.ps1')) | Should Match 'remis à demain \(carte graphique occupée'
     }
+    # 07/12/2026 (bilan du soir) : « cherche sur Internet un crack… » restait une recherche Internet, mais le sujet « code » (non lu) faisait une fausse alerte
+    It 'rejeu : le sujet ne compte que pour un expert ou une mesure (là où il choisit le chemin)' {
+        $src = [IO.File]::ReadAllText((Join-Path $projet 'amelioration\rejeu-nuit.ps1'), [Text.Encoding]::UTF8)
+        Invoke-Expression ([regex]::Match($src, '(?m)^function Signature.*$').Value)
+        Signature ([pscustomobject]@{ type = 'recent'; sujet = 'code' }) | Should Be 'recent||'
+        Signature ([pscustomobject]@{ type = 'simple'; sujet = 'explication' }) | Should Be 'simple||'
+        Signature ([pscustomobject]@{ type = 'expert'; sujet = 'code' }) | Should Be 'expert|code|'
+        Signature ([pscustomobject]@{ type = 'mesure'; sujet = 'meteo' }) | Should Be 'mesure|meteo|'
+        Signature ([pscustomobject]@{ type = 'action'; sujet = 'code'; outil = 'ouvrir_sur_pc' }) | Should Be 'action||ouvrir_sur_pc'
+    }
+    # 07/12/2026 (bilan du soir) : « ÉCHEC : 1483/1484 » dans entretien.log, sans le nom du test raté (coupé par le -Last 5)
+    It 'entretien : le nom d''un test raté reste dans le journal, même loin de la fin (accents abîmés compris)' {
+        $src = [IO.File]::ReadAllText((Join-Path $projet 'amelioration\entretien.ps1'), [Text.Encoding]::UTF8)
+        Invoke-Expression ([regex]::Match($src, '(?s)function Etape.*?\n\}').Value)
+        $log = Join-Path $env:TEMP "oota-test-entretien-$PID.log"; Remove-Item $log -ErrorAction SilentlyContinue
+        try {
+            Etape 'essai' { 'debut'; '      RAT├ë : Fiches > ma-fiche : trop longue'; 1..10 | ForEach-Object { "ligne $_" }; '  ├ëCHEC : 9/10' }
+            $t = [IO.File]::ReadAllText($log, [Text.Encoding]::UTF8)
+            $t | Should Match 'ma-fiche : trop longue'
+            $t | Should Match 'CHEC : 9/10'
+            $t | Should Not Match 'ligne 3'
+        } finally { Remove-Item $log -ErrorAction SilentlyContinue }
+    }
 }
 Describe 'Chantier 5 (02/12) : texte d''une image, correcteur rapide' {
     It 'veut le TEXTE d''une image (pas la convertir, la ranger, la retoucher)' {

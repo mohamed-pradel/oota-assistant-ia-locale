@@ -295,6 +295,8 @@ def convertir_image(source, fmt, taille=''):
         return 'ÉCHEC : les photos .heic (iPhone) ne se lisent pas ici : sur le téléphone, réglage Appareil photo > Formats > « Le plus compatible ».'
     try:
         im = Image.open(source); im.load()
+        from PIL import ImageOps
+        im = ImageOps.exif_transpose(im)   # photo de téléphone : sinon elle sort couchée
     except Exception as e:
         return f"ÉCHEC : ce n'est pas une image lisible : {source} ({e})"
     l0, h0 = im.size

@@ -15,6 +15,8 @@ New-Item -ItemType Directory -Force $Dossier | Out-Null
 if (-not $Titre) { $Titre = (($texte -split "`r?`n" | Where-Object { $_.Trim() } | Select-Object -First 1) -replace '^[#\s*-]+', '' -replace '\*', '').Trim() }
 $nom = ($Titre -replace '[\\/:*?"<>|]', '' -replace '\s+', ' ').Trim(); if ($nom.Length -gt 60) { $nom = $nom.Substring(0, 60).Trim() }; if (-not $nom) { $nom = 'Document' }
 $sortie = Join-Path $Dossier ("$nom - $(Get-Date -Format 'yyyy-MM-dd HH''h''mm').$Format")
+$base = $sortie.Substring(0, $sortie.Length - $Format.Length - 1); $i = 2
+while (Test-Path -LiteralPath $sortie) { $sortie = "$base ($i).$Format"; $i++ }   # jamais d'écrasement
 
 # Les lignes du texte : (genre, contenu) ; genre = titre1, titre2, puce, para, vide
 $lignes = foreach ($l in ($texte -split "`r?`n")) {
