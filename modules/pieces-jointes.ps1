@@ -14,7 +14,7 @@ $reExtTexteJoint = '\.(pdf|docx|txt|md|csv|html?)$'
 # les chemins COMPLETS de fichiers qui existent, écrits dans la demande (entre guillemets ou non : un dépôt les écrit tels quels)
 function Fichiers-Deposes([string]$q) {
     $vus = New-Object Collections.ArrayList
-    foreach ($m in [regex]::Matches($q, '"([A-Za-z]:\\[^"\r\n]+)"|«\s*([A-Za-z]:\\[^»\r\n]+?)\s*»|([A-Za-z]:\\[^"\r\n«»]+)')) {
+    foreach ($m in [regex]::Matches($q, '"([A-Za-z]:\\[^"\r\n]+)"|«\s*([A-Za-z]:\\[^»\r\n]+?)\s*»|([A-Za-z]:\\(?:(?!\s+[A-Za-z]:\\)[^"\r\n«»])+)')) {
         $c = @($m.Groups[1].Value, $m.Groups[2].Value, $m.Groups[3].Value | Where-Object { $_ })[0]
         $c = $c.TrimEnd(' ', '.', ',', ';', ':', ')', '?', '!')
         while ($c -and -not (Test-Path -LiteralPath $c -PathType Leaf)) { $i = $c.LastIndexOf(' '); if ($i -lt 3) { $c = $null; break }; $c = $c.Substring(0, $i).TrimEnd(' ', '.', ',', ';', ':') }
@@ -74,7 +74,7 @@ function Repondre-Fautes-Fichier([string]$c) {
     $r = Corriger-Texte-Rapide $texte
     if ($r.texte -ceq $texte) { return "je n'ai trouvé aucune faute dans « $(Split-Path $c -Leaf) »$coupe (vérifié par $($r.source))." }
     try { Set-Clipboard -Value $r.texte } catch {}
-    $ch = @(Mots-Changes $texte $r.texte)
+    $ch = @(Mots-Changes $texte $r.texte | Where-Object { $_ })
     "voici le texte de « $(Split-Path $c -Leaf) » corrigé$coupe ($($r.source)) ; le fichier n'est pas modifié, le texte corrigé est copié (Ctrl+V) :`n`n$($r.texte)$(if ($ch.Count -and $ch.Count -le 25) { "`n`nCorrections : " + (($ch | ForEach-Object { "« $_ »" -replace ' -> ', ' » → « ' }) -join ', ') })"
 }
 # !fichier : la fenêtre Windows « Ouvrir » (au premier plan), le dossier de départ = Téléchargements

@@ -308,6 +308,7 @@ while ($ecoute.IsListening) {
                 # idée n°75 (21/11/2026) : l'accueil « Bonjour, mon capitaine. » suit le surnom du profil (aucun = « Bonjour. »)
                 $pageD = [IO.File]::ReadAllText("$ici\discussion.html", [Text.Encoding]::UTF8)
                 $surn = ''; try { if ([IO.File]::ReadAllText((Join-Path (Split-Path $ici) 'profil_utilisateur.md'), [Text.Encoding]::UTF8) -match '(?im)^\s*-?\s*surnom\s*:[^\r\n]*?«\s*([^»\r\n]{1,40}?)\s*»') { $surn = $Matches[1].Trim() } } catch {}
+$surn = $surn -replace "'", [string][char]0x2019 -replace '[<>&"\\`$]', ''   # le surnom finit dans une chaîne JavaScript de discussion.html
                 if ($surn -ne 'mon capitaine') { $pageD = $pageD.Replace('Bonjour, mon capitaine.', $(if ($surn) { "Bonjour, $surn." } else { 'Bonjour.' })) }
                 Repondre $ctx 200 'text/html; charset=utf-8' ([Text.Encoding]::UTF8.GetBytes($pageD))
             }
