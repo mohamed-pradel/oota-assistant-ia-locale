@@ -785,6 +785,9 @@ Describe 'essai-comme-utilisateur.ps1 : tour par tour (sans fenêtre)' {
     It '23/11 : les erreurs rattrapées notées par la transcription (pas à l''écran) ne sont pas montrées' {
         $n = Nettoyer-Tour "Réponse`r`nPS>Erreur de terminaison (Invoke-RestMethod) : « délai expiré »`r`n>> Erreur de terminaison () : « arrêt demandé »`r`nSuite du texte`r`nToi: "
         $n | Should Not Match 'Erreur de terminaison'; $n | Should Match 'Suite du texte'
+        # 09/12 (2e essai) : une erreur qui cite un JSON coupé s'étale sur plusieurs lignes : elles partent toutes
+        $n = Nettoyer-Tour "Toi : 78`r`nPS>Erreur de terminaison (ConvertFrom-Json) : « Chaîne inachevée passée. (518): {`r`n  `"complet`": false,`r`n  `"faits`": `"Memento, Inception`",`r`n  Mon capitaine, voici les films.`r`nToi: "
+        $n | Should Not Match 'complet|Erreur de terminaison'; $n | Should Match 'Mon capitaine, voici les films'
     }
     It '-Dire sans fenêtre ouverte : erreur claire qui dit de lancer -Ouvrir' {
         Remove-Item $env:OOTA_ESSAI_ETAT -ErrorAction SilentlyContinue

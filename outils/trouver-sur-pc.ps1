@@ -93,6 +93,8 @@ if ($Ouvrir) {
     # jamais Invoke-Expression : un nom de raccourci pourrait contenir du code. On ne lance qu'un chemin entre guillemets.
     if ($commande -notmatch '^Start-Process (?:(explorer\.exe) )?"([^"]+)"$') { Write-Output "`nÉCHEC : commande inattendue, pas lancée : $commande"; exit 1 }
     $prog = $Matches[1]; $cible = $Matches[2]
+    # un DOCUMENT demandé (« ouvre courses.txt ») ou un programme (« ouvre le Bloc-notes ») : un programme peut rouvrir d'anciens fichiers
+    $docOuvert = (-not $prog) -and $cible -notmatch '(?i)\.(exe|lnk|url|appref-ms|msc|cpl)$|^shell:' -and (Test-Path -LiteralPath $cible -PathType Leaf)
     # 29/11/2026 (soir, cas g48) : « OUVERT : Start-Process … » ne disait que la commande lancée ; le juge n'y voyait pas de preuve, Goose
     # relançait et ouvrait une 2e calculatrice. La preuve, c'est une fenêtre apparue (ou déjà là, au nom de la chose) : elle est cherchée 10 s.
     if (-not ('OotaOuv.W' -as [type])) {
@@ -117,9 +119,12 @@ public static System.Collections.Generic.List<string> Lister() {
         Start-Sleep -Milliseconds 500
         foreach ($w in [OotaOuv.W]::Lister()) {
             $h, $titre = $w -split '\|', 2
-            if (-not $avantF.ContainsKey($h) -or ($nomVise.Length -ge 4 -and (Simple $titre).Contains((Simple $nomVise)))) { $vue = $titre; break }
+            if (-not $avantF.ContainsKey($h) -or ($nomVise.Length -ge 4 -and (Simple $titre).Contains((Simple $nomVise)))) { $vue = $titre; $hVue = $h; break }
         }
     }
+    # 09/12/2026 (2e essai, point 6) : « écris dedans : … » juste après doit viser CETTE fenêtre (outils\ecrire-dans-fenetre.ps1)
+    if ($vue) { try { $fEtat = if ($env:OOTA_FENETRE_ETAT) { $env:OOTA_FENETRE_ETAT } else { Join-Path $env:LOCALAPPDATA 'oOTA\derniere-fenetre.json' }
+        [IO.File]::WriteAllText($fEtat, (@{ handle = [long]$hVue; titre = $vue; date = (Get-Date).ToString('o'); document = $docOuvert } | ConvertTo-Json -Compress), (New-Object Text.UTF8Encoding $false)) } catch {} }
     if ($vue) { Write-Output "`nOUVERT : $commande (vérifié : fenêtre « $vue » à l'écran)" }
     else { Write-Output "`nOUVERT : $commande (lancé, mais aucune fenêtre nouvelle vue en 10 s : il démarre peut-être encore)" }
 }

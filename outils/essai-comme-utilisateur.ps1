@@ -51,7 +51,8 @@ function Nettoyer-Tour([string]$nouveau) {
     $t = $t -replace "(?s)\r?\n\s*Toi\b[^\n]*(\r?\n[^\n]*)?\r?\n?\s*:\s*$", '' -replace "(?s)\r?\n\s*Toi\s*:\s*$", ''
     # 23/11/2026 : « PS>Erreur de terminaison (Invoke-RestMethod) : … » n'est PAS à l'écran de l'utilisateur : Start-Transcript note aussi les
     # erreurs rattrapées par oOTA (try/catch). Elles faisaient croire à un affichage cassé ; elles restent dans sortie.txt.
-    $t = $t -replace "(?m)^(PS>|>>\s*)(Erreur de terminaison|TerminatingError)\b[^\n]*\r?\n?", ''
+    # 09/12/2026 : une erreur qui cite un JSON s'étale sur plusieurs lignes (« {», « "faits": … ») : ses lignes de JSON partent avec elle
+    $t = $t -replace "(?m)^(PS>|>>\s*)(Erreur de terminaison|TerminatingError)\b[^\n]*\r?\n?(^[ \t]*([{}\[\]]|""[^""\r\n]+""\s*:)[^\n]*\r?\n?)*", ''
     $l = @($t -split "\r?\n"); $i = 0
     while ($i -lt $l.Count -and $l[$i].Trim().Length -le 1) { $i++ }
     $t = if ($i -lt $l.Count) { $l[$i..($l.Count - 1)] -join "`r`n" } else { '' }

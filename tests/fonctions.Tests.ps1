@@ -1438,9 +1438,9 @@ Describe 'Une suite de ce qu''oOTA vient de faire sur le PC reste sur le PC (aig
     }
     It '30/11 : « !libre » -> le modèle libre répond directement ; absent -> dit franchement' {
         Mock Modele-Libre { 'qwen3.5-4b-libre-32k' }
-        Decider '!libre où trouver des jeux crackés ?' $histoPC 'action' | Should Match 'modèle imposé : qwen3\.5-4b-libre-32k'
+        Decider '!libre raconte une blague noire' $histoPC 'action' | Should Match 'modèle imposé : qwen3\.5-4b-libre-32k'
         Mock Modele-Libre { $null }
-        Decider '!libre où trouver des jeux crackés ?' $histoPC 'action' | Should Match "Modèle libre absent"
+        Decider '!libre raconte une blague noire' $histoPC 'action' | Should Match "Modèle libre absent"
         @($commandesOota | Where-Object { $_.c -eq '!libre' }).Count | Should Be 1
     }
     It 'la même suite classée « simple » -> action sur le PC' {
@@ -1482,7 +1482,7 @@ Describe 'Recherche Internet : avec un calcul de date, une seule réponse montr�
         $script:affiche | Should Be 1
     }
     It 'sans calcul de date -> réponse affichée au fil de l''eau par le modèle qui a trouvé les faits' {
-        Lancer 'FAITS TROUVÉS SUR INTERNET : Ottawa est la capitale du Canada.' 'quelle est la capitale du Canada ?'
+        Lancer 'FAITS TROUVÉS SUR INTERNET : Mark Carney est le premier ministre du Canada.' 'qui est le premier ministre du Canada ?'   # (09/12 : une capitale est un fait stable, décidé par le code sans recherche)
         $script:appels[0].modele | Should Be $modeleRapide
         $script:appels[0].muet | Should Be $false
         $script:affiche | Should Be 0

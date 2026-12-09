@@ -818,7 +818,7 @@ Describe 'Plan fiabilité, étape 5 : une création démesurée se repère aussi
         $script:historique = New-Object System.Collections.ArrayList; $script:tache = $null
         $Test = $true
         $s = ((Traiter-Demande 'à partir de combien de paracétamol par jour ça devient dangereux pour le foie ?' 6>&1 | ForEach-Object { "$_" }) -join "`n")
-        $s | Should Match 'pas un calcul'; $s | Should Not Match 'Maths, logique'
+        $s | Should Match 'pas un calcul|je vérifie sur Internet'; $s | Should Not Match 'Maths, logique'   # (09/12 : « combien de » = fait du monde, décidé par le code)
     }
 }
 
@@ -1034,7 +1034,7 @@ Describe 'Correcteur rapide (chantier 5, 02/12) : le modèle corrige, LanguageTo
         Mock Envoyer { [pscustomobject]@{ message = [pscustomobject]@{ content = 'Quelle journée magnifique et ensoleillée nous avons eue aujourd''hui au bord de la mer, vraiment.' } } }
         $r = Corriger-Texte-Rapide 'il fesait beau'
         $r.texte | Should Be 'il faisait beau'
-        $r.source | Should Match 'telles quelles'
+        $r.source | Should Match 'LanguageTool'   # (09/12 : la proposition remplace déjà le mot signalé réécrit, avant le contrôle de longueur)
     }
     It 'sans Internet : le 8B corrige seul, et la réponse le dit' {
         Mock Appeler-LanguageTool { throw 'pas de réseau' }

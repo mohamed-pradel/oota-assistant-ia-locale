@@ -113,6 +113,7 @@ if ($Etat) {
     "Installation : $($dernier.BaseName)"
     if ($c -match '^FIN code=0') { "TERMINÉ : installé avec succès." }
     elseif ($c -match '^FIN code=-1978335189') { "TERMINÉ : déjà installé, et c'est la dernière version (winget : aucune version plus récente)." }   # n°208
+    elseif ($c -match '^FIN code=(1223|-2147023673)\b' -or (($c -match '^FIN code=') -and ($c -join ' ') -match '(?i)0x800704c7|annul\w* par l.utilisateur|cancel+ed by the user')) { "EN ATTENTE DE L'UTILISATEUR : rien n'a été installé : Windows a demandé l'autorisation (droits administrateur) et la fenêtre a été refusée ou fermée. Pour installer, redemande-le et clique Oui dans la fenêtre « Autoriser cette application à apporter des modifications ? »." }   # 09/12 (point 5)
     elseif ($c -match '^FIN code=') { "TERMINÉ AVEC ERREUR :"; Nettoyer ($c | Select-Object -Last 8) }
     elseif (($a = Attente-Autorisation) -and (($c -match 'Nouvel essai sans --scope') -or @(($dernier.BaseName -replace '_\d{8}_\d{6}$', '') -split '[.\-_ ]+' | Where-Object { $_.Length -ge 4 -and $a -match [regex]::Escape($_) }).Count)) {
         # la fenêtre nomme CE logiciel (ou cette installation a dû redemander les droits) : sinon, c'est celle d'une autre installation
@@ -146,7 +147,14 @@ if ($Desinstaller) {
         "(« $Desinstaller » = $($ids[0].Nom), identifiant $($ids[0].Id))"
         $Desinstaller = $ids[0].Id
     }
-    Nettoyer (winget uninstall --id $Desinstaller --exact --silent @commun 2>&1) | Select-Object -Last 4
+    $sortieW = @(Nettoyer (winget uninstall --id $Desinstaller --exact --silent @commun 2>&1)); $codeW = $LASTEXITCODE
+    $sortieW | Select-Object -Last 4
+    # 09/12/2026 (2e essai en vrai, point 5) : la fenêtre « Autoriser cette application ? » a été refusée ou fermée (0x800704c7 = 1223,
+    # « opération annulée par l'utilisateur ») ; l'outil disait « ÉCHEC », Goose tournait 203 s puis finissait sans message. Ce n'est pas
+    # une panne : c'est le choix de l'utilisateur dans la fenêtre de Windows, on le lui dit (oOTA rapporte « EN ATTENTE DE L'UTILISATEUR »).
+    if ($codeW -in 1223, -2147023673 -or ($sortieW -join ' ') -match '(?i)0x800704c7|annul\w* par l.utilisateur|cancel+ed by the user') {
+        "EN ATTENTE DE L'UTILISATEUR : rien n'a été désinstallé : Windows a demandé l'autorisation (droits administrateur) et la fenêtre a été refusée ou fermée. Pour désinstaller $Desinstaller, redemande-le et clique Oui dans la fenêtre « Autoriser cette application à apporter des modifications ? »."; exit 0
+    }
     # 20/11/2026 (point 1 : l'outil dit lui-même si c'est fait) : on vérifie que le logiciel n'est vraiment plus là
     $reste = Nettoyer (winget list --id $Desinstaller --exact @commun 2>&1)
     # 23/11/2026 (test en vrai, n°209) : « Désinstallé avec succès », puis aussitôt « ÉCHEC : toujours installé » : le désinstalleur

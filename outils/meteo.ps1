@@ -3,7 +3,11 @@
 # service météo (Open-Meteo, gratuit, sans clé : modèles de Météo-France et du centre européen), jamais de mémoire ni dans une page web.
 # Usage : outils\meteo.ps1 -Ville 'Lyon' [-Quand aujourdhui|demain|apres-demain|weekend|semaine|lundi…dimanche]
 # Sortie : « LIEU : … » puis une ligne « JOUR : … » par jour demandé ; « ÉCHEC : … » si la ville est inconnue ou sans Internet.
-param([Parameter(Mandatory = $true)][string]$Ville, [string]$Quand = 'aujourdhui')
+# 09/12/2026 (2e essai en vrai, point 2) : « Tanger » -> Tangerang (Indonésie) : le 1er résultat du service est le plus peuplé des noms
+# qui COMMENCENT par « Tanger ». Le lieu est choisi par Choisir-Lieu : nom exact d'abord, puis un pays ou une région cités dans la
+# conversation (-Contexte), puis le pays du PC ; les homonymes d'autres pays sont donnés (ligne « HOMONYMES ») pour que l'utilisateur corrige.
+# -Resultats (JSON du service, pour les tests) : seulement LIEU / REGION / HOMONYMES, sans Internet.
+param([Parameter(Mandatory = $true)][string]$Ville, [string]$Quand = 'aujourdhui', [string]$Contexte = '', [string]$Resultats = '')
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -12,10 +16,29 @@ $codes = @{ 0 = 'ciel dégagé'; 1 = 'plutôt dégagé'; 2 = 'partiellement nuag
     51 = 'bruine légère'; 53 = 'bruine'; 55 = 'bruine forte'; 56 = 'bruine verglaçante'; 57 = 'bruine verglaçante'; 61 = 'pluie faible'; 63 = 'pluie'; 65 = 'forte pluie'
     66 = 'pluie verglaçante'; 67 = 'pluie verglaçante'; 71 = 'neige faible'; 73 = 'neige'; 75 = 'forte neige'; 77 = 'grains de neige'; 80 = 'averses'; 81 = 'averses'
     82 = 'violentes averses'; 85 = 'averses de neige'; 86 = 'fortes averses de neige'; 95 = 'orages'; 96 = 'orages avec grêle'; 99 = 'orages avec grêle' }
+function Simple([string]$s) { ($s.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '' -replace '[^a-zA-Z0-9]', '').ToLower() }
+function Choisir-Lieu($res, [string]$ville, [string]$contexte) {
+    $v = Simple $ville
+    $ctxMots = @(($contexte.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '').ToLower() -split '[^a-z0-9]+' | Where-Object { $_.Length -ge 4 })
+    $pcPays = try { [Globalization.RegionInfo]::CurrentRegion.TwoLetterISORegionName } catch { '' }
+    $notes = foreach ($r in @($res)) {
+        $s = 0
+        if ((Simple $r.name) -eq $v) { $s += 100 }
+        foreach ($champ in @($r.country, $r.admin1)) { if ($champ -and $ctxMots -contains (($champ.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '').ToLower() -split '[^a-z0-9]+' | Where-Object { $_.Length -ge 4 } | Select-Object -First 1)) { $s += 50; break } }
+        if ($pcPays -and $r.country_code -eq $pcPays) { $s += 20 }
+        [pscustomobject]@{ r = $r; s = $s; pop = [double]$(if ($r.population) { $r.population } else { 0 }) }
+    }
+    $tri = @($notes | Sort-Object @{ e = 's'; Descending = $true }, @{ e = 'pop'; Descending = $true })
+    $l = $tri[0].r
+    # homonymes : même nom (ou qui commence pareil), dans un AUTRE pays, assez peuplés pour qu'on ait pu vouloir dire celui-là
+    $autres = @($tri | Select-Object -Skip 1 | Where-Object { $_.r.country -ne $l.country -and (Simple $_.r.name).StartsWith($v) -and $_.pop -ge 50000 } | Select-Object -First 2 | ForEach-Object { "$($_.r.name) ($((@($_.r.admin1, $_.r.country) | Where-Object { $_ }) -join ', '))" })
+    [pscustomobject]@{ lieu = $l; homonymes = $autres }
+}
 try {
-    $g = Invoke-RestMethod -Uri ("https://geocoding-api.open-meteo.com/v1/search?count=1&language=fr&format=json&name=" + [uri]::EscapeDataString($Ville.Trim())) -TimeoutSec 15
+    $g = if ($Resultats) { $Resultats | ConvertFrom-Json } else { Invoke-RestMethod -Uri ("https://geocoding-api.open-meteo.com/v1/search?count=10&language=fr&format=json&name=" + [uri]::EscapeDataString($Ville.Trim())) -TimeoutSec 15 }
     if (-not $g.results) { Write-Output "ÉCHEC : je ne connais pas de ville nommée « $Ville »."; exit 1 }
-    $l = $g.results[0]
+    $choixL = Choisir-Lieu $g.results $Ville $Contexte; $l = $choixL.lieu
+    if ($Resultats) { Write-Output "LIEU : $($l.name)"; Write-Output "REGION : $((@($l.admin1, $l.country) | Where-Object { $_ -and $_ -ne $l.name }) -join ', ')"; if ($choixL.homonymes) { Write-Output "HOMONYMES : $($choixL.homonymes -join ' ; ')" }; exit 0 }
     $lat = ([string]$l.latitude).Replace(',', '.'); $lon = ([string]$l.longitude).Replace(',', '.')
     $u = "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&timezone=auto&forecast_days=8&daily=weather_code,temperature_2m_min,temperature_2m_max,precipitation_sum,precipitation_probability_max,wind_speed_10m_max"
     $m = Invoke-RestMethod -Uri $u -TimeoutSec 15
@@ -34,6 +57,7 @@ $choix = @($choix | Where-Object { $_ })
 if (-not $choix.Count) { Write-Output "ÉCHEC : pas de prévision pour « $Quand » (8 jours au plus)."; exit 1 }
 Write-Output "LIEU : $($l.name)"
 Write-Output "REGION : $((@($l.admin1, $l.country) | Where-Object { $_ -and $_ -ne $l.name }) -join ', ')"
+if ($choixL.homonymes) { Write-Output "HOMONYMES : $($choixL.homonymes -join ' ; ')" }
 foreach ($j in $choix) {
     $i = $j.i; $d = $m.daily
     $ciel = $codes[[int]$d.weather_code[$i]]; if (-not $ciel) { $ciel = 'temps variable' }
