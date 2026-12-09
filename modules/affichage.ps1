@@ -146,7 +146,7 @@ function Texte-Statut([string]$msg, [double]$secondes, [int]$i, [int]$larg) {
 }
 function Statut-Debut {
     $script:detailsDemande = New-Object Collections.ArrayList
-    $script:contenuVu = $false; $script:statutAffiche = $false; $script:lignesReponse = 0; $script:sansPause = $false
+    $script:contenuVu = $false; $script:statutAffiche = $false; $script:lignesReponse = 0; $script:sansPause = $false; $script:pausePrete = $false
     $script:chronoStatut = [Diagnostics.Stopwatch]::StartNew()
     $script:statutActif = [bool](Affichage-Actif)
     $global:ootaArret.statut = ''; $global:ootaArret.debutStatut = Get-Date
@@ -177,7 +177,7 @@ function Est-Message-Avancement($objet, $p) {
 }
 
 # --- 9 : une longue réponse s'arrête à chaque écran ---------------------------------------------------------------------
-$script:lignesReponse = 0; $script:sansPause = $false
+$script:lignesReponse = 0; $script:sansPause = $false; $script:pausePrete = $false   # pause due, jouée seulement si une ligne suit (pas après la dernière)
 function Doit-Faire-Pause([int]$lignes, [int]$hauteur) { $hauteur -ge 12 -and $lignes -ge $hauteur - 4 }
 function Pause-Page {
     $e = $script:eA
@@ -192,7 +192,7 @@ function Pause-Page {
         }
         [Console]::Write("`r$e[2K")
     } catch {} finally { $global:ootaArret.pause = $false }
-    $script:lignesReponse = 0
+    $script:lignesReponse = 0; $script:pausePrete = $false
 }
 
 # --- l'écriture elle-même (appelée par le Write-Host d'oOTA) --------------------------------------------------------------
@@ -218,6 +218,7 @@ function Ecrire-Console($objet, $p) {
     $morceaux = [regex]::Split($texte, '(?<=\n)')
     foreach ($m in $morceaux) {
         if (-not $m) { continue }
+        if ($script:pausePrete -and -not $script:sansPause) { Pause-Page }
         # (la transcription de PowerShell, que lit outils\essai-comme-utilisateur.ps1, n'enregistre une ligne qu'à un VRAI retour à
         # la ligne : un « \n » dans le texte ne suffit pas. Chaque fin de ligne est donc écrite par Write-Host sans -NoNewline.)
         $fin = $m.EndsWith("`n")
@@ -228,7 +229,7 @@ function Ecrire-Console($objet, $p) {
         if ($m.EndsWith("`n") -and $script:statutActif -and $script:contenuVu -and -not $script:sansPause) {
             $script:lignesReponse++
             $h = try { [Console]::WindowHeight } catch { 0 }
-            if (Doit-Faire-Pause $script:lignesReponse $h) { Pause-Page }
+            if (Doit-Faire-Pause $script:lignesReponse $h) { $script:pausePrete = $true }
         }
     }
 }

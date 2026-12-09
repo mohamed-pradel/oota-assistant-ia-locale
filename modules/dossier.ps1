@@ -143,7 +143,9 @@ function Etape-Parcours([string]$quoi, $details) {
         foreach ($a in $script:modelesEtape) { [void]$script:modelesParcours.Add($a) }
         $script:modelesEtape.Clear()
     }
-    $prec = if ($script:parcours.etapes.Count) { $script:parcours.etapes[$script:parcours.etapes.Count - 1] } else { $null }
+    # 09/12 : le dernier modèle qui a répondu (« passe au-dessus » monte à partir de LUI, et dit quand il n'y a plus de dessus)
+    if ($quoi -eq 'reponse' -and $e.Contains('modele') -and $e.modele) { $script:dernierModele = [string]$e.modele }
+    $prec =if ($script:parcours.etapes.Count) { $script:parcours.etapes[$script:parcours.etapes.Count - 1] } else { $null }
     $e = Completer-Etape $e $prec
     if ($quoi -eq 'decision' -and -not $script:parcours.categorie) { $script:parcours.categorie = [string]$e.type }
     [void]$script:parcours.etapes.Add($e)

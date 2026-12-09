@@ -83,7 +83,10 @@ if ($Action -eq 'annuler') {
         catch { Move-Item -LiteralPath $x.tmp -Destination $x.vers -ErrorAction SilentlyContinue; $rate += "$(Split-Path $x.vers -Leaf) ($($_.Exception.Message))" }
     }
     $verifies = @(@($der.faits) | Where-Object { Test-Path -LiteralPath $_.de }).Count
-    Remove-Item -LiteralPath $fDernier -ErrorAction SilentlyContinue
+    # les fichiers pas remis restent dans le journal : « annule » peut être redemandé
+    $restent = @(@($der.faits) | Where-Object { Test-Path -LiteralPath $_.vers } | Where-Object { -not (Test-Path -LiteralPath $_.de) })
+    if ($rate.Count -and $restent.Count) { Ecrire-Json ([pscustomobject]@{ operation = $der.operation; date = $der.date; faits = $restent }) $fDernier }
+    else { Remove-Item -LiteralPath $fDernier -ErrorAction SilentlyContinue }
     if ($rate.Count) { "Pas remis : $($rate.Count) : $(($rate | Select-Object -First 5) -join ' ; ')" }
     if ($ok -and $verifies -ge $ok) { "FAIT : annulation vérifiée : $ok fichier(s) remis comme avant ($($der.operation) du $($der.date))." } else { "ÉCHEC : rien n'a pu être remis comme avant." }
     exit 0
@@ -161,7 +164,12 @@ if ($Action -eq 'faire') {
             try { Move-Item -LiteralPath $x.de -Destination $tmp -ErrorAction Stop; $provisoires += [pscustomobject]@{ de = $x.de; tmp = $tmp; vers = $x.vers } } catch { $rate += "$(Split-Path $x.de -Leaf) ($($_.Exception.Message))" }
         }
         foreach ($x in $provisoires) {
-            if (Test-Path -LiteralPath $x.vers) { Move-Item -LiteralPath $x.tmp -Destination $x.de; $rate += "$(Split-Path $x.vers -Leaf) (le nom est déjà pris : rien n'est écrasé)"; continue }
+            if (Test-Path -LiteralPath $x.vers) {
+                # ancien nom déjà redonné à un autre fichier du lot : nom libre voisin, noté pour l'annulation
+                if (Test-Path -LiteralPath $x.de) { $libre = Join-Path (Split-Path $x.de) (Nom-Libre (Split-Path $x.de) (Split-Path $x.de -Leaf) $null); Move-Item -LiteralPath $x.tmp -Destination $libre; $faits += [pscustomobject]@{ de = $x.de; vers = $libre } }
+                else { Move-Item -LiteralPath $x.tmp -Destination $x.de }
+                $rate += "$(Split-Path $x.vers -Leaf) (le nom est déjà pris : rien n'est écrasé)"; continue
+            }
             try { Move-Item -LiteralPath $x.tmp -Destination $x.vers -ErrorAction Stop; $faits += [pscustomobject]@{ de = $x.de; vers = $x.vers } }
             catch { Move-Item -LiteralPath $x.tmp -Destination $x.de -ErrorAction SilentlyContinue; $rate += "$(Split-Path $x.de -Leaf) ($($_.Exception.Message))" }
         }

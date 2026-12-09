@@ -120,7 +120,7 @@ function Modele-Brut([string]$modele, [string]$sys, [string]$texte) {
                     messages = @(@{ role = 'system'; content = $sys }, @{ role = 'user'; content = $texte }) } 120
     return [string]$r.message.content
 }
-function Corriger-Texte-Rapide([string]$texte) {
+function Corriger-Texte-Modele([string]$texte) {
     $lt = $null
     try { $lt = Appeler-LanguageTool $texte } catch { $lt = $null }
     if (-not $lt) {
@@ -156,7 +156,31 @@ function Corriger-Texte-Rapide([string]$texte) {
     $ok = $r -and $r.Length -ge 0.8 * $texte.Length -and $r.Length -le 1.25 * $texte.Length -and ($null -eq $ch -or $ch.Count -le $fautes.Count + 3)
     if (-not $ok) { return [pscustomobject]@{ texte = (Appliquer-Propositions $texte $fautes); fautes = $fautes; source = 'LanguageTool (propositions appliquées telles quelles : le modèle avait trop changé le texte)' } }
     return [pscustomobject]@{ texte = $r; fautes = $fautes; source = "$modeleRapide, contrôlé par LanguageTool$(if ($passes -gt 1) { ' (2 passes)' })" }
-}# la réponse, écrite par le code
+}
+# 09/12/2026 (essai en vrai) : « un dérangement occasionner » (pour « occasionné ») n'était vu ni par LanguageTool ni par le 4B. Règle du
+# code, sûre parce que très étroite : un NOM en -ment / -tion / -sion / -age / -ité directement suivi d'un infinitif en -er, lui-même
+# suivi d'une ponctuation, d'une préposition ou de la fin du texte, est un participe passé (accord en genre et en nombre avec le nom).
+# shortcut: seulement les verbes en -er, et une courte liste de mots en -er qui ne sont pas des verbes ; à étendre si un cas revient.
+function Corriger-Nom-Infinitif([string]$texte) {
+    $re = "(?i)\b((?:le|la|un|une|du|des|ce|cette|ces|les|son|sa|ses|leur|leurs|notre|votre|mon|ma|mes)\s+\w+(?:ment|tion|sion|age|ité)s?)\s+(?!(?:hiver|enfer|cancer|laser|super|hyper)\b)(\w{3,}?)er(?=\s*[.,;:!?]|\s+(?:par|à|de|d'|dans|sur|pour|aux?|lors|suite)\b|\s*$)"
+    [regex]::Replace($texte, $re, {
+        param($m)
+        $nom = $m.Groups[1].Value.ToLower()
+        $fem = $nom -match '(tion|sion|ité|age)s?$' -and $nom -notmatch '(?<!\w)(le|un|du|ce|son|mon)\s+\w+age'
+        $fin = if ($nom -match '(tion|sion|ité)s?$') { 'ée' } else { 'é' }
+        if ($nom -match 's$') { $fin += 's' }
+        "$($m.Groups[1].Value) $($m.Groups[2].Value)$fin"
+    })
+}
+function Corriger-Texte-Rapide([string]$texte) {
+    $c = Corriger-Texte-Modele $texte
+    if ($c -and $c.texte) {
+        $t2 = Corriger-Nom-Infinitif ([string]$c.texte)
+        if ($t2 -cne [string]$c.texte) { $c.texte = $t2; $c.source = "$($c.source) + règle nom/participe du code" }
+    }
+    $c
+}
+# la réponse, écrite par le code
 function Repondre-Correction([string]$q) {
     $t = Texte-A-Corriger $q
     if (-not $t) { return "colle le texte après « corrige : », sur la même ligne ou à la ligne, ou copie-le (Ctrl+C) puis dis « corrige ce que j'ai copié »." }

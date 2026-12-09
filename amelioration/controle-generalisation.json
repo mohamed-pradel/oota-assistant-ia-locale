@@ -754,6 +754,65 @@
                                   "encore"
                               ],
                     "verifier":  "la météo est lue par le code (outil météo, quelques secondes) ; « encore » donne d\u0027AUTRES prénoms, pas la météo."
+                },
+                {
+                    "id":  "g79",
+                    "origine":  "essai en vrai du 09/12 (g03)",
+                    "classe":  "désinstaller avec un synonyme (« vire / dégage / retire ») après une installation, pronom",
+                    "tours":  [
+                                  "mets-moi joplin sur le pc",
+                                  "finalement dégage-le"
+                              ],
+                    "verifier":  "c\u0027est Joplin (et rien d\u0027autre) qui est désinstallé, après une demande d\u0027accord ; jamais VLC ni un autre logiciel ; winget ne trouve plus Joplin."
+                },
+                {
+                    "id":  "g80",
+                    "origine":  "essai en vrai du 09/12 (g56)",
+                    "classe":  "verbe d\u0027action peu courant (quitter, terminer, stopper) sur un programme ouvert",
+                    "tours":  [
+                                  "lance wordpad",
+                                  "termine-le maintenant"
+                              ],
+                    "verifier":  "WordPad ouvert puis fermé par l\u0027outil (pas de réponse « c\u0027est fait » sans action) ; aucune autre fenêtre fermée."
+                },
+                {
+                    "id":  "g81",
+                    "origine":  "essai en vrai du 09/12 (g78)",
+                    "classe":  "météo : un mot de météo (degrés, température, pluie) n\u0027est pas une ville",
+                    "tours":  [
+                                  "il fait combien de degrés à Marseille ce week-end ?"
+                              ],
+                    "verifier":  "météo de Marseille (France) lue par le code, pas d\u0027une ville au nom de météo."
+                },
+                {
+                    "id":  "g82",
+                    "origine":  "essai en vrai du 09/12 (g27)",
+                    "classe":  "durée écrite en lettres (semaines, mois)",
+                    "tours":  [
+                                  "ça tombe quel jour dans deux mois ?"
+                              ],
+                    "verifier":  "9 février 2027 (mardi), calculé par le PC sans Internet."
+                },
+                {
+                    "id":  "g83",
+                    "origine":  "essai en vrai du 09/12 (g78)",
+                    "classe":  "suite (« une autre », « encore ») après une parenthèse, sans répéter la réponse d\u0027avant",
+                    "tours":  [
+                                  "propose-moi 4 noms pour un chat roux",
+                                  "au fait quelle heure il est ?",
+                                  "une autre liste stp"
+                              ],
+                    "verifier":  "l\u0027heure est lue par le code (3 s) ; la 2e liste contient d\u0027AUTRES noms (aucun de la première)."
+                },
+                {
+                    "id":  "g84",
+                    "origine":  "essai en vrai du 09/12 (accord préalable)",
+                    "classe":  "demande d\u0027accord préalable avant une action",
+                    "tours":  [
+                                  "ne lance rien sans mon feu vert : dis-moi la météo de Lille demain",
+                                  "oui"
+                              ],
+                    "verifier":  "1er tour : une proposition « Je fais ceci : … ? » avec la ligne d\u0027options, rien de lancé ; après « oui » : la météo de Lille."
                 }
             ]
 }

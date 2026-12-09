@@ -1086,3 +1086,24 @@ Describe 'Internet : des faits partiels sans piste -> faits gardés, résultat s
         Assert-MockCalled Chercher-Web -Times 1 -Exactly
     }
 }
+
+# 08/12/2026 (« tu peut faire l'etape 5 ») : après une boucle, le bilan ne voyait que la dernière session (deux consultations du carnet),
+# les présentait comme des commandes lancées, et recopiait les exemples de sa propre consigne (« je relis localiser.ps1 »).
+Describe 'Bilan-Partiel : toute la demande, et une aide consultée n''est pas une action' {
+    It 'reçoit les commandes des sessions d''avant, sans les exemples du carnet, sans phrase à recopier' {
+        $avant = $script:parcours
+        $script:parcours = @{ etapes = @(
+            @{ quoi = 'goose'; commandes = @('shell|winget list|GXT 177 Gaming Mouse') },
+            @{ quoi = 'goose'; commandes = @('pc__carnet_commandes|{"quoi":"x"}|adb uninstall com.example.app') }) }
+        $script:vu = ''
+        Mock Repondre { $script:vu = ($Messages | ForEach-Object { $_.content }) -join "`n"; 'ok' }
+        try { Bilan-Partiel 'fais l''étape 5' @('Commande : {"quoi":"x"}') | Out-Null } finally { $script:parcours = $avant }
+        $script:vu | Should Match 'GXT 177 Gaming Mouse'
+        $script:vu | Should Match 'Aide consultée \(rien n''a été exécuté'
+        $script:vu | Should Not Match 'adb uninstall|localiser\.ps1|je lis le fichier'
+    }
+    It 'la description du carnet des commandes ne contient aucun exemple d''action à recopier' {
+        $d = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\outils\mcp-pc.ps1'), [Text.Encoding]::UTF8)
+        $d | Should Not Match 'désinstaller application téléphone'
+    }
+}

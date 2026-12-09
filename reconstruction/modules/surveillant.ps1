@@ -26,7 +26,7 @@ function Budget-Depasse {
 # Les commandes (et leurs résultats) de toutes les sessions de Goose de la demande, pour le bilan honnête
 function Resultats-Du-Dossier {
     $d = $script:parcours; if (-not $d) { return @() }
-    @(foreach ($e in @($d.etapes | Where-Object { $_.quoi -eq 'goose' })) { foreach ($c in @($e.commandes)) { $p = ([string]$c) -split '\|', 3; if ($p.Count -ge 2 -and $p[0] -notmatch 'load_skill|todo') { "Commande : $($p[1])`nRésultat : $(if ($p.Count -ge 3) { $p[2] })" } } })
+    @(foreach ($e in @($d.etapes | Where-Object { $_.quoi -eq 'goose' })) { foreach ($c in @($e.commandes)) { $p = ([string]$c) -split '\|', 3; if ($p.Count -ge 2 -and $p[0] -notmatch 'load_skill|todo') { if ($p[0] -match 'carnet_commandes') { "Aide consultée (rien n'a été exécuté sur le PC) : $($p[1])" } else { "Commande : $($p[1].Replace('¦', '|'))`nRésultat : $(if ($p.Count -ge 3) { $p[2] })" } } } })
 }
 function Arreter-Budget([string]$q, [string]$raison, [string]$Fiche = 'aucune', [string]$PourHistorique = '', $resultats = @()) {
     Write-Host "`n  ⏸ oOTA : je m'arrête pour cette demande : $raison." -ForegroundColor Yellow

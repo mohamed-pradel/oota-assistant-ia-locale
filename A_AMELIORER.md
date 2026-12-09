@@ -21,8 +21,14 @@ L'utilisateur : « on dirait qu'il n'y a qu'une seule IA qui a écrit les instru
 
 ## Encore ouvert
 - **Blagues faibles (limite du modèle, pas un filtre)** (01/12 soir, revu le 02/12) : avec la consigne « situation + chute », le 4B libre et le 8B écrivent des blagues sans chute drôle (« la porte s'ouvre, mais personne n'a eu le temps de l'ouvrir »), et répètent une blague d'une série à l'autre. **Pas un défaut de code à corriger** : c'est une limite du petit modèle ; l'utilisateur, le 02/12 : « je m'en fous des blagues ». Laissé tel quel.
-- **Compte rendu de Goose inexact** (02/12 nuit) : minuteur « affiche HH:MM » (c'est MM:SS) -> **reste ouvert**, c'est le compte rendu de Goose (consigne de rapport), pas le testeur. Le 2e volet (après la fin, « Démarrer » ne remet pas 5 min, le testeur ne rejouait pas un minuteur) est **corrigé le 04/12** : `equipe\tester_web.js` reclique « Démarrer » après la fin d'un compte à rebours (page à bouton, sans clavier, affichage MM:SS).
-- **Extraction Internet : le 4B échoue souvent au 1er essai** (01/12 soir) : mesurer sur 10 questions de liste combien passent au 4B depuis n°292 et n°324-326.
+- ~~**Points du 09/12 (essai en vrai)**~~ **Corrigés le 09/12 (feu vert de l'utilisateur : « fais tous les points »)**, tests `tests\points-ouverts-20261209.Tests.ps1`, suite complète sans IA repassée :
+  - 14B qui répond de mémoire quand les faits n'ont pas la liste : `Consigne-Forme-Web` dit « Je n'ai pas trouvé la liste » au lieu de compléter (méthode Letta : raison + Pas/Mais).
+  - Questions de culture lentes : `Savoir-Stable` (capitale, différence entre, à quoi sert, comment fonctionne) = réponse directe du 8B, ni Internet ni 14B ; date, prix, version ou « cherche sur Internet » restent recherchés.
+  - Texte final de l'outil d'installation coupé sur « : » : `installer.ps1` (-Verifier, déjà installé) met le détail sur la MÊME ligne.
+  - Pause d'écran inutile : la pause est due après la ligne qui remplit l'écran mais jouée seulement si une ligne suit (`$script:pausePrete`).
+  - « occasionner » : `Corriger-Nom-Infinitif` (nom en -ment/-tion/-ité/-age + infinitif en -er devant ponctuation ou préposition = participe, accordé). Limite notée dans le code (verbes en -er seulement).
+  - Compte rendu de Goose (minuteur « HH:MM ») : `.goosehints` précisé (recopier la valeur lue, pas de détail de mémoire). **À confirmer par un essai en vrai** (le texte du modèle ne se teste pas sans IA).
+  - « vire-le » : déjà relié à la désinstallation (`$reSynDesinstall`, contrôle g03 du 09/12).
 - **Éclairage nocturne : voir l'écran de ses yeux.** Activé puis coupé en vrai le 29/11 au soir (relu dans le registre : octet 18 = 0x15 puis 0x13), mais une capture ne montre pas ce filtre : l'utilisateur doit dire si l'écran jaunit vraiment (« mets le mode nuit »). Si non : le changer une fois à la main, comparer les octets.
 - **À décider avec l'utilisateur** : garder ou non la règle « aucun dieu » dans les blagues d'oOTA (appliquée le 02/12, n°312). (Fichiers d'essai supprimés le 02/12 avec son accord.)
 

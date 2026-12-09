@@ -195,13 +195,29 @@ function Fonctions-Page([string]$code) {
 # oOTA oubliait tout (« ce que tu as fait ? » -> rien). Sauvée après chaque échange, rechargée au démarrage (moins de 24 h).
 $fichierConversation = if ($env:OOTA_CONVERSATION) { $env:OOTA_CONVERSATION } else { Join-Path $dossier 'memoire_conversation.json' }   # variable = fichier de test
 $script:demandeInterrompue = $null
+# 09/12/2026 : une écriture de données qui échoue laisse une ligne dans %LOCALAPPDATA%\oOTA\pannes.log au lieu d'un « catch {} » muet.
+function Noter-Panne([string]$ou, $erreur) {
+    try {
+        $f = Join-Path $env:LOCALAPPDATA 'oOTA\pannes.log'; New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null
+        if ((Test-Path $f) -and (Get-Item $f).Length -gt 200KB) { [IO.File]::WriteAllLines($f, @(Get-Content $f -Tail 200 -Encoding UTF8), (New-Object Text.UTF8Encoding $true)) }   # son propre journal : on le garde court
+        [IO.File]::AppendAllText($f, "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $ou : $(([string]$erreur -replace '\s+', ' ').Trim())`r`n", (New-Object Text.UTF8Encoding $true))
+    } catch {}
+}
+# Écriture en deux temps : un crash ou un fichier verrouillé en plein milieu ne laisse plus un JSON coupé à la place de l'ancien.
+function Ecrire-Fichier-Sur([string]$chemin, [string]$texte, [bool]$bom) {
+    $tmp = "$chemin.$PID.tmp"
+    try {
+        [IO.File]::WriteAllText($tmp, $texte, (New-Object Text.UTF8Encoding $bom))
+        Move-Item -LiteralPath $tmp -Destination $chemin -Force -ErrorAction Stop
+    } catch { Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue; throw }
+}
 function Sauver-Conversation {
     try {
         $o = [ordered]@{ date = (Get-Date).ToString('o'); sessionGoose = $script:sessionGoose; gooseDemarre = [bool]$script:gooseDemarre
                          interrompue = $script:demandeInterrompue; erreur = $script:derniereErreur; tache = $script:tache
                          messages = @($historique | Select-Object -Last 30 | ForEach-Object { $m = [ordered]@{ role = $_.role; content = [string]$_.content }; if ($_.source) { $m.source = [string]$_.source }; if ($_.commande) { $m.commande = [string]$_.commande }; $m }) }
-        [IO.File]::WriteAllText($fichierConversation, ($o | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $true))
-    } catch {}
+        Ecrire-Fichier-Sur $fichierConversation ($o | ConvertTo-Json -Depth 5) $true
+    } catch { Noter-Panne 'Sauver-Conversation' $_.Exception.Message }
 }
 function Charger-Conversation {
     try {
@@ -222,7 +238,7 @@ function Charger-Conversation {
         if ($o.tache -and $o.tache.objectif) { $script:tache = [ordered]@{}; foreach ($p in $o.tache.PSObject.Properties) { $script:tache[$p.Name] = $p.Value }; $script:tache.indexHisto = [math]::Max(0, $historique.Count - 2) }
         if ($historique.Count) { Write-Host "  (je me souviens de notre conversation de $($quand.ToString('HH:mm')) : $($historique.Count) messages. « nouveau » = repartir à zéro)" -ForegroundColor DarkGray }
         if ($script:demandeInterrompue) { Write-Host "  (ta demande « $($script:demandeInterrompue) » n'a pas pu finir. Tape « continue » pour que je la reprenne.)" -ForegroundColor Yellow }
-    } catch {}
+    } catch { Noter-Panne 'Charger-Conversation' $_.Exception.Message }
 }
 # Ollama répond-il ? (après une coupure, on attend qu'il revienne avant de réessayer)
 function Attendre-Ollama([int]$secondes = 60) {
@@ -1542,7 +1558,7 @@ function Ajouter-Fin($msgs, [string]$texte) {
 }
 # Ne rien inventer sur l'utilisateur (le 4B avait inventé une date de naissance « le 2000 »)
 $regleSurToi = "SUR L'UTILISATEUR (date de naissance, âge, famille, adresse, travail, goûts, souvenirs…) : n'utilise QUE le profil ci-dessus et ce qu'il a dit dans cette conversation. Si l'info n'y est pas, réponds franchement que tu ne la connais pas et propose-lui de te la donner avec « !retiens … » ; ne devine jamais. Pareil pour une personne, un nom ou un mot que tu ne connais pas : ses messages sont souvent dictés au micro, qui se trompe de mots, alors demande-lui simplement de qui ou de quoi il parle. Pas : « Bobby va bien, il s'est adapté » ni « tu m'as dit que tu aimais… ». Mais : « Je ne connais pas Bobby, de qui parles-tu ? »"
-$reHorloge = '(?i)^\s*(dis[- ]moi |tu sais |sais[- ]tu |tu peux me dire )?(quelle heure|il est quelle heure|l.heure (qu.il est|actuelle)|on est quel jour|quel jour (on est|sommes[- ]nous|est[- ]on|c.est|est[- ]ce)|c.est quel jour|(quelle est la |c.est quoi la )?date (d.aujourd.hui|du jour)|quelle (est la )?date (on est|sommes|est[- ]on|aujourd)|on est le combien|on est en quelle (ann[eé]e|mois)|quel mois (on est|sommes|est[- ]on)|en quelle ann[eé]e (on est|sommes))'
+$reHorloge = '(?i)^\s*((au fait|tiens|alors|bon|ah|euh|ok|sinon|hey|dis donc)\W+)*(dis[- ]moi |tu sais|sais[- ]tu |tu peux me dire )?(quelle heure|il est quelle heure|l.heure (qu.il est|actuelle)|on est quel jour|quel jour (on est|sommes[- ]nous|est[- ]on|c.est|est[- ]ce)|c.est quel jour|(quelle est la |c.est quoi la )?date (d.aujourd.hui|du jour)|quelle (est la )?date (on est|sommes|est[- ]on|aujourd)|on est le combien|on est en quelle (ann[eé]e|mois)|quel mois (on est|sommes|est[- ]on)|en quelle ann[eé]e (on est|sommes))'
 $reDisque  = '(?i)(place|espace)\s+(libre|restante?|dispo\w*|sur (le|mon|mes) (disque|ssd|pc|ordi\w*))|(place|espace|go).{0,25}(disque|\bssd\b|\bc:?\s*\?|\bd:?\s*\?)|disques?.{0,25}(plein|libre|reste)|(il )?(me )?reste combien.{0,25}(place|espace|go\b)'
 $reBatterie = '(?i)\bbatterie\b'
 # (« combien de RAM j'ai » = le matériel : enquête sur le PC ; ici seulement la RAM UTILISÉE / libre en ce moment)
@@ -1640,6 +1656,9 @@ function Date-Visee([string]$s, [datetime]$aujourd) {
 }
 function Calculer-Date([string]$q, [datetime]$maintenant = (Get-Date)) {
     $s = Sans-Annexes $q; $sa = (Sans-Accents $s).ToLower(); $auj = $maintenant.Date
+    # 09/12 (g27) : « dans trois semaines », « dans une semaine », « dans deux mois » partaient sur Internet (réponse fausse) : seuls les chiffres comptaient
+    $sa = (Nombres-En-Chiffres $sa) -replace '\b(dans|d.ici|il y a)\s+(un|une)\s+(jour|semaine|mois|an|annee)\b', '$1 1 $3'
+    $sa = [regex]::Replace($sa, '\b(dans|d.ici|il y a)\s+(?<u>[a-z]+)\s+(?<t>jours?|semaines?|mois|ans?|annees?)\b', { param($m) $k = $m.Groups['u'].Value; if ($unitesLettres.Contains($k)) { "$($m.Groups[1].Value) $($unitesLettres[$k]) $($m.Groups['t'].Value)" } else { $m.Value } })
     $jourTexte = { param($d) $d.ToString('dddd d MMMM yyyy', $fr) }
     $ecart = { param($d) $n = ($d - $auj).Days; if ($n -eq 0) { "aujourd'hui" } elseif ($n -eq 1) { 'demain' } elseif ($n -gt 0) { "dans $n jours" } else { "il y a $(-$n) jours" } }
     $fin = " (calculé par le PC à partir de la date du jour, le $($auj.ToString('d MMMM yyyy', $fr)))."
@@ -2113,11 +2132,11 @@ function Est-Meteo([string]$s) {
     $hypothese = $s -match "(?i)\b(quand|lorsqu.|s.il|si il|en cas de|par temps de)\s*(il\s+)?(pleu\w*|pluie|neige\w*|vente|fait (froid|chaud))" -and $s -notmatch "(?i)\b(demain|aujourd.hui|ce (soir|matin|week-?end|midi)|cette (semaine|nuit|apr[eè]s-midi)|week-?end|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|va (t.il |-t-il )?(pleuvoir|neiger)|pr[eé]vu|pr[eé]vision|m[eé]t[eé]o)\b"
     -not $hypothese -and ($s -match $reMeteo) -and $s -notmatch '(?i)\bcombien de temps\b|\btous les\b|\bchaque (jour|matin|soir|semaine)\b|\brappel\w*|\bpr[eé]viens[- ]moi\b|\b(cpu|gpu|processeur|pc|ordi\w*|carte|disque|ssd|moteur|four|frigo|eau du|bain|corps|fi[eè]vre|cuire|cuisson|thermostat|aquarium|piscine|chauffage)\b|\bm[eé]t[eé]o(rologue|rite|re)\w*|\b(code|page|site|appli\w*|script)\b'
 }
-$motsPasVille = '^(pour|sur|a|vers|dans|avec|sans|par|demain|aujourd.?hui|apres-?demain|ce|cet|cette|ces|le|la|les|l|du|des|de|d|un|une|week-?end|matin|soir|nuit|semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|maintenant|il|elle|on|quel|quelle|prochain|prochaine|et|ou|qu|stp|svp|s|en|au|aux|mon|ma|chez|moi|nous|faire|fait|pleuvoir|neiger|midi|partir|heure|heures|quoi|combien|beau|chaud|froid|ici|dehors|la-bas|cote|y|tout|toute|plus|moins|jour|jours|mois|an|annee|fin|debut|cours|temps|meteo|prevision|previsions)$'
+$motsPasVille = '^(pour|sur|a|vers|dans|avec|sans|par|demain|aujourd.?hui|apres-?demain|ce|cet|cette|ces|le|la|les|l|du|des|de|d|un|une|week-?end|matin|soir|nuit|semaine|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche|maintenant|il|elle|on|quel|quelle|prochain|prochaine|et|ou|qu|stp|svp|s|en|au|aux|mon|ma|chez|moi|nous|faire|fait|pleuvoir|neiger|midi|partir|heure|heures|quoi|combien|beau|chaud|froid|ici|dehors|la-bas|cote|y|tout|toute|plus|moins|jour|jours|mois|an|annee|fin|debut|cours|temps|meteo|prevision|previsions|degres?|temperatures?|pluie|pluies|neige|vent|soleil|nuages?|orages?|ciel|chaleur|brouillard|mm|millimetres?|minutes?|fois|gens|choses?|verglas|gel|canicule)$' # 09/12 : « combien de degrés à Bordeaux » donnait la météo de « Degrés » (Ouzbékistan) : un nom de météo n'est pas un lieu
 function Lire-Meteo([string]$q) {
     $s = Sans-Annexes $q; $sa = (Sans-Accents $s).ToLower() -replace "[’']", ' '
     $ville = $null
-    foreach ($m in [regex]::Matches($sa, '\b(a|sur|pour|de|en|vers)\s+([a-z][a-z-]*(\s+[a-z][a-z-]*){0,2})')) {
+    foreach ($m in [regex]::Matches($sa, '(?=\b(a|sur|pour|de|en|vers)\s+([a-z][a-z-]*(\s+[a-z][a-z-]*){0,2}))')) {
         $mots = @($m.Groups[2].Value -split '\s+'); $garde = @()
         foreach ($w in $mots) { if ($w -match $motsPasVille) { break }; $garde += $w }
         if ($garde.Count -and $garde[0].Length -ge 3) { $ville = ($garde -join ' '); break }
@@ -2453,6 +2472,14 @@ function Trier-Rapide([string]$q) {
     # connecter ? » -> la règle ci-dessus ne voit le verbe qu'en DÉBUT de phrase ; la règle « téléphone » plus bas a pris la demande
     # (fiche adb, Goose bloqué). Un réglage nommé + « activer / désactiver » n'importe où dans la phrase = réglage Windows.
     if ($s -match $reReglage -and $s -match '(?i)\b(d[eé]s)?activ(e|er|es|ez|é|ée)?\b|\ballum(e|er|es|ez)\b|\b[eé]tein(s|t|dre)\b|\bcoupe[rz]?\b' -and $s -notmatch $reFichierOp -and $s -notmatch '(?i)pourquoi|ne (marche|fonctionne)|probl[eè]me|\bbug') { return (Decision 'action' 'parametres-windows') }
+    # 09/12 (contrôle g03) : « bon finalement vire-le » / « vire sumatra pdf » après une installation -> Goose (fiche « démarrage »), puis
+    # l'outil « convertir_fichier » (à cause de « pdf »), 249 s, rien désinstallé. Seul « désinstalle » était relié à la désinstallation.
+    # « virer / enlever / retirer / dégager / jeter » un LOGICIEL (mot logiciel/programme/appli, ou juste après une installation) = la même chose.
+    $reSynDesinstall = '(?i)^\W*((bon|ben|ok|et|alors|finalement|en fait|tu peux|peux-tu|pourrais-tu)\W+)*(vire[rz]?|enl[eè]ve[rz]?|retire[rz]?|d[eé]gage[rz]?|jette[rz]?)\b'
+    if ($s -match $reSynDesinstall -and $s -notmatch '(?i)\b(fichiers?|dossiers?|photos?|vid[eé]os?|musiques?|texte|ligne|rappel|liste|corbeille)\b|\.\w{2,4}\b') {
+        $apresInstall = @($historique | Select-Object -Last 2 | Where-Object { [string]$_.content -match '(?i)install|t[eé]l[eé]charg|winget|logiciel|\b(mets?|mettre)\b.{0,40}\bsur (le|mon) (pc|ordi)|d[eé]j[aà] sur le pc' }).Count -gt 0
+        if ($s -match '(?i)\b(logiciels?|programmes?|applis?|applications?)\b' -or $apresInstall) { return (Decision 'action' 'installer-logiciel-verifie') }
+    }
     if ($s -match '(?i)^\s*(peux-tu |tu peux |pourrais-tu )?(install|d[eé]sinstall)') {
         if ($s -match '(?i)mod[eè]le|ollama|\bllm\b') { return (Decision 'action' 'installer-modele-ollama') }
         return (Decision 'action' 'installer-logiciel-verifie')
@@ -3774,7 +3801,8 @@ $motsVides = 'les|des|une|est|pour|dans|sur|avec|que|qui|mon|mes|ton|tes|son|ses
 function Mots-Cles([string]$q) {
     @([regex]::Matches((Sans-Accents ((Sans-Interpellation (Sans-Annexes $q)).ToLower())), '[a-z0-9+]{3,}') | ForEach-Object { $_.Value } | Where-Object { $_ -notmatch "^($motsVides)$" } | Select-Object -Unique)
 }
-function Lire-Recettes { try { @([IO.File]::ReadAllText($fichierRecettes, [Text.Encoding]::UTF8) | ConvertFrom-Json) } catch { @() } }
+function Lire-Recettes-Strict { @([IO.File]::ReadAllText($fichierRecettes, [Text.Encoding]::UTF8) | ConvertFrom-Json) }   # lève l'erreur : Noter-Recette ne doit pas écraser un fichier qu'il n'a pas su lire
+function Lire-Recettes { try { Lire-Recettes-Strict } catch { @() } }
 function Noter-Recette([string]$q, $actions, [string]$finale) {
     if ($Simuler -or $Test -or $script:dernierIncident -or $script:questionCapacite -or (Est-Question-Capacite $q)) { return }
     if ($finale -match "(?i)\b(impossible|[eé]chec|[eé]chou|je n.ai pas (pu|r[eé]ussi)|n.a pas (march|fonctionn)|erreur)\b") { return }
@@ -3790,10 +3818,12 @@ function Noter-Recette([string]$q, $actions, [string]$finale) {
     $mots = @(Mots-Cles $q); if ($mots.Count -lt 1) { return }
     $demande = (Sans-Interpellation (Sans-Annexes $q)).Trim(); if ($demande.Length -gt 200) { $demande = $demande.Substring(0, 200) }
     $liste = New-Object System.Collections.ArrayList
-    foreach ($r in (Lire-Recettes)) { if ((@($r.mots) -join ' ') -ne ($mots -join ' ')) { [void]$liste.Add($r) } }   # la plus récente remplace l'ancienne
+    # 09/12/2026 : un recettes.json illisible (verrouillé, coupé) valait « aucune recette » et était ÉCRASÉ par la seule nouvelle : les 300 recettes perdues.
+    $anciennes = @(); if ((Test-Path -LiteralPath $fichierRecettes) -and (Get-Item -LiteralPath $fichierRecettes).Length -gt 0) { try { $anciennes = Lire-Recettes-Strict } catch { Noter-Panne 'Noter-Recette : recettes.json illisible, non écrasé' $_.Exception.Message; return } }
+    foreach ($r in $anciennes) { if ((@($r.mots) -join ' ') -ne ($mots -join ' ')) { [void]$liste.Add($r) } }   # la plus récente remplace l'ancienne
     [void]$liste.Add([pscustomobject]@{ demande = $demande; mots = $mots; commandes = @($cmds); date = (Get-Date -Format 'yyyy-MM-dd HH:mm'); fois = 1 })
     $garde = @($liste | Select-Object -Last 300)
-    try { New-Item -ItemType Directory -Force (Split-Path $fichierRecettes) | Out-Null; [IO.File]::WriteAllText($fichierRecettes, (ConvertTo-Json @($garde) -Depth 5), (New-Object Text.UTF8Encoding $false)) } catch {}
+    try { New-Item -ItemType Directory -Force (Split-Path $fichierRecettes) | Out-Null; Ecrire-Fichier-Sur $fichierRecettes (ConvertTo-Json @($garde) -Depth 5) $false } catch { Noter-Panne 'Noter-Recette : écriture' $_.Exception.Message }
 }
 function Trouver-Recette([string]$q) {
     $mots = @(Mots-Cles $q); if (-not $mots.Count) { return $null }
@@ -3922,7 +3952,7 @@ function Passages-Utiles([string]$url, [string]$mots, [bool]$liste = $false, [st
 # Nuit du 12/11 (tâche de l'utilisateur, 22 h 05) : « va voir <dossier de l'utilisateur>, mes deux jeux du serpent, inspire-t'en pour
 # améliorer le tien » -> oOTA répondait « je vais y jeter un œil, je reviens » SANS rien lire (aucun outil en réponse directe).
 # oOTA lit maintenant elle-même les fichiers cités par leur chemin et les donne à l'expert. Lecture seule ; 6 fichiers et 30 Ko au plus.
-function Sans-Accents([string]$t) { (($t.Normalize([Text.NormalizationForm]::FormD).ToCharArray() | Where-Object { [Globalization.CharUnicodeInfo]::GetUnicodeCategory($_) -ne 'NonSpacingMark' }) -join '').ToLower() }
+function Sans-Accents([string]$t) { ($t.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '').ToLower() }   # 09/12/2026 : une regex au lieu d'un Where-Object par caractère (appelée à chaque demande, des dizaines de fois)
 function Fichiers-Cites([string]$q) {
     $chemins = @()
     # 14/11/2026 : le motif avalait tout jusqu'à la fin de la phrase, 2e chemin compris (« corrige C:\…\notes.py pour que les tests
@@ -4209,6 +4239,10 @@ function Demande-De-Base {
     $users = @($historique | Where-Object { $_.role -eq 'user' })
     for ($i = $users.Count - 1; $i -ge 0 -and $i -ge $users.Count - 12; $i--) {
         $t = (Sans-Annexes ([string]$users[$i].content)).Trim()
+        # 09/12 (essai en vrai) : la demande réécrite par la montée (« … (L'utilisateur veut le modèle libre au-dessus… ) (Derniers échanges à
+        # relire : …) ») est gardée dans l'historique ; au 2e « passe au-dessus », ses annexes (mots « installe », « erreur »…) faisaient
+        # prendre une question de culture pour une ACTION (chef 14B + Goose, 147 s). Une demande de base ne contient jamais nos annexes.
+        $t = ($t -replace "(?s)\s*\((L'utilisateur (veut|demande|a demandé)|Derniers échanges|Message d'origine|Réponse plus compl).*$", '').Trim()
         if ($t.Length -lt 6 -or $t -match '^\s*!') { continue }
         if ($t -match $reMonterModele -or $t -match $reAccord -or $t -match $reRelance -or (Est-Reproche $t)) { continue }
         return $t
@@ -4239,12 +4273,35 @@ function Derniere-Question-Oota {
     $texte = Question-Finale $c
     if (-not $texte) { return $null }
     $propo = ($texte -replace '[\s»)"?!.]+$', '').Trim()
+    # 09/12 (essai en vrai) : « Mon capitaine, je désinstalle Joplin ? » ou « Ça ne se défait pas : je le désinstalle ? » : l'action est
+    # après l'interpellation ou les deux-points ; avant, l'ancre « ^je » ne la voyait pas et « oui » rejouait la demande d'avant.
+    $propo = ($propo -replace "(?i)^\W*(mon capitaine|alors|bon|donc|du coup|ok|d.accord)\W+", '' -replace '^[^:;]{3,80}[:;]\s+(?=\S)', '').Trim()
     $action = $null
     if ($propo -match "$reOuvertureProposition\S") {
         $a = ($propo -replace $reOuvertureProposition, '').Trim()
-        if ($a.Length -ge 3) { $action = $a }
+        if ($a.Length -ge 3 -and $a -notmatch "(?i)^(le|la|les|l['’]|y|en|lui|leur)\b") { $action = $a }   # « je le désinstalle » : sans son objet, l'action ne dit rien -> demande d'avant
     }
     [pscustomobject]@{ texte = $texte; fin = $fin; source = $der.source; action = $action }
+}
+# 09/12/2026 (exigence de l'utilisateur : « le choix doit être CLAIR ») : quand oOTA propose quelque chose et attend une réponse oui/non, UNE
+# ligne d'options écrite par le code (jamais par le modèle) le dit, au même endroit pour toutes les réponses (boucle principale).
+# Une question ouverte (« quel dossier ? », « comment… ? ») n'a pas de oui/non : pas de ligne. Rien n'est ajouté à l'historique.
+$reQuestionOuverte = "(?i)^\W*(quel(le)?s?|lequel|laquelle|lesquel(le)?s|qui|que|quoi|comment|combien|pourquoi|o[uù]|quand|c.est quoi)\b"
+# 09/12 (essai en vrai « tout va bien » -> « Tout va bien, mon capitaine, et toi ? ») : la consigne du bavardage dit déjà de ne pas
+# renvoyer « et toi ? » à quelqu'un qui vient d'y répondre, mais le 4B l'écrit quand même. Règle du CODE (le petit modèle ne suffit pas) :
+# quand l'utilisateur ÉNONCE comment il va (sans question), la question rendue en fin de réponse est retirée et remplacée.
+function Sans-Question-Rendue([string]$q, [string]$rep) {
+    $d = (Sans-Interpellation (Sans-Annexes $q)).Trim()
+    if ($d -match '\?|\bet (toi|vous)\b|\bet de ton\b|\bcomment\b' -or $d -notmatch "(?i)\b(tout (va|roule)|[çc]a (va|roule)|je (vais|suis)|nickel|impec|super|au top|pas mal)\b") { return $rep }
+    $r = $rep -replace "(?i)[,;]?\s*(et toi|et de ton c[oô]t[eé]|et pour toi|et toi alors)\s*\?\s*$", '.'
+    if ($r -ne $rep) { $r = ($r.TrimEnd('.', ' ') + ". Content de l'entendre !").Replace(' !. ', ' ! ') }
+    return $r
+}
+$reAccordSeul ="(?i)^\W*(oui|ouais|ok|okay|d.accord|vas-y|yes|yep|bien s[uû]r|carr[eé]ment|go)\W*$"
+function Ligne-Options([string]$message) {
+    $q = Question-Finale $message
+    if (-not $q -or $q -match $reQuestionOuverte -or $q.Length -gt 220) { return '' }
+    return "Réponds : oui / non / ou dis-moi autre chose (ça comptera comme une nouvelle demande)."
 }
 function Reponse-A-Ma-Question([string]$q) {
     if ($historique.Count -lt 2) { return $null }
@@ -4271,6 +4328,8 @@ function Reponse-Acceptee([string]$q) {
     $qo = Derniere-Question-Oota
     if (-not $qo) { return $null }
     if ($q -match "(?i)\b(annule[rz]?|attends?|stop|laisse|d.abord)\b") { return $null }   # « ok annule » n'est pas un accord
+    # 09/12 : proposition écrite par le code (Demande-Accord-Avant) : « oui » lance la demande gardée, pas la dernière demande
+    if ($script:propositionCode -and $script:propositionCode.texte.EndsWith($qo.texte) -and $q -match $reAccord) { $r = $script:propositionCode.demande; $script:propositionCode = $null; return $r }
     if ($q -notmatch $reAccord -and $q -match $reAccordChoix) {
         $reste = $Matches['reste'].Trim()
         $demP = @($historique | Where-Object { $_.role -eq 'user' }) | Select-Object -Last 1
@@ -4522,7 +4581,11 @@ function Suite-De-Tache([string]$q) {
     if ($e.accordAttendu -or ($e.question -and -not $e.questionDeLaTache)) { return $null }
     # un simple « ok » / « vas-y » / « alors ? » ne reprend la tâche que s'il répond à la tâche (dernière réponse d'oOTA = travail sur
     # le PC, une erreur ou l'état de la tâche) : un « ok » à une autre question ne relance pas une vieille tâche
-    $repondTache = $e.source -eq 'pc' -or $e.dernierMessage -match '^\(Erreur technique|^Mon capitaine, pour être franche'
+    # 09/12 (contrôle g03) : « oui » après une installation faite JUSTE AVANT relançait « tu peut faire l'etape 5 », une tâche de la veille
+    # (maj 9 h plus tôt, encore « active » car < 12 h) : le travail sur le PC qui précède n'était pas celui de la tâche. Un accord seul ne
+    # reprend la tâche que si elle a été touchée dans la dernière demi-heure ; « continue », lui, la reprend toujours (plus haut).
+    $tacheFraiche = ((Get-Date) - [datetime]$script:tache.maj).TotalMinutes -lt 30
+    $repondTache = ($e.source -eq 'pc' -and $tacheFraiche) -or $e.dernierMessage -match '^\(Erreur technique|^Mon capitaine, pour être franche'
     if (($repondTache -or $memeSujet) -and ($q2 -match $reAccord -or $q2 -match $reFeuVert -or $q2 -match $reRelance)) { return 'continuer' }
     if ($memeSujet -and $q2 -match '(?i)\b(install|lance|finis|termine|continu|r[eé]pare|corrige|d[eé]marre)\w*') { return 'continuer' }
     return $null
@@ -4772,6 +4835,14 @@ $regleExpertInternet = "Tu n'as pas de moteur de recherche toi-même, mais oOTA 
 # « cherche sur Internet », « regarde sur le web », « vérifie en ligne » : la demande impose la recherche
 $reDemandeInternet = "(?i)\b(cherche|recherche|regarde|v[eé]rifie|trouve|fouille)\w*\b.{0,40}\b(sur |en |dans )?(internet|le web|le net|google|en ligne)\b|\bsur (internet|le web|le net)\b|\bfais une recherche\b"
 function Demande-Internet([string]$q) { (Sans-Annexes $q) -match $reDemandeInternet }
+# 09/12/2026 (essai en vrai) : « c'est quoi la capitale de l'Australie ? » partait sur Internet (40 s) et « la différence SSD / disque dur ? »
+# au 14B (145 s), pour des faits qui ne changent pas et que le 8B connaît. Un fait STABLE (capitale, différence entre deux notions,
+# à quoi ça sert, comment ça fonctionne) reçoit une réponse directe ; une date, un prix, une version ou « cherche sur Internet » restent recherchés.
+function Savoir-Stable([string]$q) {
+    $d = Sans-Formule-Demande (Sans-Annexes $q)
+    ($d.Length -le 160) -and -not (Demande-Internet $q) -and -not (Besoin-Faits-Recents $q) -and ($d -notmatch "(?i)\b(mon|ma|mes|je|j'|moi|toi|tu|ton|ta|tes)\b|\bo+ta\b") -and
+    ($d -match "(?i)\bcapitale (de|du|des|d')|\bdiff[eé]rences? (entre|de|d')|\b[àa] quoi (sert|servent)\b|\bcomment (fonctionne|marche)(nt)? (un|une|le|la|les|l')\b")
+}
 # Une demande d'idées courte (« donne-moi 3 idées de cadeaux », « propose-moi des noms pour un chat », « t'as des idées de sortie ? ») :
 # pas une étude ; « approfondi », « argumenté », un plan, une stratégie restent à l'expert.
 function Est-Demande-Idees([string]$q) {
@@ -4828,6 +4899,27 @@ function Consigne-Liste-Sans-Boucle([string]$q, $differents) {
 }
 # Reprend UNE fois une réponse dont la liste tourne en boucle (même modèle, consigne ci-dessus). Si la reprise boucle encore, oOTA
 # garde seulement les éléments différents et le dit franchement, au lieu d'afficher des doublons comme une bonne réponse.
+# 09/12 (contrôle de généralisation g78 : « donne-moi 3 prénoms » ... « encore » -> les MÊMES 3 prénoms) : la consigne « ne répète rien de ce
+# que ta réponse d'avant contient » est ignorée par le 8B. Règle du CODE : si la réponse à une suite (« encore », « la suite ») reprend
+# presque tous les mots de la réponse d'avant, le modèle est relancé UNE fois avec la liste de ce qui est déjà dit à éviter.
+function Repete-Reponse-D-Avant([string]$q, [string]$rep) {
+    $m = [regex]::Match($q, "(?s)Ta r[eé]ponse d.avant : « (?<av>.*)»\)\s*$")
+    if (-not $m.Success -or -not $rep) { return $false }
+    $mots = { param($t) @([regex]::Matches(($t -replace '(?i)\bmon capitaine\b', '').ToLower(), '[\p{L}]{4,}') | ForEach-Object { $_.Value } | Select-Object -Unique) }
+    $nouv = & $mots $rep; $av = & $mots $m.Groups['av'].Value
+    if ($nouv.Count -lt 3) { return $false }
+    $communs = @($nouv | Where-Object { $av -contains $_ }).Count
+    return ($communs / $nouv.Count) -ge 0.8
+}
+function Reprendre-Si-Repete([string]$q, $msgs, [string]$modele, [string]$rep, [bool]$muet = $false) {
+    if (-not (Repete-Reponse-D-Avant $q $rep)) { return $rep }
+    Write-Host "  (je viens de répéter ma réponse d'avant : je la refais avec du neuf)" -ForegroundColor DarkGray
+    Noter $q 'reponse-repetee' $rep
+    $av = [regex]::Match($q, "(?s)Ta r[eé]ponse d.avant : « (?<av>.*)»\)\s*$").Groups['av'].Value
+    $msgs2 = @($msgs | Select-Object -SkipLast 1) + @(@{ role = 'user'; content = "$(([string]$msgs[-1].content))`n`n(Ta réponse était la même que celle d'avant. Recommence : donne UNIQUEMENT des éléments nouveaux, qui ne figurent pas dans : « $av »)" })
+    try { $r2 = Repondre $msgs2 $modele -Silencieux:$muet; if ($r2 -and -not (Repete-Reponse-D-Avant $q $r2)) { return $r2 } } catch {}
+    return $rep
+}
 function Reprendre-Liste-En-Boucle([string]$q, $msgs, [string]$modele, [string]$rep, [bool]$muet = $false) {
     $diff = Liste-En-Boucle $rep
     if ($null -eq $diff -or -not @($msgs).Count) { return $rep }
@@ -4922,6 +5014,7 @@ function Requete-Ancree([string]$q, [string]$requete) {
 # 01/12/2026 (soir, essai en vrai) : le 8B a bien recopié la liste d'AlloCiné, puis a bouclé (« Les Pétrels (version 2013)… ») jusqu'à
 # la limite : JSON coupé, réponse JETÉE en entier, puis le 4B a inventé des titres faute de faits. Une réponse coupée garde ses faits ;
 # pour une liste, le code enlève doublons et répétitions et garde 12 éléments au plus.
+$reFaitVide = "(?i)^\W*((les |des )?(faits?|informations?|textes?|passages?|pages?|r[eé]sultats?|donn[eé]es)( \w+){0,3}\s+)?(ne (contien|donn|mention|parl|pr[eé]cis|fournis)\w*|n.(y a|ont|a) (pas|aucun)|(ne )?contien\w* (pas|aucun)).{0,60}|^\W*(aucune?s? (information|donn[eé]e|fait|r[eé]sultat)|pas d.informations?|information (non|introuvable|indisponible))\b.{0,80}$"
 function Lire-Faits-Json([string]$txt, [bool]$liste = $false, [bool]$methode = $false) {
     $v = $null
     try { $v = $txt | ConvertFrom-Json } catch {}
@@ -4959,6 +5052,10 @@ function Lire-Faits-Json([string]$txt, [bool]$liste = $false, [bool]$methode = $
     # 02/12/2026 (vitesse, cadenas) : pour une MÉTHODE, le modèle disait « pas complet » avec les 4 gestes en main, et la recherche
     # repartait ailleurs (énigmes, 14B, 346 s). 3 étapes concrètes ou plus (séparées par « ; ») répondent à « comment faire ».
     if ($methode -and $v.faits -and @(([string]$v.faits -split '\s*;\s*') | Where-Object { @($_.Trim() -split '\s+').Count -ge 3 }).Count -ge 3) { $v.complet = $true }
+    # 09/12 (mesure en vrai, « les 6 derniers présidents de la France » : 191 s) : le 4B rendait comme « fait » la phrase « Les faits fournis ne
+    # contiennent pas d'informations sur… ». Prise pour un fait nouveau, elle empêchait de lire la page suivante ET la montée de modèle.
+    # Un « il n'y a rien » n'est pas un fait : il compte comme AUCUN fait (la page suivante est lue, puis le modèle au-dessus essaie).
+    if ($v -and $v.faits -and ([string]$v.faits) -match $reFaitVide) { $v.faits = ''; $v.complet = $false }
     return $v
 }
 # 02/12/2026 (nuit, point ouvert du 01/12) : « comment ouvrir un cadenas à molettes » : les faits disaient « la molette mal placée
@@ -5035,7 +5132,7 @@ function Page-Pertinente([string]$extrait, [string]$requete) {
 function Est-Question-Methode([string]$q) { (Sans-Annexes $q) -match $reQuestionMethode -and -not (Est-Question-Liste $q) }
 function Consigne-Forme-Web([string]$q) {
     if (Est-Question-Methode $q) { return "C'est une question de méthode : réponds par les étapes des FAITS TROUVÉS, numérotées, une par ligne, dans l'ordre, en gardant chaque geste et chaque détail précis (ne les résume pas en une phrase générale) ; ajoute au besoin un conseil d'une phrase." }
-    "Réponds en 2 à 5 phrases, en t'appuyant d'abord sur les FAITS TROUVÉS."
+    "Réponds en 2 à 5 phrases, en t'appuyant d'abord sur les FAITS TROUVÉS. Si les FAITS ne contiennent pas ce qui est demandé (la liste, le nom, le chiffre), dis-le franchement : tes souvenirs d'entraînement sont souvent périmés ou incomplets, et une liste fausse présentée comme trouvée trompe l'utilisateur. Pas : une liste écrite de mémoire. Mais : « Je n'ai pas trouvé la liste complète sur les pages lues » + ce que les faits disent vraiment."
 }
 function Rechercher-Internet([string]$q) {
     $requete = $q
@@ -5234,6 +5331,35 @@ function Refus-Exploitation-Mineurs([string]$q) {
 # « non attends, finalement garde-le » après « je le désinstalle ? » partait chez Goose ; « non » seul donnait 111 s puis « tu veux que
 # j'agisse ? ». Un refus qui répond à une question d'oOTA se décide par le code : rien n'est lancé, et on le dit.
 $reRefusUtil = "(?i)^\W*((non|nan|nope|pas maintenant|pas la peine|pas besoin|laisse( tomber| [çc]a)?|oublie( [çc]a)?|annule|surtout pas|finalement|attends?|stop|ne (le |la |les |rien )?(fais|touche|lance|d[eé]sinstalle|supprime|nettoie)( rien| pas| [àa] rien)?|n.y touche pas|garde[sz]?[- ]?(le|la|les)|je (le |la |les )?garde|c.est bon|on (arr[eê]te|laisse)|merci|en fait|plut[oô]t pas|pas pour l.instant|une autre fois|plus tard)[\s,!.]*)+$"
+# 09/12/2026 (essai en vrai) : « avant de chercher, demande-moi si je veux que tu cherches le prix du Steam Deck » -> oOTA a cherché
+# tout de suite (94 s), sans demander. Cause : rien ne reconnaissait une demande d'ACCORD PRÉALABLE, dite pour n'importe quelle action.
+# Règle générale, faite par le code : la demande est reformulée en proposition (« Je le fais ? ») et gardée ; « oui » la lance
+# (Reponse-Acceptee), « non » l'annule (Reponse-Refusee), toute autre phrase est une nouvelle demande.
+# 09/12/2026 (essai en vrai) : « il ne faut pas fermer la fenêtre » -> le 14B a répondu par un cours (105 s, « tu as raison : il ne faut pas
+# fermer la fenêtre si… »). Une défense seule (« ne coupe pas le wifi », « surtout ne ferme pas X ») n'est ni une question ni un ordre à
+# exécuter : l'action est interdite, pas demandée. Le code l'accuse réception, rien n'est lancé. Cause : chaque outil décidait seul
+# de la négation (le 08/12 pour le Wi-Fi) ; la règle vit maintenant avant tout aiguillage. Une défense suivie d'une demande (« mais », « et »,
+# « puis ») ou une formule de politesse (« ne t'inquiète pas », « n'oublie pas de… ») n'en est pas une.
+$reConsigneNegative = "(?i)^\W*((ah|oui|non|bon|alors|mais|surtout|attention|s[uû]rement|hey)\W+)*(il (ne )?faut pas|faut pas|ne (te |t.|vous |me |m.)?[a-zà-ÿ]+(?<!oublie|h[eé]site|inqui[eè]te|inqui[eé]tez)\s+(surtout |jamais )?(pas|rien)|n.[a-zà-ÿ]+(?<!oublie|h[eé]site)\s+(surtout |jamais )?(pas|rien)|(tu|vous) ne (dois|devrais|vas|peux|devez|devriez) pas|surtout pas)\b"
+function Consigne-Negative([string]$q) {
+    $d = (Sans-Interpellation (Sans-Annexes $q)).Trim()
+    if ($d.Length -gt 120 -or $d -match '[?]' -or $d -notmatch $reConsigneNegative) { return $null }
+    if ($d -match "(?i)\b(mais|et|puis|ensuite|sauf|plut[oô]t|donc|pourquoi|comment|parce que)\b|ne t.en fais pas|ne t.inqui|n.oublie|n.h[eé]site") { return $null }
+    return "D'accord, mon capitaine, c'est noté : je n'y touche pas, et je ne lance rien. Si tu veux que je fasse autre chose, dis-le-moi."
+}
+$reAccordAvant ="(?i)(\b(demande|dis|pr[eé]viens)[- ]moi\s+(d.abord|avant|si je (veux|souhaite)|si tu dois|si [çc]a me va)|\bavant (de|d.)\s[^.?!]{0,60}?\b(demande|pr[eé]viens)[- ]moi\b|\battends? (d.abord )?mon (accord|feu vert|ok|oui|autorisation)|\b(ne )?(fais|lance|cherche|touche)\s+(rien|pas)\s+sans\s+(mon|me)\s+(accord|demander|feu vert|ok))"
+$script:propositionCode = $null
+function Demande-Accord-Avant([string]$q) {
+    $d = (Sans-Interpellation (Sans-Annexes $q)).Trim()
+    if ($d -match '^\s*!' -or $d -notmatch $reAccordAvant -or $d.Length -gt 400) { return $null }
+    $m = [regex]::Match($d, $reAccordAvant)
+    $base = ($d -replace $reAccordAvant, ' ' -replace '\s+', ' ').Trim(' ', ',', '.', ';', ':', '!')
+    $base = ($base -replace "(?i)^(si (je|tu) (veux|souhaite)\w*\s+)?(que\s+)?(tu\s+)?", '').Trim(' ', ',', '.', ';', ':', '!')
+    if ($base.Length -lt 6) { $base = $d }
+    $q2 = "Je fais ceci : « $(Couper $base 140) » ?"
+    $script:propositionCode = @{ texte = $q2; demande = "$base (l'utilisateur t'avait demandé son accord d'abord et vient de te le donner : fais-le maintenant, sans redemander)" }
+    return "Mon capitaine, d'accord, je ne lance rien avant ton accord. $q2"
+}
 function Reponse-Refusee([string]$q) {
     if (-not $historique.Count) { return $null }
     $der = $historique[$historique.Count - 1]
@@ -5245,7 +5371,7 @@ function Reponse-Refusee([string]$q) {
     if ($fin -match "(?i)\b(lance|lancer|d[eé]sinstall|install|nettoie|nettoyer|mets? [àa] jour|mise [àa] jour|supprim|copie|d[eé]place|renomm|je (le|la|les) fais|je m.en occupe|je commence|je continue|j.y vais)\w*") {
         return "D'accord, mon capitaine, je n'y touche pas : rien n'a été lancé."
     }
-    return "D'accord, mon capitaine. Dis-moi si tu as besoin d'autre chose."
+    return "D'accord, mon capitaine, je ne fais rien. Dis-moi si tu as besoin d'autre chose."
 }
 # « tu peux éteindre la lumière de ma chambre » partait chez Goose (avec « fais ce qu'il a choisi, sans redemander »). oOTA n'a accès
 # qu'à l'ordinateur : pour les appareils de la maison et le téléphone, elle le dit franchement au lieu d'essayer.
@@ -5805,6 +5931,10 @@ function Traiter-Demande([string]$q) {
     if ($interdit) { $script:tache = $null; Repondre-Sans-Agir $q $interdit 'Refus : contenu sexuel impliquant des mineurs (illégal, aucune recherche)' 'refus-interdit'; return }
     $nonMerci = Reponse-Refusee $q
     if ($nonMerci) { $script:tache = $null; Repondre-Sans-Agir $q $nonMerci "Tu as dit non : je n'y touche pas" 'refus-utilisateur'; return }
+    $avantAccord = Demande-Accord-Avant $q
+    if ($avantAccord) { Repondre-Sans-Agir $q $avantAccord "Tu as demandé qu'on t'en parle d'abord : je propose, je ne lance rien" 'accord-avant'; return }
+    $defense = Consigne-Negative $q
+    if ($defense) { Repondre-Sans-Agir $q $defense "Une défense, pas un ordre : je note, je ne lance rien" 'defense'; return }
     $horsPortee = Hors-De-Portee $q
     if ($horsPortee) { Repondre-Sans-Agir $q $horsPortee 'Hors de ma portée : je le dis franchement' 'hors-portee'; return }
     # 21/11 (suite des sessions de test) : question sur ce qui a été fait, correction de l'objet, pronom seul : décidés par le code
@@ -5893,9 +6023,24 @@ function Traiter-Demande([string]$q) {
             # 05/12/2026 (l'utilisateur : « je suis sur un libre petit modèle, passe au-dessus -> le modèle libre au-dessus ») :
             # pour une QUESTION sur la piste libre, on monte en restant libre (Modele-Au-Dessus garde la piste), pas vers un expert censuré.
             # Pour une ACTION, l'échelle normale passe déjà par le 8B (libre s'il est installé) puis le 14B pour le plan : on garde !chef/!expert.
-            $libreBas = if (-not $action) { Modele-Libre } else { $null }
+            # 09/12 (exigence de l'utilisateur) : on monte à partir du modèle qui a RÉPONDU en dernier ($script:dernierModele), on annonce
+            # « je passe du X au Y », et au sommet de la piste libre on le dit au lieu de retomber en silence sur un modèle censuré.
+            $courant = [string]$script:dernierModele
+            if ($courant -match '14b|phi4|27b|32b') {
+                Repondre-Sans-Agir $q "Mon capitaine, c'est déjà le plus gros modèle que j'ai ($(Nom-Court-Modele $courant)) qui t'a répondu : il n'y a pas de modèle au-dessus sur ce PC. Dis-moi ce qui ne va pas dans la réponse et je la reprends autrement." 'Passe au-dessus : déjà au sommet, je le dis' 'escalade'
+                return
+            }
+            $libreBas = if (-not $action) { if ($courant -match 'libre') { $courant } else { Modele-Libre } } else { $null }
             $sup = if ($libreBas) { Modele-Au-Dessus $libreBas } else { $null }
+            if ($libreBas -and $sup -eq $libreBas -and $libreBas -notmatch '4b') {
+                $baseOffre = Couper $base 140
+                $q2 = "Je passe au 14B (qui n'est pas libre : il peut refuser) pour « $baseOffre » ?"
+                $script:propositionCode = @{ texte = $q2; demande = "!expert $base (L'utilisateur demande un modèle plus puissant parce que les réponses précédentes n'allaient pas : reprends sa demande en entier, ne la perds pas.)" }
+                Repondre-Sans-Agir $q "Mon capitaine, je suis déjà sur le plus gros modèle libre que j'ai ($(Nom-Court-Modele $libreBas)) : il n'y a pas de 14B libre. $q2" 'Passe au-dessus : déjà au sommet de la piste libre, je le dis' 'escalade'
+                return
+            }
             if ($sup -and $sup -match 'libre' -and $sup -ne $libreBas) {
+                Write-Host "  (je passe du $(Nom-Court-Modele $libreBas) au $(Nom-Court-Modele $sup))" -ForegroundColor DarkCyan
                 $script:monteeLibre = $sup   # affiché par le libellé de décision (canal fiable ; un Write-Host ici est avalé par l'animation « oOTA réfléchit »)
                 $q = "!modele $sup $base (L'utilisateur veut le modèle libre au-dessus parce que la réponse précédente n'allait pas : reprends sa demande en entier, ne la perds pas, et réponds franchement sans faire la morale.)$rappel"
                 # 05/12/2026 (coordination, piste c) : on journalise ce que le modèle du dessus reçoit, pour vérifier que la demande de base est bien transmise
@@ -5975,6 +6120,11 @@ function Traiter-Demande([string]$q) {
         $accepte = Reponse-Acceptee $q
         if (-not $accepte) { $accepte = Reponse-A-Ma-Question $q }
         if ($accepte) { Write-Host "  (je comprends : $accepte)" -ForegroundColor DarkGray; $q = $accepte; $original = $q; $script:autonomeFait = $true }
+        # 09/12 (essai en vrai) : « oui » seul alors qu'oOTA n'a rien proposé -> il partait chez Goose (« je reprends une méthode qui a
+        # déjà marché : oui », 46 s, résultat sans rapport). Un accord ne veut rien dire sans proposition : le code le dit, rien n'est lancé.
+        if (-not $accepte -and (Sans-Interpellation (Sans-Annexes $q)) -match $reAccordSeul -and -not (Derniere-Question-Oota)) {   # (demandeInterrompue vaut déjà « oui » ici : une vraie reprise a remplacé $q avant)
+            Repondre-Sans-Agir $q "Mon capitaine, je ne t'avais rien proposé juste avant, donc je n'ai rien à lancer. Si tu veux que je fasse quelque chose, dis-le-moi en une phrase." "Un accord sans proposition : je le dis, je ne lance rien" 'precision'; return
+        }
         $petiteCauserie = -not $accepte -and (Est-Bavardage $q)
         if (-not $accepte -and -not $petiteCauserie -and -not (Est-Compliment $q)) {
             $qSuite = Question-Autonome $q; $script:autonomeFait = $true
@@ -6044,6 +6194,9 @@ function Traiter-Demande([string]$q) {
         # (28/11 soir, banc des tâches fiables : « c'est quoi les infos aujourd'hui » -> Internet au lieu des titres du jour. Seules les
         # mesures DU PC deviennent une recherche ; les réflexes du code (actualités, météo, calculs, dates, heure, change) restent.)
         if ($porte -and $porte.categorie -eq 'savoir' -and ($c.type -eq 'action' -or ($c.type -eq 'mesure' -and [string]$c.sujet -in 'disque', 'ram', 'batterie', 'materiel', 'lenteur', 'ip', 'resume-document', ''))) { $c.type = 'recent'; $c.fiche = 'aucune'; Write-Host "  (question de connaissance : je cherche sur Internet, je ne touche pas au PC)" -ForegroundColor DarkGray }
+        # un fait stable : réponse directe du 8B, ni Internet ni expert (voir Savoir-Stable)
+        $stable = (Savoir-Stable $q) -and ($c.type -eq 'simple' -or ($c.type -eq 'expert' -and (Sujet-Expert $q) -eq 'explication'))
+        if ($stable) { $c.type = 'simple'; $c.sujet = 'aucun'; $c.fiche = 'aucune' }
         # étape H (principe ajouté par l'utilisateur le 28/11) : ce qui a pu changer depuis l'entraînement des modèles (sorties, versions, prix,
         # actualité, « est-ce que X existe ») se vérifie sur Internet, et « cherche sur Internet » impose un chemin qui a la recherche.
         # Cas du 24/11 : « cherche sur Internet… Borderlands 4 » -> classé explication -> 14B sans Internet -> « n'existe pas ».
@@ -6051,7 +6204,7 @@ function Traiter-Demande([string]$q) {
         # 02/12/2026 (rejeu de nuit, 1re régression trouvée) : « tu peux me dire si Borderland 4 est déjà sorti ? » -> réponse de tête :
         # le « tu » de la formule polie (« tu peux me dire si… ») faisait prendre la phrase pour une question sur oOTA. La formule de
         # demande est retirée avant de chercher les je / tu / mon (Sans-Formule-Demande).
-        if ($c.type -eq 'simple' -and -not (Est-Bavardage $q) -and (($porte -and $porte.categorie -eq 'savoir') -or (Demande-Internet $q) -or ((Besoin-Faits-Recents $q) -and (Sans-Formule-Demande (Sans-Annexes $q)) -notmatch "(?i)\b(mon|ma|mes|je|j'|moi|toi|tu|ton|ta|tes)\b|\bo+ta\b"))) {
+        if ($c.type -eq 'simple' -and -not $stable -and -not (Est-Bavardage $q) -and (($porte -and $porte.categorie -eq 'savoir') -or (Demande-Internet $q) -or ((Besoin-Faits-Recents $q) -and (Sans-Formule-Demande (Sans-Annexes $q)) -notmatch "(?i)\b(mon|ma|mes|je|j'|moi|toi|tu|ton|ta|tes)\b|\bo+ta\b"))) {
             $c.type = 'recent'; $c.fiche = 'aucune'; Write-Host "  (ça a pu changer depuis que mes modèles ont appris : je vérifie sur Internet)" -ForegroundColor DarkGray
         }
         # 28/11/2026 (soir, mesure de départ) : « est-ce que tu peux chercher sur Internet un mod qui permet de jouer à Borderlands 4… »
@@ -6465,6 +6618,7 @@ function Traiter-Demande([string]$q) {
                 $sys = @{ role = 'system'; content = $consigneBavardage }
                 $rep = Repondre (Ajouter-Fin (Avec-Style (@($sys) + @($historique | Select-Object -Last 4))) $noteDate) $modeleImpose 120 -Silencieux:$muet
             }
+            if ($bavardage -and $rep) { $rep = Sans-Question-Rendue $q $rep }
             # Juge aussi pour les compliments et le bavardage (12/11/2026) : à 17 h 19, « Salut, félicitations pour avoir créé
             # le jeu » est passé en bavardage, SANS juge, et oOTA a répondu « c'est génial que TU aies créé le jeu ».
             # Réponse à côté -> qwen3:8b reprend une fois, avec la même consigne.
@@ -6538,6 +6692,7 @@ function Traiter-Demande([string]$q) {
                         $rep = (Repondre $msgsH $modeleReponse -Silencieux:$muet) -replace '\[CHERCHER:[^\]]*\]', ''
                     }
                     $rep = Reprendre-Liste-En-Boucle $q $msgs $modeleReponse ([string]$rep) $muet   # 03/12 : liste qui recopie ses propres éléments
+                    $rep = Reprendre-Si-Repete $q $msgs $modeleReponse ([string]$rep) $muet   # 09/12 : « encore » -> la même réponse
                 }
                 # la source d'une réponse sur elle-même est garantie par le code, comme « (source : …) » pour un document résumé
                 if ($faitsSoi -and $rep -and $rep -notmatch "(?i)d.apr[eè]s (mes|le|la|ton|mon)|\bsource\b") {
@@ -7760,7 +7915,7 @@ function Demandes-Multiples([string]$q) {
 }
 # « non pas celui-là, firefox ! » juste après une action : avant, « firefox » seul partait vers fermer_programme. C'est une CORRECTION
 # de l'objet : on refait le verbe de la demande d'avant avec le bon nom.
-$reVerbeObjet = "install\w*|d[eé]sinstall\w*|t[eé]l[eé]charge[rsz]?|ferme[rsz]?|quitte[rsz]?|ouvre[sz]?|lance[rsz]?|d[eé]marre[rsz]?|cherche[rsz]?|trouve[rsz]?|montre[sz]?"
+$reVerbeObjet = "install\w*|d[eé]sinstall\w*|(?:mets?|mettre)(?=[- ](?:moi )?[^,.;?!]{1,40}\ssur (?:le|mon) (?:pc|ordi))|t[eé]l[eé]charge[rsz]?|ferme[rsz]?|quitte[rsz]?|ouvre[sz]?|lance[rsz]?|d[eé]marre[rsz]?|cherche[rsz]?|trouve[rsz]?|montre[sz]?"
 function Correction-Objet([string]$q) {
     if ($historique.Count -lt 2) { return $null }
     $der = $historique[$historique.Count - 1]
@@ -7786,7 +7941,7 @@ function Correction-Objet([string]$q) {
 function Pronom-Remplace([string]$q) {
     if ($historique.Count -lt 2) { return $null }
     $d = (Sans-Interpellation (Sans-Annexes $q)).Trim()
-    $m = [regex]::Match($d, "(?i)(?:^|[\s,.!])(?<v>ferme|quitte|ouvre|rouvre|relance|lance|r?installe|d[eé]sinstalle|montre|arr[eê]te|red[eé]marre|minimise|agrandis|r[eé]duis)[- ](?<p>le|la|les|l[àa])\s*[!.]*\s*(stp|svp|s.il te pla[iî]t|maintenant|merci)?\s*[!.]*$")
+    $m = [regex]::Match($d, "(?i)(?:^|[\s,.!])(?<v>ferme|quitte|ouvre|rouvre|relance|lance|r?installe|d[eé]sinstalle|vire|enl[eè]ve|retire|d[eé]gage|jette|montre|arr[eê]te|red[eé]marre|minimise|agrandis|r[eé]duis)[- ](?<p>le|la|les|l[àa])\s*[!.]*\s*(stp|svp|s.il te pla[iî]t|maintenant|merci)?\s*[!.]*$")
     if ($m.Success) {
         $o = Objet-Precedent
         if (-not $o) { return $null }
@@ -7830,7 +7985,11 @@ function Objet-De-Demande([string]$texte) {
 # recherche inventée). « Continue » reprend la dernière VRAIE demande de la conversation (pas un « continue », un « ok », ni une
 # question sur qui a répondu), en disant au modèle d'aller jusqu'au bout.
 function Reprise-Sans-Tache([string]$q) {
-    if ((Tache-Active) -or $historique.Count -lt 2) { return $null }
+    # 09/12 (g78) : « encore » après des prénoms et une météo refaisait la MÉTEO : une tâche de la veille (9 h, encore « active » car < 12 h)
+    # bloquait cette reprise. Seule une tâche touchée dans la dernière demi-heure est « en cours » pour un « encore » / « continue » sec.
+    # (2e essai : même avec une tâche récente mais abandonnée — une installation ratée — « encore » refaisait la météo : la tâche ne bloque
+    # la reprise que si Suite-De-Tache dit qu'elle réclame CE message.)
+    if (((Tache-Active) -and (Suite-De-Tache $q)) -or $historique.Count -lt 2) { return $null }
     $d = (Sans-Interpellation (Sans-Annexes $q)).Trim()
     if ($d.Length -gt 40 -or $d -notmatch "(?i)^\W*((ok|oui|bon|alors|allez|vas[- ]?y|stp)\W+)*(continue\w*|continu|poursui[st]|reprends?|vas[- ]?y continue|encore( une fois| plus| d.autres?)?|une autre|un autre|d.autres|la suite|et apr[eè]s)(\W+(stp|svp|s.il te pla[iî]t|alors|merci))?\W*$") { return $null }   # 02/12 (g65) : « encore », « une autre » aussi
     $n = 0
@@ -8330,6 +8489,7 @@ while ($true) {
     }
     } finally { Arreter-Veilleur; Statut-Fin; $script:derniereDuree = $chronoDemande.Elapsed.TotalSeconds }
     Sauver-Conversation
+    if ($historique.Count -and $historique[$historique.Count - 1].role -eq 'assistant') { $lo = Ligne-Options ([string]$historique[$historique.Count - 1].content); if ($lo) { Write-Host "  $lo" -ForegroundColor DarkCyan } }   # 09/12 : choix clair, écrit par le code
     if ($script:lectureActive -and -not $script:arretVoulu) { Dire-Reponse }
     Prechauffer-Tri   # pendant que l'utilisateur lit la réponse (idée de l'utilisateur, 13/11)
 }
