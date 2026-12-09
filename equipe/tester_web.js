@@ -11,6 +11,33 @@ const vm = require("vm");
 const chemin = process.argv[2];
 // (nuit du 13/11, essai 3) des parties rejouées À NEUF, chacune dans un autre passage du testeur : voir l'étape 7
 const scenario = process.env.TESTER_SCENARIO || "";
+// Sécurité : « vm » n'est PAS une prison (la page, écrite par un modèle, peut remonter à « process » par setTimeout.constructor(…)
+// et écrire des fichiers ou lancer des commandes). Le vrai test tourne donc dans un Node isolé par le modèle de permissions
+// (lecture de ces deux fichiers seulement : ni écriture, ni commande, ni thread). Ce processus-ci ne fait que le lancer.
+// Sans modèle de permissions (vieux Node), le test tourne sur place comme avant.
+const FLAG_PERM = process.allowedNodeEnvironmentFlags.has("--permission") ? "--permission" : (process.allowedNodeEnvironmentFlags.has("--experimental-permission") ? "--experimental-permission" : "");
+if (FLAG_PERM && !process.env.OOTA_TESTEUR_ISOLE) {
+  const { spawnSync } = require("child_process"), path = require("path");
+  const iso = s => {
+    const p = spawnSync(process.execPath, [FLAG_PERM, "--allow-fs-read=" + __filename, "--allow-fs-read=" + path.resolve(chemin), __filename, chemin],
+      { env: Object.assign({}, process.env, { OOTA_TESTEUR_ISOLE: "1", TESTER_SCENARIO: s }), encoding: "utf8", timeout: 20000 });
+    return String(p.stdout || "").trim().split("\n").pop();
+  };
+  let r;
+  try { r = JSON.parse(iso(scenario)); } catch (e) { r = { statut: "erreur", resume: "test de la page impossible (processus isolé) : " + e.message, details: [] }; }
+  if (r.rejouer) {   // parties rejouées à neuf (pause, mur) : chacune dans son propre processus isolé
+    const extra = [];
+    for (const s of ["pause", "mur"]) {
+      try { for (const g of JSON.parse(iso(s)).graves || []) extra.push(g); } catch (e) { r._details.push("partie rejouée « " + s + " » impossible : " + e.message); }
+    }
+    if (extra.length) {
+      const g = r._graves.concat(extra);
+      r = { statut: "echec", resume: g.length + " problème(s) dans la page : " + g[0], details: g.slice(0, 6).concat(r._details) };
+    } else { delete r.rejouer; delete r._graves; delete r._details; }
+  }
+  process.stdout.write(JSON.stringify(r) + "\n");
+  process.exit(0);
+}
 const texte = fs.readFileSync(chemin, "utf8");
 const estHtml = /<html|<body|<script|<canvas|<div/i.test(texte);
 const details = [];
@@ -414,7 +441,9 @@ if (syntaxeOk) {
 }
 // 7 (suite) : les parties rejouées à neuf, si la page tourne sans planter (essai 4 : on donne TOUS les défauts à l'expert d'un coup,
 // sinon chaque correction en fait apparaître un nouveau et les 2 corrections ne suffisent pas)
-if (!scenario && syntaxeOk && !erreurs.length && !tropEcouteurs && (ecouteurs.keydown || ecouteurs.keyup)) {
+let rejouer = false;
+if (!scenario && syntaxeOk && !erreurs.length && !tropEcouteurs && (ecouteurs.keydown || ecouteurs.keyup) && process.env.OOTA_TESTEUR_ISOLE) rejouer = true;   // le processus de lancement rejoue les parties
+else if (!scenario && syntaxeOk && !erreurs.length && !tropEcouteurs && (ecouteurs.keydown || ecouteurs.keyup)) {
   for (const s of ["pause", "mur"]) {
     try {
       const p = require("child_process").spawnSync(process.execPath, [__filename, chemin], { env: Object.assign({}, process.env, { TESTER_SCENARIO: s }), encoding: "utf8", timeout: 8000 });
@@ -429,4 +458,5 @@ for (const e of erreurs.slice(0, 5)) graves.push(e);
 const r = graves.length
   ? { statut: "echec", resume: graves.length + " problème(s) dans la page : " + graves[0], details: graves.slice(0, 6).concat(details) }
   : { statut: "ok", resume: "page testée dans un faux navigateur : syntaxe correcte, chargement sans erreur, pas de fin de partie toute seule" + (aDemarrerTest ? " (même après « Commencer »)" : "") + ", touches sans erreur ni inversion" + (scripts.length ? "" : " (aucun script)"), details };
+if (rejouer) Object.assign(r, { rejouer: true, _graves: graves, _details: details });
 process.stdout.write(JSON.stringify(r) + "\n");

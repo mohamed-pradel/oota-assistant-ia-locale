@@ -64,8 +64,10 @@ function Adapter-Chemins([string]$t) {
 function Copier-Adapte([string]$source, [string]$cible) {
     New-Item -ItemType Directory -Force (Split-Path $cible) | Out-Null
     $ext = [IO.Path]::GetExtension($source).ToLower()
+    $final = $cible; $cible = "$final.copie-tmp"   # écriture atomique : on écrit à côté puis on renomme (une coupure ne laisse pas un réglage tronqué)
+    try {
     if (@('.md', '.ps1', '.py', '.json', '.yaml', '.yml', '.txt', '.cs', '.js', '.html') -notcontains $ext -and (Split-Path $source -Leaf) -ne '.goosehints') {
-        Copy-Item $source $cible -Force; return
+        Copy-Item $source $cible -Force; Move-Item $cible $final -Force; return
     }
     $o = [IO.File]::ReadAllBytes($source)
     $bom = ($o.Length -ge 3 -and $o[0] -eq 0xEF -and $o[1] -eq 0xBB -and $o[2] -eq 0xBF)
@@ -74,6 +76,8 @@ function Copier-Adapte([string]$source, [string]$cible) {
     $sortie = $utf8.GetBytes($t)
     if ($bom) { $sortie = [byte[]](0xEF, 0xBB, 0xBF) + $sortie }
     [IO.File]::WriteAllBytes($cible, $sortie)
+    Move-Item $cible $final -Force
+    } finally { if (Test-Path -LiteralPath $cible) { Remove-Item -LiteralPath $cible -Force -ErrorAction SilentlyContinue } }   # reste d'une copie ratée, créé ici
 }
 
 function Telecharger([string]$url, [string]$fichier) {
@@ -213,10 +217,11 @@ foreach ($n in $fichiersVoix.Keys) {
 }
 if ($script:python -and -not (Test-Path (Join-Path $dirVoix 'whisper\models--Systran--faster-whisper-small'))) {
     Faire 'oreille : modèle whisper « small » (~0,5 Go, une seule fois)' {
-        $code = "from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8', download_root=r'$dirVoix\whisper')"
+        # le dossier passe en argument (sys.argv), jamais collé dans le code Python : une apostrophe dans le nom du compte ne peut pas y injecter de code
+        $code = "import sys; from faster_whisper import WhisperModel; WhisperModel('small', device='cpu', compute_type='int8', download_root=sys.argv[1])"
         # la barre de progression du téléchargement va sur la sortie d'erreur : avec « Stop », PowerShell 5.1 la prendrait pour une erreur
         $ErrorActionPreference = 'Continue'
-        & $script:python -E -c $code 2>$null
+        & $script:python -E -c $code (Join-Path $dirVoix 'whisper') 2>$null
         if ($LASTEXITCODE -eq 0) { Ok 'oreille (whisper small) prête' } else { Attention "modèle whisper non téléchargé : il le sera à la première utilisation du micro (F2)" }
     }
 }
@@ -298,8 +303,10 @@ $empreinteNotee = ''; try { $empreinteNotee = [IO.File]::ReadAllText("$shell.sou
 if ((Test-Path $shell) -and $empreinteNotee -eq $empreinteCs) { Ok "lanceur UTF-8 déjà à jour : $shell" }
 else { Faire 'compilation du lanceur UTF-8 de Goose (shell-utf8.cs : sinon les accents deviennent « � »)' {
     New-Item -ItemType Directory -Force (Split-Path $shell) | Out-Null
-    if (Test-Path $shell) { Rename-Item $shell ("powershell.exe.ancien-" + (Get-Date -Format 'HHmmss')) -Force }   # s'il est utilisé, on le renomme
-    Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $projet 'shell-utf8.cs'))) -OutputAssembly $shell -OutputType ConsoleApplication
+    $ancienShell = $null
+    if (Test-Path $shell) { $nomAncien = "powershell.exe.ancien-" + (Get-Date -Format 'HHmmss'); Rename-Item $shell $nomAncien -Force; $ancienShell = Join-Path (Split-Path $shell) $nomAncien }   # s'il est utilisé, on le renomme
+    try { Add-Type -TypeDefinition ([IO.File]::ReadAllText((Join-Path $projet 'shell-utf8.cs'))) -OutputAssembly $shell -OutputType ConsoleApplication }
+    catch { if ($ancienShell -and -not (Test-Path $shell)) { Rename-Item $ancienShell 'powershell.exe' -Force }; throw }   # compilation ratée : l'ancien lanceur revient (sinon Goose n'avait plus de lanceur)
     # 15/11/2026 : corbeille.ps1 à côté du lanceur (Remove-Item -> corbeille) ; copie saine gardée pour qu'oOTA la remette
     # si Windows Defender met le lanceur en quarantaine (Verifier-Lanceur dans assistant.ps1)
     Copy-Item (Join-Path $projet 'outils\corbeille.ps1') (Join-Path (Split-Path $shell) 'corbeille.ps1') -Force
@@ -356,7 +363,7 @@ if ($surnomIci -ne 'mon capitaine') {
     foreach ($f in '.goosehints', 'rappel.md') {
         $c = Join-Path $cfg $f; if (-not (Test-Path $c)) { continue }
         $t = [IO.File]::ReadAllText($c, $utf8)
-        if ($surnomIci) { $t = $t -replace '« ?mon capitaine ?»', "« $surnomIci »" }
+        if ($surnomIci) { $t = $t -replace '« ?mon capitaine ?»', ("« $surnomIci »" -replace '\$', '$$$$') }   # « $ » du surnom = texte, pas un groupe de remplacement
         else { $t = $t -replace ' et tu l.appelles « mon capitaine »', '' -replace '«\s*mon capitaine\s*»,\s*', '' }
         [IO.File]::WriteAllText($c, $t, $utf8)
     }

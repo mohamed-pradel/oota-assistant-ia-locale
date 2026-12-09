@@ -316,6 +316,8 @@ $surn = $surn -replace "'", [string][char]0x2019 -replace '[<>&"\\`$]', ''   # l
                 # même protection que « Tout arrêter » : POST + en-tête spécial (une page web malveillante ne peut pas l'envoyer)
                 if ($ctx.Request.HttpMethod -ne 'POST' -or $ctx.Request.Headers['X-oOTA'] -ne 'discussion') { Repondre $ctx 403 'text/plain' $utf8.GetBytes('interdit'); break }
                 $derniereDemande = Get-Date
+                # corps limité (Lancer-Demande refuse déjà > 4 000 caractères, mais après avoir tout lu en mémoire)
+                if ($ctx.Request.ContentLength64 -gt 64KB) { Repondre $ctx 413 'application/json; charset=utf-8' $utf8.GetBytes('{"erreur":"message trop long"}'); break }
                 $corps = (New-Object IO.StreamReader($ctx.Request.InputStream, [Text.Encoding]::UTF8)).ReadToEnd()
                 $texte = ''; try { $texte = [string]($corps | ConvertFrom-Json).texte } catch {}
                 $r = Lancer-Demande $texte

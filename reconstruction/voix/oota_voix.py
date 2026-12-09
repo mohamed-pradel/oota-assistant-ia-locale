@@ -74,6 +74,14 @@ def nettoyer_commande(ligne):
     return (ligne or "").replace("﻿", "").replace("ï»¿", "").strip()
 
 
+def decoder_dire(commande):
+    """« DIRE <base64 utf-8> » -> le texte à lire, ou "" si la ligne est mal formée."""
+    try:
+        return base64.b64decode(commande[5:], validate=True).decode("utf-8")
+    except (ValueError, UnicodeDecodeError):   # binascii.Error est un ValueError
+        return ""
+
+
 sys.stdout.reconfigure(encoding="utf-8")
 
 
@@ -276,8 +284,10 @@ def mode_oreille():
                 ecoute = False
                 taire()
                 arreter.clear()
-                lecture[0] = threading.Thread(target=lire, args=(base64.b64decode(c[5:]).decode("utf-8"),), daemon=True)
-                lecture[0].start()
+                texte_dit = decoder_dire(c)
+                if texte_dit:   # base64 mal formé : la ligne est ignorée au lieu de faire planter les oreilles
+                    lecture[0] = threading.Thread(target=lire, args=(texte_dit,), daemon=True)
+                    lecture[0].start()
             if enregistre is None:
                 oreille.vider()   # ce qui a été capté pendant ce temps (dont la voix d'oOTA) n'est pas une demande
         if enregistre is not None:   # F3 enfoncée : on garde tout, jusqu'à STOP (60 s au plus)
@@ -299,7 +309,11 @@ def mode_oreille():
         audio = oreille.phrase(interrompre=lambda: not cmds.empty())
         if audio is None or not cmds.empty():
             continue
-        t = nettoyer_entendu(transcrire(modele, audio))
+        try:
+            t = nettoyer_entendu(transcrire(modele, audio))
+        except Exception as e:   # une transcription ratée ne doit pas arrêter l'écoute (comme dans la dictée F3)
+            print("transcription : %s" % e, file=sys.stderr, flush=True)
+            continue
         if t and cmds.empty():
             envoyer("ENTENDU " + t.replace("\n", " "))
             ecoute = False
@@ -314,7 +328,8 @@ def demander_a_oota(texte):
     try:
         if os.path.getmtime(CONVERSATION) <= avant:
             return ""
-        msgs = json.load(open(CONVERSATION, encoding="utf-8-sig")).get("messages", [])
+        with open(CONVERSATION, encoding="utf-8-sig") as f:
+            msgs = json.load(f).get("messages", [])
         for m in reversed(msgs):
             if m.get("role") == "assistant":
                 return m.get("content", "")

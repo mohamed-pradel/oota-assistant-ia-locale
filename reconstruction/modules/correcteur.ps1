@@ -15,7 +15,7 @@ $reCorrection = "(?i)^\W*((salut|bonjour|oota|stp|svp)\W+)*((peux|pourrais)[- ]t
 $reObjetCorrection = "(?i)\b(fautes?|orthographe|grammaire|conjugaison|accords?)\b|^\W*((salut|bonjour|oota|stp|svp)\W+)*((peux|pourrais)[- ]tu |tu (peux|pourrais) )?(me |m.)?(corrige[rz]?|relis|v[eé]rifie[rz]?)([- ]moi)?\s*(([çc]a|ce texte|ce message|cette phrase|ce mail|ce paragraphe|mon texte|le texte|ce que j.ai copi[eé]|le presse[- ]papiers?)\b|\s*[:\r\n])"
 # la consigne = ce qui précède le texte à corriger (avant « : » ou le 1er retour à la ligne, 100 caractères au plus)
 function Consigne-Correction([string]$q) {
-    $m = [regex]::Match($q, '^[^:\r\n]{0,100}')
+    $m = [regex]::Match($q, '^[^:\r\n]{0,100}(?=[:\r\n]|$)')
     return $m.Value
 }
 function Est-Correction-Fautes([string]$q) {
@@ -32,7 +32,9 @@ function Texte-A-Corriger([string]$q) {
     $c = Consigne-Correction $q
     $reste = $q.Substring($c.Length).TrimStart(':', ' ', "`r", "`n").Trim()
     $reste = $reste.Trim([char]0x00AB, [char]0x00BB, '"', [char]0x201C, [char]0x201D).Trim()
-    if (($reste -split '\s+').Count -ge 2) { return [pscustomobject]@{ texte = $reste; source = 'demande' } }
+    # un texte écrit après « : » est à corriger même d'un seul mot (jamais le presse-papiers à sa place)
+    $apresDeuxPoints = $reste -and $q.Length -gt $c.Length -and $q[$c.Length] -eq ':'
+    if ($apresDeuxPoints -or ($reste -split '\s+').Count -ge 2) { return [pscustomobject]@{ texte = $reste; source = 'demande' } }
     try { $pp = [string](Get-Clipboard -Raw -ErrorAction Stop) } catch { $pp = '' }
     if ($pp -and ($pp.Trim() -split '\s+').Count -ge 2 -and $pp.Length -le 20000 -and $pp.Trim() -notmatch '^[a-z]:\\[^\r\n]*$') { return [pscustomobject]@{ texte = $pp.Trim(); source = 'presse-papiers' } }
     return $null
@@ -164,7 +166,7 @@ function Repondre-Correction([string]$q) {
     if (-not $c.texte) { return "je n'ai pas réussi à corriger ce texte (ni LanguageTool ni le modèle n'ont répondu)." }
     if ($c.texte -ceq $t.texte) { return "je n'ai trouvé aucune faute dans ce texte (vérifié par $($c.source))." }
     $copie = $false; try { Set-Clipboard -Value $c.texte; $copie = $true } catch {}
-    $ch = @(Mots-Changes $t.texte $c.texte)
+    $ch = @(Mots-Changes $t.texte $c.texte | Where-Object { $_ })
     $liste = if ($ch.Count -and $ch.Count -le 25) { "`n`nCorrections : " + (($ch | ForEach-Object { "« $_ »" -replace ' -> ', ' » → « ' }) -join ', ') } else { '' }
     "voici ton texte corrigé ($([math]::Round($chrono.Elapsed.TotalSeconds)) s, $($c.source))$(if ($copie) { ' ; il est copié : Ctrl+V pour le coller' }) :`n`n$($c.texte)$liste"
 }

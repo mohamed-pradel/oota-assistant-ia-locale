@@ -66,7 +66,7 @@ Describe 'Outils (revue du 08/12/2026)' {
     }
     It 'deux documents de même titre : le premier n''est pas écrasé' {
         $src = Join-Path $TestDrive 't.txt'; $d = Join-Path $TestDrive 'docs'; Set-Content $src 'Bonjour' -Encoding UTF8
-        1..2 | ForEach-Object { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $projet 'outils\ecrire-document.ps1') -Fichier $src -Titre Essai -Dossier $d -Format docx | Out-Null }
+        1..2 | ForEach-Object { & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $projet 'outils\ecrire-document.ps1') -Fichier $src -Titre Essai -Dossier $d -Format docx -SansOuvrir | Out-Null }   # sans -SansOuvrir, Invoke-Item ouvrait Word sur le .docx : fichier verrouillé, nettoyage du TestDrive en échec
         @(Get-ChildItem $d -Filter *.docx).Count | Should Be 2
     }
 }

@@ -227,8 +227,11 @@ def decider(nouveau, existants, modele=None):
             d = json.loads(json.loads(r.read().decode("utf-8"))["message"]["content"])
     except Exception as e:
         return dict(defaut, raison="tri impossible (%s) : ajouté tel quel" % type(e).__name__)
-    action, ident = d.get("action"), int(d.get("id") or 0)
-    texte, raison = (d.get("texte") or "").strip(), (d.get("raison") or "").strip()
+    try:   # une réponse du modèle mal formée (id non numérique, pas un objet) ne doit pas faire planter l'enregistrement
+        action, ident = d.get("action"), int(d.get("id") or 0)
+        texte, raison = str(d.get("texte") or "").strip(), str(d.get("raison") or "").strip()
+    except (AttributeError, TypeError, ValueError):
+        return dict(defaut, raison="réponse du tri incohérente : ajouté tel quel")
     if action not in ACTIONS or (action != "ajouter" and ident not in ids):
         return dict(defaut, raison="réponse du tri incohérente : ajouté tel quel")
     if action == "rien":
@@ -319,8 +322,13 @@ def trier_profil(chemin, texte, modele=None):
     elif d["action"] == "supprimer":
         del lignes[d["id"] - 1]
     if d["action"] != "rien":
-        with open(chemin, "w", encoding="utf-8-sig", newline="\r\n") as f:
+        # écriture atomique : le profil est écrit à côté puis renommé (une coupure en plein « w » le laissait vide)
+        tmp = chemin + ".tmp"
+        with open(tmp, "w", encoding="utf-8-sig", newline="\r\n") as f:
             f.write("\n".join(lignes) + "\n")
+            f.flush()
+            os.fsync(f.fileno())
+        os.replace(tmp, chemin)
     return d
 
 

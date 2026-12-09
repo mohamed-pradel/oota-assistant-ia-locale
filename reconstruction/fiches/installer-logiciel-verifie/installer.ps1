@@ -77,7 +77,7 @@ if ($Installer) {
     # (code -1978335189), compté comme un échec, puis Goose 4 min. Un logiciel déjà installé n'est pas réinstallé : on le dit.
     $deja = @(Nettoyer (winget list --id $id --exact @commun 2>&1))
     if (($deja -join ' ') -match [regex]::Escape($id) -and ($deja -join ' ') -notmatch 'Aucun package|No installed package') {
-        "DÉJÀ INSTALLÉ : $id est déjà sur le PC (rien à faire) :"; $deja | Select-Object -Last 1; exit 0
+        "DÉJÀ INSTALLÉ : $id est déjà sur le PC (rien à faire) : $((@($deja | Select-Object -Last 1) -join ' ') -replace '\s+',' ')"; exit 0
     }
     $infos = Nettoyer (winget show --id $id --exact @commun 2>&1)
     if (($infos -join ' ') -match 'Aucun package|No package') { "ÉCHEC : identifiant '$id' introuvable. Utilise -Rechercher d'abord."; exit 1 }
@@ -124,10 +124,10 @@ if ($Etat) {
 
 if ($Verifier) {
     $l = Nettoyer (winget list --id $Verifier --exact @commun 2>&1)
-    if (($l -join ' ') -match [regex]::Escape($Verifier)) { "INSTALLÉ :"; $l | Select-Object -Last 2; exit 0 }
+    if (($l -join ' ') -match [regex]::Escape($Verifier)) { "INSTALLÉ : $((@($l | Select-Object -Last 1) -join ' ') -replace '\s+',' ')"; exit 0 }
     # un NOM (« VLC ») au lieu d'un identifiant (« VideoLAN.VLC ») : recherche par nom parmi les logiciels installés
     $n = Nettoyer (winget list --name $Verifier @commun 2>&1)
-    if (($n -join ' ') -match [regex]::Escape($Verifier) -and ($n -join ' ') -notmatch 'Aucun package|No installed package') { "INSTALLÉ (trouvé par son nom) :"; $n | Select-Object -Last 3 } else { "PAS INSTALLÉ : $Verifier" }
+    if (($n -join ' ') -match [regex]::Escape($Verifier) -and ($n -join ' ') -notmatch 'Aucun package|No installed package') { "INSTALLÉ (trouvé par son nom) : $((@($n | Select-Object -Last 1) -join ' ') -replace '\s+',' ')" } else { "PAS INSTALLÉ : $Verifier" }
     exit 0
 }
 

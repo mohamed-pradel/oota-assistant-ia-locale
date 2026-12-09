@@ -213,7 +213,7 @@ function Lancer-Goose([string]$q, [switch]$Expert, [switch]$Docs, [string]$Fiche
                         $icone = if ($nomO -match 'internet|web') { 'cherche' } elseif ($nomO -match 'document|memory|memoire') { 'cherche' } else { 'agit' }
                         $quoi = if ($nomO -match 'recherche_internet') { "cherche sur Internet : $($argsO.requete)$($argsO.query)" } elseif ($nomO -match 'lire_page') { 'lit une page web' } elseif ($nomO -match 'document') { 'cherche dans tes documents' } elseif ($nomO -eq 'shell') { "commande $($suivi.n) : $detailO" } else { "étape $($suivi.n) : $nomO" }
                         Etat-Goose $icone $quoi
-                        [void]$actions.Add("$nomO|$detailO"); $dernierOutil = $nomO
+                        [void]$actions.Add("$nomO|$(([string]$detailO) -replace '\|', '¦')"); $dernierOutil = $nomO
                         # étape C : budget de commandes de la demande (toutes sessions comprises)
                         if ($script:parcours) {
                             $script:parcours.goose_commandes = [int]$script:parcours.goose_commandes + 1
@@ -229,12 +229,12 @@ function Lancer-Goose([string]$q, [switch]$Expert, [switch]$Docs, [string]$Fiche
                         $court = if ($sortieO.Length -gt 1500) { $sortieO.Substring(0, 1500) + ' […]' } else { $sortieO }
                         [void]$brouillon.AppendLine($court.Trim())
                         if ($rappelRun -and ($c.toolResult.status -ne 'success' -or $c.toolResult.value.isError -or $sortieO -match "(?i)n'est pas reconnu|CommandNotFound|Impossible de trouver|Cannot find|ParserError|Jeton inattendu|Accès refusé|Access is denied|not found|introuvable|unsupported image format|Commande non reconnue|n.a pas été reconnu|Valeur d.argument requise|jeton « &&|\[critical\]|could not find|Command exited with code [1-9]")) {
-                            $aide = Aide-Erreur $dernierOutil (([string]$actions[$actions.Count - 1] -split '\|')[1]) $sortieO
+                            $aide = Aide-Erreur $dernierOutil (([string]$actions[$actions.Count - 1] -split '\|')[1] -replace '¦', '|') $sortieO
                             if ($aide -and $aide -ne $derniereAide) { Noter-Aide $rappelRun $aide; $derniereAide = $aide; [void]$brouillon.AppendLine("[aide d'oOTA pour le tour suivant : $aide]") }
-                            Noter-Incident "commande « $(Couper (([string]$actions[$actions.Count - 1] -split '\|')[1]) 160) » ratée : $(Couper ((($sortieO -split "`n") | Where-Object { $_.Trim() } | Select-Object -First 1) -as [string]) 160)$(if ($aide) { " (aide : $(Couper $aide 120))" })"
+                            Noter-Incident "commande « $(Couper (([string]$actions[$actions.Count - 1] -split '\|')[1] -replace '¦', '|') 160) » ratée : $(Couper ((($sortieO -split "`n") | Where-Object { $_.Trim() } | Select-Object -First 1) -as [string]) 160)$(if ($aide) { " (aide : $(Couper $aide 120))" })"
                         }
-                        if ($actions.Count) { $actions[$actions.Count - 1] = $actions[$actions.Count - 1] + '|' + $(if ($sortieO.Length -gt 4000) { $sortieO.Substring(0, 4000) } else { $sortieO }) }
-                        [void]$resultatsOutils.Add("Commande : $(([string]$actions[$actions.Count - 1] -split '\|')[1])`nRésultat : $(if ($sortieO.Length -gt 2000) { $sortieO.Substring(0, 2000) + ' […]' } else { $sortieO.Trim() })")
+                        if ($actions.Count) { $actions[$actions.Count - 1] = $actions[$actions.Count - 1] + '|' + $(if ($sortieO.Length -gt 4000) { $sortieO.Substring(0, 2000) + "`n[…]`n" + $sortieO.Substring($sortieO.Length - 2000) } else { $sortieO }) }
+                        [void]$resultatsOutils.Add("Commande : $(([string]$actions[$actions.Count - 1] -split '\|')[1] -replace '¦', '|')`nRésultat : $(if ($sortieO.Length -gt 2000) { $sortieO.Substring(0, 2000) + ' […]' } else { $sortieO.Trim() })")
                         # OpenHands (StuckDetector, 13/11/2026) : la MÊME action avec le MÊME résultat 3 fois de suite = Goose tourne en rond.
                         # Start-Sleep : attendre une installation en relisant le même journal est normal (consigne des 30 s)
                         $n = $actions.Count
@@ -306,7 +306,7 @@ function Lancer-Goose([string]$q, [switch]$Expert, [switch]$Docs, [string]$Fiche
             if ($pourquoi -match '^budget') { $script:budgetEpuise = $(if ($pourquoi -match 'commandes') { Budget-Depasse } else { '' }); if (-not $script:budgetEpuise) { $script:budgetEpuise = "j'ai atteint le temps que je me donne pour une demande ($($script:parcours.budget.temps_s) s)" }; break }
             Write-Host "  ⚠ oOTA : Goose ($modele) tournait en rond ($pourquoi) : je l'ai arrêté." -ForegroundColor Yellow
             $script:dernierIncident = "Goose ($modele) tournait en rond ($pourquoi) après $($suivi.n) commande(s) : oOTA l'a arrêté."
-            Noter-Incident "Goose tournait en rond ($pourquoi), dernière commande : $(Couper (([string]$actions[$actions.Count - 1] -split '\|')[1]) 160)"
+            Noter-Incident "Goose tournait en rond ($pourquoi), dernière commande : $(Couper (([string]$actions[$actions.Count - 1] -split '\|')[1] -replace '¦', '|') 160)"
             $modeleSup = Modele-Au-Dessus $modele
             if ($essai -eq 1 -and $modeleSup -ne $modele -and (Peut-Relancer 'boucle')) {
                 # Escalade automatique (règle de l'utilisateur) : modèle au-dessus, session NEUVE (l'historique repris remplissait la mémoire).
@@ -515,7 +515,7 @@ function Lancer-Goose([string]$q, [switch]$Expert, [switch]$Docs, [string]$Fiche
     # (avant : les 1500 derniers caractères bruts, avec la liste « dir », les commandes et « Exceeded auto-compact… »).
     if (-not $finale) { $finale = "Mon capitaine, Goose a fini sans écrire de réponse. Tape !details pour voir ce qu'il a fait." }
     # tutoiement imposé (point 3), en dehors des blocs de code
-    $finale = (([regex]::Split($finale, '(```[\s\S]*?```)')) | ForEach-Object { if ($_ -like '```*') { $_ } else { Tutoyer $_ } }) -join ''
+    $finale = (([regex]::Split($finale, '(```[\s\S]*?```)')) | ForEach-Object { if ($_.StartsWith('```')) { $_ } else { Tutoyer $_ } }) -join ''
     $finale = Sans-Consigne-Recopiee $finale ([string]$argGoose)   # n°210
     $finale = Ajouter-Capitaine $finale
     Write-Host ""; Afficher-Texte $finale
