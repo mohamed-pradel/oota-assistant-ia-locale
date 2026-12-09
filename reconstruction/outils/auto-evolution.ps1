@@ -81,6 +81,12 @@ function Evo-SansAccents([string]$t) { (($t.Normalize([Text.NormalizationForm]::
 function Evo-Plein([string]$c) { try { [IO.Path]::GetFullPath($c).TrimEnd('\') } catch { '' } }
 function Evo-Sous([string]$c, [string]$racine) { $r = Evo-Plein $racine; if ($r -and $c.StartsWith($r + '\', [StringComparison]::OrdinalIgnoreCase)) { return $c.Substring($r.Length + 1) }; return $null }
 function Evo-Empreinte([string]$f) { if (Test-Path -LiteralPath $f -PathType Leaf) { (Get-FileHash -LiteralPath $f -Algorithm SHA256).Hash } else { '' } }
+# Remplace $Dest par $Src sans jamais laisser un fichier à moitié écrit : copie à côté, puis renommage (une coupure garde l'ancien)
+function Evo-Remplacer([string]$Src, [string]$Dest) {
+    $tmp = "$Dest.evo-tmp"
+    try { Copy-Item -LiteralPath $Src -Destination $tmp -Force -ErrorAction Stop; Move-Item -LiteralPath $tmp -Destination $Dest -Force -ErrorAction Stop }
+    finally { if (Test-Path -LiteralPath $tmp) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue } }   # reste d'une copie ratée, créé ici
+}
 function Evo-Propre([string]$t) { ($t -replace '[\r\n]+', ' ' -replace '\|', '/').Trim() }
 
 # --- 1. La liste blanche -----------------------------------------------------------------------------------------------
@@ -353,9 +359,9 @@ function Appliquer-Evolution {
             return (Resultat-Evo 'refusee' $r $idE $ctl -Cible $cible)
         }
         New-Item -ItemType Directory -Force (Split-Path $Chemin) | Out-Null
-        Copy-Item -LiteralPath $copieApres -Destination $Chemin -Force                                   # 4) application
+        Evo-Remplacer $copieApres $Chemin                                                                # 4) application (atomique)
         $remettre = {
-            if ($existe) { Copy-Item -LiteralPath $copieAvant -Destination $Chemin -Force }
+            if ($existe) { Evo-Remplacer $copieAvant $Chemin }
             else { Move-Item -LiteralPath $Chemin -Destination (Join-Path $dos "retire$ext") -Force }   # rien ne se supprime : mis de côté
         }
         if ((Evo-Empreinte $Chemin) -ne $info.empreinteApres) { & $remettre; return (Resultat-Evo 'refusee' "l'écriture du fichier n'a pas donné le contenu attendu : remis comme avant" $idE $ctl -Cible $cible) }
@@ -440,7 +446,7 @@ function Annuler-Evolution([string]$IdE = '', [switch]$Forcer) {
     $garde = Join-Path $dos ("actuel-avant-annulation-" + (Get-Date).ToString('yyyyMMdd_HHmmss', $EvoCulture) + $ext)
     if (Test-Path -LiteralPath $info.chemin) { Copy-Item -LiteralPath $info.chemin -Destination $garde -Force }
     if ($info.existait) {
-        Copy-Item -LiteralPath $copieAvant -Destination $info.chemin -Force
+        Evo-Remplacer $copieAvant $info.chemin
         if ((Evo-Empreinte $info.chemin) -ne $info.empreinteAvant) { return [pscustomobject]@{ ok = $false; message = "L'original n'a pas pu être remis à l'identique : vérifie $($info.chemin) (copies dans $dos)." } }
     } else { Move-Item -LiteralPath $info.chemin -Destination (Join-Path $dos "retire-par-annulation$ext") -Force }
     Noter-Evolution $e.id 'ANNULÉE (demande)' $cible "annulation de : $($info.raison)" 'original remis' 'commande !annuler-evolution'

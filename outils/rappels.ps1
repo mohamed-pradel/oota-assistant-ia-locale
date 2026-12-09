@@ -50,12 +50,14 @@ function Analyser-Quand([string]$quand, [datetime]$now) {
         $r.lisible = "le $($r.debut.ToString('dd/MM/yyyy')) à $($r.debut.ToString('HH')) h $($r.debut.ToString('mm'))"
         return [pscustomobject]$r
     }
+    if ($q -match '\b(tous les|toutes les) (\d+|deux|trois|quatre) (jours?|semaines?)\b') { return $null }   # pas géré : mieux vaut le dire que « tous les jours »
     # « dans 20 minutes », « dans 2 h », « dans 1 heure et demie »
     if ($q -match '\bdans (\d+|une?|deux|trois|quatre|cinq|dix|quinze|trente) ?(secondes?|s|minutes?|min|mn|heures?|h|jours?)\b(?: et demie?)?') {
         $nb = switch ($Matches[1]) { { $_ -match '^\d+$' } { [int]$_ } 'un' { 1 } 'une' { 1 } 'deux' { 2 } 'trois' { 3 } 'quatre' { 4 } 'cinq' { 5 } 'dix' { 10 } 'quinze' { 15 } 'trente' { 30 } }
         $u = $Matches[2]
         $r.debut = if ($u -match '^s') { $now.AddSeconds($nb) } elseif ($u -match '^(m)') { $now.AddMinutes($nb) } elseif ($u -match '^j') { $now.AddDays($nb) } else { $now.AddHours($nb) }
-        if ($q -match 'et demie') { $r.debut = $r.debut.AddMinutes(30) }
+        if ($u -match '^j' -and $null -ne $h) { $r.debut = $r.debut.Date.AddHours($h).AddMinutes($mn) }
+        if ($q -match 'et demie' -and $u -notmatch '^j') { $r.debut = $r.debut.AddMinutes(30) }
         $r.lisible = "le $($r.debut.ToString('dd/MM/yyyy')) à $($r.debut.ToString('HH')) h $($r.debut.ToString('mm'))"
         return [pscustomobject]$r
     }
@@ -84,11 +86,12 @@ function Analyser-Quand([string]$quand, [datetime]$now) {
     if ($r.repetition -eq 'une-fois') {
         if ($q -match '\bapres-demain\b') { $base = $base.AddDays(2) }
         elseif ($q -match '\bdemain\b') { $base = $base.AddDays(1) }
-        elseif ($q -match '\ble (\d{1,2})(?:[/.](\d{1,2})(?:[/.](\d{2,4}))?| (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: (\d{4}))?)') {
+        elseif ($q -match '\ble (\d{1,2})(?:er)?\b(?:[/.](\d{1,2})(?:[/.](\d{2,4}))?| (janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre)(?: (\d{4}))?)?') {
+            $sansMois = -not $Matches[2] -and -not $Matches[4]
             $jj = [int]$Matches[1]; $mm = if ($Matches[2]) { [int]$Matches[2] } elseif ($Matches[4]) { $moisNoms[$Matches[4]] } else { $now.Month }
             $aa = if ($Matches[3]) { [int]$Matches[3] } elseif ($Matches[5]) { [int]$Matches[5] } else { $now.Year }; if ($aa -lt 100) { $aa += 2000 }
             try { $base = (Get-Date -Year $aa -Month $mm -Day $jj).Date.AddHours($h).AddMinutes($mn) } catch { return $null }
-            if ($base -lt $now -and -not $Matches[3] -and -not $Matches[5]) { $base = $base.AddYears(1) }
+            if ($base -lt $now -and -not $Matches[3] -and -not $Matches[5]) { $base = if ($sansMois) { $base.AddMonths(1) } else { $base.AddYears(1) } }
         }
         elseif ($jours.Count) {
             $cible = [DayOfWeek]$joursNoms[$jours[0]]; $n = 0

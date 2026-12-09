@@ -595,6 +595,10 @@ Describe 'reparer-windows.ps1 et expliquer-erreur.ps1 : faits mesurés, rien mod
         Lancer-Outil 'expliquer-erreur.ps1' @{ Texte = 'MSVCP140.dll est introuvable' } | Should Match 'dis-moi « installe Microsoft Visual C\+\+'
         Lancer-Outil 'expliquer-erreur.ps1' @{ Texte = 'erreur 0x800f0922' } | Should Match "pas de description pour ce code"
     }
+    It 'le .exe nommé par l''erreur est identifié sur le PC, ou dit inconnu (08/12 : GXT177.exe, logiciel de souris)' {
+        Lancer-Outil 'expliquer-erreur.ps1' @{ Texte = "Access violation in module 'explorer.exe'" } | Should Match 'PROGRAMME \(identifié sur ce PC\) : explorer\.exe'
+        Lancer-Outil 'expliquer-erreur.ps1' @{ Texte = 'zzqx987.exe a cessé de fonctionner' } | Should Match 'zzqx987\.exe : aucun programme'
+    }
     It 'capture : le texte est lu par la reconnaissance de Windows' {
         $img = Join-Path $TestDrive 'err.png'
         & $python -c "from PIL import Image, ImageDraw, ImageFont; im=Image.new('RGB',(700,90),'white'); ImageDraw.Draw(im).text((15,25),'Erreur 0x80070005 : Accès refusé.',fill='black',font=ImageFont.truetype('segoeui.ttf',28)); im.save(r'$img')"

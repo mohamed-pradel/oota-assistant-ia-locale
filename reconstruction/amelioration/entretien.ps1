@@ -5,7 +5,14 @@ $ici = $PSScriptRoot
 $log = Join-Path $ici 'rapports\entretien.log'
 function Etape([string]$titre, [scriptblock]$code) {
     Add-Content $log "`n[$(Get-Date -Format 'yyyy-MM-dd HH:mm')] $titre" -Encoding UTF8
-    try { & $code 2>&1 | Select-Object -Last 5 | ForEach-Object { Add-Content $log "  $_" -Encoding UTF8 } }
+    # 07/12/2026 (bilan du soir) : « ÉCHEC : 1483/1484 » sans dire quel test : les lignes « RATÉ » étaient coupées par le -Last 5,
+    # et il fallait relancer 12 min de tests pour le savoir. Elles sont gardées (20 au plus), en plus des 5 dernières lignes.
+    try {
+        $sortie = @(& $code 2>&1 | ForEach-Object { "$_" })
+        $rates = @($sortie | Where-Object { $_ -match '\bRAT\S{0,2} :' } | Select-Object -First 20)
+        $fin = @($sortie | Select-Object -Last 5 | Where-Object { $rates -notcontains $_ })
+        @($rates) + @($fin) | ForEach-Object { Add-Content $log "  $_" -Encoding UTF8 }
+    }
     catch { Add-Content $log "  ERREUR : $($_.Exception.Message)" -Encoding UTF8 }
 }
 # Ollama doit tourner pour l'index

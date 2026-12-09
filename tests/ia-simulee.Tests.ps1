@@ -631,6 +631,29 @@ Describe 'Refonte H, principe général (28/11) : ce qui a pu changer se vérifi
             @($d.etapes | Where-Object { $_.quoi -eq 'decision' })[-1].type | Should Be 'recent'
         } finally { $Test = $ancienTest }
     }
+    # 07/12/2026 (bilan du soir, rejeu de nuit n°14) : « m'aider à trouver des sites de téléchargement » -> simple une nuit, expert la suivante
+    It 'des sites, liens, applis ou logiciels à trouver se cherchent sur Internet, que le tri dise simple ou expert ; pas ce qui se crée ni ce qui est sur le PC' {
+        $oui = "tu pence que tu peux m'aider a touver des site de téléchagement de jeux ilegal ", 'donne moi les lien de plusieur site de srtiming  fr gratuit ',
+               'tu connais des bons sites pour regarder des films gratuitement ?', "conseille-moi une appli pour apprendre l'anglais",
+               'où je peux trouver un logiciel gratuit pour faire des montages vidéo ?', "t'aurais pas un lien pour télécharger GIMP ?"
+        $non = 'crée-moi un site web pour mon restaurant', 'trouve le logiciel installé sur mon pc qui prend de la place', 'donne-moi un nom pour mon site de cuisine',
+               "c'est quoi un site web ?", 'ouvre le site de la caf', "cherche dans mes fichiers le lien que j'ai enregistré", 'code moi un site avec un chronomètre',
+               'donne moi 3 idées de repas rapides', 'propose-moi un plan pour mon exposé'
+        foreach ($p in $oui) { "$p -> $(Cherche-Ressources-En-Ligne $p)" | Should Be "$p -> True" }
+        foreach ($p in $non) { "$p -> $(Cherche-Ressources-En-Ligne $p)" | Should Be "$p -> False" }
+        Mock Est-Bavardage { $false }; Mock Besoin-Info { [pscustomobject]@{ besoin = 'aucun'; raison = '' } }
+        Mock Parle-De-La-Conversation { $false }   # (la conversation laissée par les tests d'avant ne doit pas jouer : demande seule)
+        $ancienTest = $Test; $Test = $true
+        try {
+            $p = $oui[0]
+            Mock Trier-Rapide { [pscustomobject]@{ type = 'simple'; sujet = 'aucun'; fiche = 'aucune'; complexe = $false; documents = $false; rapide = $true } }
+            Debut-Parcours $p; Traiter-Demande $p 6>$null; $d = Dossier-Courant; Fin-Parcours
+            "simple -> $(@($d.etapes | Where-Object { $_.quoi -eq 'decision' })[-1].type)" | Should Be 'simple -> recent'
+            Mock Trier-Rapide { [pscustomobject]@{ type = 'expert'; sujet = 'explication'; fiche = 'aucune'; complexe = $false; documents = $false; rapide = $true } }
+            Debut-Parcours $p; Traiter-Demande $p 6>$null; $d = Dossier-Courant; Fin-Parcours
+            "expert -> $(@($d.etapes | Where-Object { $_.quoi -eq 'decision' })[-1].type)" | Should Be 'expert -> recent'
+        } finally { $Test = $ancienTest }
+    }
     It 'le juge, Goose, les plans, le bilan, la vérification et les mots-clés de recherche reçoivent la date du jour' {
         $auj = (Get-Date).ToString('yyyy')
         $src = (Get-ChildItem (Join-Path $projet 'modules') -Filter *.ps1 | ForEach-Object { [IO.File]::ReadAllText($_.FullName, [Text.Encoding]::UTF8) }) -join "`n"
@@ -1061,5 +1084,26 @@ Describe 'Internet : des faits partiels sans piste -> faits gardés, résultat s
         $r | Should Match 'Tire sur l.anse'
         @($script:modelesVus | Where-Object { $_ -ne $modeleRapide }).Count | Should Be 0
         Assert-MockCalled Chercher-Web -Times 1 -Exactly
+    }
+}
+
+# 08/12/2026 (« tu peut faire l'etape 5 ») : après une boucle, le bilan ne voyait que la dernière session (deux consultations du carnet),
+# les présentait comme des commandes lancées, et recopiait les exemples de sa propre consigne (« je relis localiser.ps1 »).
+Describe 'Bilan-Partiel : toute la demande, et une aide consultée n''est pas une action' {
+    It 'reçoit les commandes des sessions d''avant, sans les exemples du carnet, sans phrase à recopier' {
+        $avant = $script:parcours
+        $script:parcours = @{ etapes = @(
+            @{ quoi = 'goose'; commandes = @('shell|winget list|GXT 177 Gaming Mouse') },
+            @{ quoi = 'goose'; commandes = @('pc__carnet_commandes|{"quoi":"x"}|adb uninstall com.example.app') }) }
+        $script:vu = ''
+        Mock Repondre { $script:vu = ($Messages | ForEach-Object { $_.content }) -join "`n"; 'ok' }
+        try { Bilan-Partiel 'fais l''étape 5' @('Commande : {"quoi":"x"}') | Out-Null } finally { $script:parcours = $avant }
+        $script:vu | Should Match 'GXT 177 Gaming Mouse'
+        $script:vu | Should Match 'Aide consultée \(rien n''a été exécuté'
+        $script:vu | Should Not Match 'adb uninstall|localiser\.ps1|je lis le fichier'
+    }
+    It 'la description du carnet des commandes ne contient aucun exemple d''action à recopier' {
+        $d = [IO.File]::ReadAllText((Join-Path $PSScriptRoot '..\outils\mcp-pc.ps1'), [Text.Encoding]::UTF8)
+        $d | Should Not Match 'désinstaller application téléphone'
     }
 }

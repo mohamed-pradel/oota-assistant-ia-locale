@@ -23,16 +23,20 @@ function Noter-Bilan([string]$nom, [int]$ok, [int]$total, [string[]]$rates) {
 
 Write-Host "`n=== Tests unitaires (sans IA) ===" -ForegroundColor Cyan
 # Pester : dans un PowerShell à part (assistant.ps1 chargé par les tests y laisse ses variables)
-foreach ($f in Get-ChildItem $ici -Filter '*.Tests.ps1') {
+$cmdPester = { param($f, $res) "Import-Module Pester -RequiredVersion 3.4.0; `$r = Invoke-Pester -Script '$($f.FullName)' -PassThru -Quiet; " +
+            "@{ ok = `$r.PassedCount; total = `$r.TotalCount; rates = @(`$r.TestResult | Where-Object { -not `$_.Passed } | ForEach-Object { `$_.Describe + ' > ' + `$_.Name + ' : ' + ((`$_.FailureMessage -split [char]10)[0]) }) } | ConvertTo-Json | Set-Content '$res' -Encoding UTF8" }
+$series = @(foreach ($f in Get-ChildItem $ici -Filter '*.Tests.ps1') {
     # 20/11/2026 : $PID dans le nom + fichier retiré avant : deux séries de tests lancées en même temps (deux sessions de travail)
     # lisaient le résultat l'une de l'autre, et un résultat resté d'une série interrompue passait pour celui du jour.
     $res = Join-Path $env:TEMP "oota_pester_$($f.BaseName)_$PID.json"
     Remove-Item $res -ErrorAction SilentlyContinue
-    $code = "Import-Module Pester -RequiredVersion 3.4.0; `$r = Invoke-Pester -Script '$($f.FullName)' -PassThru -Quiet; " +
-            "@{ ok = `$r.PassedCount; total = `$r.TotalCount; rates = @(`$r.TestResult | Where-Object { -not `$_.Passed } | ForEach-Object { `$_.Describe + ' > ' + `$_.Name + ' : ' + ((`$_.FailureMessage -split [char]10)[0]) }) } | ConvertTo-Json | Set-Content '$res' -Encoding UTF8"
+    $code = & $cmdPester $f $res
     & powershell -NoProfile -ExecutionPolicy Bypass -Command $code | Out-Null
-    if (Test-Path $res) { $j = Get-Content $res -Raw -Encoding UTF8 | ConvertFrom-Json; Noter-Bilan $f.BaseName $j.ok $j.total @($j.rates); Remove-Item $res }
-    else { Noter-Bilan $f.BaseName 0 1 @('Pester ne s''est pas lancé') }
+    [pscustomobject]@{ f = $f; res = $res }
+})
+foreach ($s in $series) {
+    if (Test-Path $s.res) { $j = Get-Content $s.res -Raw -Encoding UTF8 | ConvertFrom-Json; Noter-Bilan $s.f.BaseName $j.ok $j.total @($j.rates); Remove-Item $s.res }
+    else { Noter-Bilan $s.f.BaseName 0 1 @('Pester ne s''est pas lancé') }
 }
 # Python (-E -P et pas -I : -I ignore les paquets de l'utilisateur, numpy pour la voix)
 $python = 'C:\Python314\python.exe'; if (-not (Test-Path $python)) { $python = (Get-Command python -ErrorAction SilentlyContinue).Source }

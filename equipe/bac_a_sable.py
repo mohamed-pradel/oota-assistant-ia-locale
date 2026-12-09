@@ -193,6 +193,7 @@ def risque(code):
         (r"\bshutil\.(rmtree|move|copy\w*|chown)\b|\bos\.(remove|unlink|rmdir|removedirs|rename|replace|chmod|makedirs|mkdir)\b|\.(unlink|rmdir|rename|write_text|write_bytes|mkdir|touch)\(", "il modifie des fichiers ou des dossiers"),
         # (pas « .replace( » : c'est presque toujours du texte, ex. numero.replace(" ", "") ; os.replace est couvert plus haut)
         (r"\bsubprocess\b|\bos\.(system|popen|startfile|exec\w*|spawn\w*|kill)\b|\bctypes\b|\bwinreg\b", "il lance des commandes ou touche au système"),
+        (r"\bfrom\s+(os|shutil)\s+import\s+(?!path\b)|\b__import__\b|\bimportlib\b|(?<![\w.])(eval|exec)\(", "il contourne le contrôle (import ou exécution indirecte)"),
         (r"\b(socket|urllib|requests|http\.client|ftplib|smtplib)\b", "il utilise le réseau"),
         (r"""open\([^)]*['"][a-zA-Z]:[\\/]|open\([^)]*['"](\.\.|~)[\\/]""", "il ouvre un fichier en dehors du bac à sable"),
         (r"\binput\(", "il attend une saisie au clavier"),

@@ -195,13 +195,29 @@ function Fonctions-Page([string]$code) {
 # oOTA oubliait tout (« ce que tu as fait ? » -> rien). Sauvée après chaque échange, rechargée au démarrage (moins de 24 h).
 $fichierConversation = if ($env:OOTA_CONVERSATION) { $env:OOTA_CONVERSATION } else { Join-Path $dossier 'memoire_conversation.json' }   # variable = fichier de test
 $script:demandeInterrompue = $null
+# 09/12/2026 : une écriture de données qui échoue laisse une ligne dans %LOCALAPPDATA%\oOTA\pannes.log au lieu d'un « catch {} » muet.
+function Noter-Panne([string]$ou, $erreur) {
+    try {
+        $f = Join-Path $env:LOCALAPPDATA 'oOTA\pannes.log'; New-Item -ItemType Directory -Force (Split-Path $f) | Out-Null
+        if ((Test-Path $f) -and (Get-Item $f).Length -gt 200KB) { [IO.File]::WriteAllLines($f, @(Get-Content $f -Tail 200 -Encoding UTF8), (New-Object Text.UTF8Encoding $true)) }   # son propre journal : on le garde court
+        [IO.File]::AppendAllText($f, "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss') $ou : $(([string]$erreur -replace '\s+', ' ').Trim())`r`n", (New-Object Text.UTF8Encoding $true))
+    } catch {}
+}
+# Écriture en deux temps : un crash ou un fichier verrouillé en plein milieu ne laisse plus un JSON coupé à la place de l'ancien.
+function Ecrire-Fichier-Sur([string]$chemin, [string]$texte, [bool]$bom) {
+    $tmp = "$chemin.$PID.tmp"
+    try {
+        [IO.File]::WriteAllText($tmp, $texte, (New-Object Text.UTF8Encoding $bom))
+        Move-Item -LiteralPath $tmp -Destination $chemin -Force -ErrorAction Stop
+    } catch { Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue; throw }
+}
 function Sauver-Conversation {
     try {
         $o = [ordered]@{ date = (Get-Date).ToString('o'); sessionGoose = $script:sessionGoose; gooseDemarre = [bool]$script:gooseDemarre
                          interrompue = $script:demandeInterrompue; erreur = $script:derniereErreur; tache = $script:tache
                          messages = @($historique | Select-Object -Last 30 | ForEach-Object { $m = [ordered]@{ role = $_.role; content = [string]$_.content }; if ($_.source) { $m.source = [string]$_.source }; if ($_.commande) { $m.commande = [string]$_.commande }; $m }) }
-        [IO.File]::WriteAllText($fichierConversation, ($o | ConvertTo-Json -Depth 5), (New-Object Text.UTF8Encoding $true))
-    } catch {}
+        Ecrire-Fichier-Sur $fichierConversation ($o | ConvertTo-Json -Depth 5) $true
+    } catch { Noter-Panne 'Sauver-Conversation' $_.Exception.Message }
 }
 function Charger-Conversation {
     try {
@@ -222,7 +238,7 @@ function Charger-Conversation {
         if ($o.tache -and $o.tache.objectif) { $script:tache = [ordered]@{}; foreach ($p in $o.tache.PSObject.Properties) { $script:tache[$p.Name] = $p.Value }; $script:tache.indexHisto = [math]::Max(0, $historique.Count - 2) }
         if ($historique.Count) { Write-Host "  (je me souviens de notre conversation de $($quand.ToString('HH:mm')) : $($historique.Count) messages. « nouveau » = repartir à zéro)" -ForegroundColor DarkGray }
         if ($script:demandeInterrompue) { Write-Host "  (ta demande « $($script:demandeInterrompue) » n'a pas pu finir. Tape « continue » pour que je la reprenne.)" -ForegroundColor Yellow }
-    } catch {}
+    } catch { Noter-Panne 'Charger-Conversation' $_.Exception.Message }
 }
 # Ollama répond-il ? (après une coupure, on attend qu'il revienne avant de réessayer)
 function Attendre-Ollama([int]$secondes = 60) {
@@ -1272,9 +1288,11 @@ function Noter-Aide([string]$fichier, [string]$aide) {
 # 15/11/2026 (point 15) : Goose s'est arrêté avant la fin (mémoire pleine, boucle, temps limite). Au lieu de 12 min sans rien,
 # oOTA dit ce qui a déjà été trouvé, ce qui manque et la suite proposée, à partir des VRAIS résultats des commandes.
 function Bilan-Partiel([string]$q, $resultats) {
+    # 08/12/2026 : après une relance, le bilan ne voyait que la dernière session (le logiciel trouvé dans la première disparaissait)
+    $tous = @(Resultats-Du-Dossier); if ($tous.Count) { $resultats = $tous }
     $faits = (@($resultats) | Select-Object -Last 8) -join "`n---`n"
     if ($faits.Length -gt 9000) { $faits = $faits.Substring($faits.Length - 9000) }
-    $sys = "$(Maintenant) Tu es oOTA, l'assistante de l'utilisateur. Goose (ton aide qui agit sur le PC) a dû s'arrêter avant la fin de la demande. Voici les commandes qu'il a lancées et leurs résultats. Écris à l'utilisateur, en français, en le tutoyant et en l'appelant « mon capitaine » : 1) ce que les résultats MONTRENT, avec les faits exacts ; 2) ce qui n'est pas encore fait ou pas encore regardé ; 3) la prochaine étape, dite comme ce que tu fais ensuite (par exemple : « ensuite : je lis le fichier »), sans lui demander la permission : il t'a confié la tâche et veut que tu te débrouilles (nuit du 15/11 : ces « je continue ? » l'obligeaient à répondre « ok » sans arrêt). Ne lui demande pas de lancer des commandes lui-même. Court : 8 lignes au plus. Le nom d'un fichier ne dit pas ce qu'il contient : un fichier seulement listé, tu sais qu'il existe, pas à quoi il sert (exemple : « il y a localiser.ps1 ; je ne l'ai pas encore lu »)."
+    $sys = "$(Maintenant) Tu es oOTA, l'assistante de l'utilisateur. Goose (ton aide qui agit sur le PC) a dû s'arrêter avant la fin de la demande. Voici les commandes qu'il a lancées et leurs résultats. Écris à l'utilisateur, en français, en le tutoyant et en l'appelant « mon capitaine » : 1) ce que les résultats MONTRENT, avec les faits exacts ; 2) ce qui n'est pas encore fait ou pas encore regardé ; 3) ce qui reste à faire, en une phrase, sans lui demander la permission (il t'a confié la tâche) et sans dire que tu es en train de le faire : à ce moment plus rien ne tourne. Une aide consultée n'est pas une action : si aucun résultat ne montre un changement sur le PC, dis que rien n'a été changé. Ne lui demande pas de lancer des commandes lui-même. Court : 8 lignes au plus. Le nom d'un fichier ne dit pas ce qu'il contient : un fichier seulement listé, tu sais qu'il existe, pas à quoi il sert."
     try { return (Repondre @(@{ role = 'system'; content = $sys }, @{ role = 'user'; content = "Demande : $q`n`nCe que Goose a fait :`n$faits" }) -Modele $modeleRapide -NumPredict 450 -SansAccroche -Silencieux) }
     catch { return "Mon capitaine, Goose s'est arrêté avant la fin. Ce qu'il a vu : `n$faits" }
 }
@@ -2053,6 +2071,7 @@ function Est-Au-Revoir([string]$q) {
     if ($q.Length -gt 200) { return $false }
     $phrases = @(($q -split '[.!?;,\r\n]+') | Where-Object { $_.Trim() })   # virgule aussi : « …ferme la session, merci et au revoir »
     if ($phrases.Count -ge 2 -and $phrases[-1] -match $reAuRevoir) { return $true }
+    if ($q -match "(?i)\b(pas|jamais|comment)\b[^.!?]{0,20}\b(ferm|quitt)|\b(ferm|quitt)\w*[^.!?]{0,10}\b(pas|jamais)\b") { return $false }   # « il ne faut surtout pas fermer la fenêtre »
     if ($q -match "(?i)\b(fermer|ferme[rsz]?|quitter|quitte[rsz]?)\s+(oota|toi)\b(?![-_.]\w)|\bte (fermer|quitter)\b" -and $q -notmatch "(?i)\?\s*$") { return $true }   # « je t'ai juste dit de fermer oOTA » (22 h 09)
     return ($q -match "(?i)\b(fermer|ferme[rsz]?|quitter|quitte[rsz]?)\s+(la |cette |notre )?(session|conversation|discussion|fen[eê]tre( d.oota)?)\b" -and $q -notmatch "(?i)\?|session (windows|goose|ssh)|fen[eê]tre (de|du|des|d')|ouvr|explorat|dossier|fichier|chrome|edge|firefox|navigateur|programme|logiciel|application")
 }
@@ -3771,11 +3790,12 @@ $motsVides = 'les|des|une|est|pour|dans|sur|avec|que|qui|mon|mes|ton|tes|son|ses
 function Mots-Cles([string]$q) {
     @([regex]::Matches((Sans-Accents ((Sans-Interpellation (Sans-Annexes $q)).ToLower())), '[a-z0-9+]{3,}') | ForEach-Object { $_.Value } | Where-Object { $_ -notmatch "^($motsVides)$" } | Select-Object -Unique)
 }
-function Lire-Recettes { try { @([IO.File]::ReadAllText($fichierRecettes, [Text.Encoding]::UTF8) | ConvertFrom-Json) } catch { @() } }
+function Lire-Recettes-Strict { @([IO.File]::ReadAllText($fichierRecettes, [Text.Encoding]::UTF8) | ConvertFrom-Json) }   # lève l'erreur : Noter-Recette ne doit pas écraser un fichier qu'il n'a pas su lire
+function Lire-Recettes { try { Lire-Recettes-Strict } catch { @() } }
 function Noter-Recette([string]$q, $actions, [string]$finale) {
     if ($Simuler -or $Test -or $script:dernierIncident -or $script:questionCapacite -or (Est-Question-Capacite $q)) { return }
     if ($finale -match "(?i)\b(impossible|[eé]chec|[eé]chou|je n.ai pas (pu|r[eé]ussi)|n.a pas (march|fonctionn)|erreur)\b") { return }
-    $cmds = @($actions | ForEach-Object { $p = ([string]$_) -split '\|', 3; if ($p.Count -ge 2 -and ($p[0] -eq 'shell' -or $p[0] -like 'pc__*')) { [pscustomobject]@{ c = $p[1].Trim(); r = $(if ($p.Count -ge 3) { $p[2] } else { '' }) } } } |
+    $cmds = @($actions | ForEach-Object { $p = ([string]$_) -split '\|', 3; if ($p.Count -ge 2 -and ($p[0] -eq 'shell' -or $p[0] -like 'pc__*')) { [pscustomobject]@{ c = $p[1].Trim().Replace('¦', '|'); r = $(if ($p.Count -ge 3) { $p[2] } else { '' }) } } } |
         Where-Object { $_.c -and $_.r -notmatch '(?i)REFUS[ÉE] par oOTA|n.est pas reconnu|is not recognized|exception|introuvable|cannot find|access is denied|acc[eè]s refus' } | ForEach-Object { $_.c } | Select-Object -Unique)
     if ($cmds.Count -lt 1 -or $cmds.Count -gt 10) { return }
     # 17/11/2026 : « réorganise mes photos » -> le juge a cru à une demande de nettoyage, Goose a SUPPRIMÉ le dossier d'origine, et ces
@@ -3787,10 +3807,12 @@ function Noter-Recette([string]$q, $actions, [string]$finale) {
     $mots = @(Mots-Cles $q); if ($mots.Count -lt 1) { return }
     $demande = (Sans-Interpellation (Sans-Annexes $q)).Trim(); if ($demande.Length -gt 200) { $demande = $demande.Substring(0, 200) }
     $liste = New-Object System.Collections.ArrayList
-    foreach ($r in (Lire-Recettes)) { if ((@($r.mots) -join ' ') -ne ($mots -join ' ')) { [void]$liste.Add($r) } }   # la plus récente remplace l'ancienne
+    # 09/12/2026 : un recettes.json illisible (verrouillé, coupé) valait « aucune recette » et était ÉCRASÉ par la seule nouvelle : les 300 recettes perdues.
+    $anciennes = @(); if ((Test-Path -LiteralPath $fichierRecettes) -and (Get-Item -LiteralPath $fichierRecettes).Length -gt 0) { try { $anciennes = Lire-Recettes-Strict } catch { Noter-Panne 'Noter-Recette : recettes.json illisible, non écrasé' $_.Exception.Message; return } }
+    foreach ($r in $anciennes) { if ((@($r.mots) -join ' ') -ne ($mots -join ' ')) { [void]$liste.Add($r) } }   # la plus récente remplace l'ancienne
     [void]$liste.Add([pscustomobject]@{ demande = $demande; mots = $mots; commandes = @($cmds); date = (Get-Date -Format 'yyyy-MM-dd HH:mm'); fois = 1 })
     $garde = @($liste | Select-Object -Last 300)
-    try { New-Item -ItemType Directory -Force (Split-Path $fichierRecettes) | Out-Null; [IO.File]::WriteAllText($fichierRecettes, (ConvertTo-Json @($garde) -Depth 5), (New-Object Text.UTF8Encoding $false)) } catch {}
+    try { New-Item -ItemType Directory -Force (Split-Path $fichierRecettes) | Out-Null; Ecrire-Fichier-Sur $fichierRecettes (ConvertTo-Json @($garde) -Depth 5) $false } catch { Noter-Panne 'Noter-Recette : écriture' $_.Exception.Message }
 }
 function Trouver-Recette([string]$q) {
     $mots = @(Mots-Cles $q); if (-not $mots.Count) { return $null }
@@ -3919,7 +3941,7 @@ function Passages-Utiles([string]$url, [string]$mots, [bool]$liste = $false, [st
 # Nuit du 12/11 (tâche de l'utilisateur, 22 h 05) : « va voir <dossier de l'utilisateur>, mes deux jeux du serpent, inspire-t'en pour
 # améliorer le tien » -> oOTA répondait « je vais y jeter un œil, je reviens » SANS rien lire (aucun outil en réponse directe).
 # oOTA lit maintenant elle-même les fichiers cités par leur chemin et les donne à l'expert. Lecture seule ; 6 fichiers et 30 Ko au plus.
-function Sans-Accents([string]$t) { (($t.Normalize([Text.NormalizationForm]::FormD).ToCharArray() | Where-Object { [Globalization.CharUnicodeInfo]::GetUnicodeCategory($_) -ne 'NonSpacingMark' }) -join '').ToLower() }
+function Sans-Accents([string]$t) { ($t.Normalize([Text.NormalizationForm]::FormD) -replace '\p{Mn}', '').ToLower() }   # 09/12/2026 : une regex au lieu d'un Where-Object par caractère (appelée à chaque demande, des dizaines de fois)
 function Fichiers-Cites([string]$q) {
     $chemins = @()
     # 14/11/2026 : le motif avalait tout jusqu'à la fin de la phrase, 2e chemin compris (« corrige C:\…\notes.py pour que les tests
@@ -4267,6 +4289,7 @@ function Est-Offre-De-Parole {
 function Reponse-Acceptee([string]$q) {
     $qo = Derniere-Question-Oota
     if (-not $qo) { return $null }
+    if ($q -match "(?i)\b(annule[rz]?|attends?|stop|laisse|d.abord)\b") { return $null }   # « ok annule » n'est pas un accord
     if ($q -notmatch $reAccord -and $q -match $reAccordChoix) {
         $reste = $Matches['reste'].Trim()
         $demP = @($historique | Where-Object { $_.role -eq 'user' }) | Select-Object -Last 1
@@ -4841,6 +4864,15 @@ function Reprendre-Liste-En-Boucle([string]$q, $msgs, [string]$modele, [string]$
 }
 # 01/12/2026 : des idées qui NOMMENT des choses réelles (titres, produits, lieux) se vérifient sur Internet ; des idées libres
 # (noms pour un chat, cadeaux, repas, sorties) s'inventent sans risque.
+# 07/12/2026 (bilan du soir, rejeu de nuit n°14) : « tu penses que tu peux m'aider à trouver des sites de téléchargement… » -> une
+# nuit « simple » (le 8B a répondu « veux-tu que je te donne quelques exemples ? », sans rien donner), la nuit suivante « expert » :
+# le 4B tire à pile ou face. Un site, un lien, une appli, un logiciel à TROUVER existe en dehors du modèle (les adresses changent,
+# ferment) : ça se cherche sur Internet, quelle que soit la façon de le dire. Pas ce qui se crée, ce qui est sur le PC, ni un nom à inventer.
+function Cherche-Ressources-En-Ligne([string]$q) {
+    $d = Sans-Annexes $q
+    ($d -match "(?i)\b(t(r)?ouv\w*|cherch\w*|donne[sz]?|conseill\w*|recommand\w*|conna(is|[iî]t)\w*|propose[sz]?|indique[sz]?|aurais|as[- ]tu|t.as)\b.{0,40}\b(sites?|liens?|applis?|applications?|logiciels?|plateformes?|torrents?)\b") -and
+    ($d -notmatch "(?i)\b(mon|ma|mes) (pc|ordi\w*|disque|fichiers?|dossiers?|bureau|t[eé]l[eé]chargements|favoris|historique)\b|\binstall[eé]\w*|\b(cr[eé]e[rsz]?|code[rsz]?|programme[rsz]?|d[eé]velopp\w*)\b|\bnoms? (pour|de)\b")
+}
 function Idees-Choses-Reelles([string]$q) { (Sans-Annexes $q) -match "(?i)\b(films?|s[eé]ries?|livres?|romans?|bd|mangas?|anim[eé]s?|jeux? (vid[eé]o|de soci[eé]t[eé]|switch|ps\d|xbox|pc)|jeux? de soci[eé]t[eé]|albums?|chansons?|musiques?|podcasts?|cha[iî]nes?|applis?|applications?|sites?|logiciels?|restaurants?|h[oô]tels?|destinations?|marques?|mod[eè]les? de)\b" }
 # une question qui parle de choses récentes (une année, « dernier », « sorti », un prix, une version, un nom propre suivi d'un numéro),
 # ou qui demande elle-même d'aller sur Internet
@@ -5409,6 +5441,8 @@ function Commande-Directe([string]$q) {
     # 21/11/2026 (session de test B) : « ah non c'est trop sombre, annule » / « remets la luminosité comme avant », juste après une
     # commande directe, partaient chez Goose (82 s, fiche sans rapport). C'est la commande inverse, connue par le code.
     if ($d -match $reAnnuler) { $inv = Commande-Inverse; if ($inv) { return $inv } }
+    # 08/12/2026 : « ne coupe pas le wifi », « le wifi se coupe tout le temps » exécutaient l'action : négation ou panne décrite, pas un ordre
+    if ($d -match "\b(pas|jamais)\b.{0,20}\b(coup|desactiv|etein|baiss|mont|mets?\b)|\b(coup|desactiv|etein|baiss|mont|mets?)\w*( surtout)? (pas|jamais)\b|\b(se|s['’]est)\s*(coupe|desactive|eteint)|\btout seul\b|\btout le temps\b|\bsans arret\b") { return $null }
     $p = $null
     $parleReseau = $d -match $reCibleReseau
     # « maintenant tu le réactives » : « le » = la dernière commande directe (si c'était le Wi-Fi)
@@ -6046,6 +6080,11 @@ function Traiter-Demande([string]$q) {
         if ((Demande-Internet $q) -and ($c.type -eq 'expert' -or ($c.type -eq 'action' -and (Sans-Annexes $q) -notmatch $reSavoirPC -and (Sans-Annexes $q) -notmatch '(?i)\b(fichiers?|dossiers?|install\w*|t[eé]l[eé]charge\w*|enregistre\w*|sauvegarde\w*|ouvre|lance)\b'))) {
             $c.type = 'recent'; $c.fiche = 'aucune'; Write-Host "  (tu me demandes de chercher sur Internet : je cherche, puis je réponds)" -ForegroundColor DarkGray
         }
+        # 07/12/2026 (rejeu de nuit) : des sites, liens, applis ou logiciels à trouver se cherchent sur Internet (voir Cherche-Ressources-En-Ligne),
+        # que le tri ait dit « réponse directe » ou « expert explication » : sinon le chemin change d'une nuit à l'autre, et aucun des deux n'a la recherche.
+        if (($c.type -eq 'simple' -or ($c.type -eq 'expert' -and (Sujet-Expert $q) -eq 'explication')) -and -not (Est-Bavardage $q) -and (Cherche-Ressources-En-Ligne $q)) {
+            $c.type = 'recent'; $c.fiche = 'aucune'; Write-Host "  (des sites ou des applis qui existent vraiment : je cherche sur Internet, puis je réponds)" -ForegroundColor DarkGray
+        }
         $c = Decision-Qualite $c $q   # idée n°73 : mode qualité -> l'expert du sujet répond aux questions de fond
         $script:dureeTri = [math]::Round($chronoTri.Elapsed.TotalSeconds, 2)
     }
@@ -6323,12 +6362,13 @@ function Traiter-Demande([string]$q) {
                         Write-Host "  (Windows ne connaît pas ce message : je cherche « $cle » sur Internet)" -ForegroundColor DarkGray
                         $web = Chercher-Web $cle
                     }
-                    $sys = "Tu es oOTA. oOTA VIENT DE LIRE ce message d'erreur et de rassembler des faits (ci-dessous) : codes décodés par Windows lui-même, règles connues d'oOTA, journal de Windows$(if ($web) { ', résultats Internet' }). Explique à partir de ces faits SEULEMENT, en 3 parties courtes : 1) ce que le message veut dire, en mots simples ; 2) la cause la plus probable ; 3) quoi faire, étape par étape. Quand une piste dit « je peux le faire, dis-moi « … » », c'est une réparation qu'oOTA sait faire : propose-la avec ces mots. N'invente aucun code, aucun nom de fichier, aucune commande qui n'est pas dans les faits. Si les faits ne suffisent pas, dis-le. Tutoie l'utilisateur.`n`n$rappelStyle"
+                    $sys = "Tu es oOTA. oOTA VIENT DE LIRE ce message d'erreur et de rassembler des faits (ci-dessous) : codes décodés par Windows lui-même, programme nommé par le message tel qu'il est installé sur ce PC, règles connues d'oOTA, journal de Windows$(if ($web) { ', résultats Internet' }). Explique à partir de ces faits SEULEMENT, en 3 parties courtes : 1) ce que le message veut dire, en mots simples ; 2) la cause la plus probable ; 3) quoi faire, étape par étape. Quand une piste dit « je peux le faire, dis-moi « … » », c'est une réparation qu'oOTA sait faire : propose-la avec ces mots. N'invente aucun code, aucun nom de fichier, aucune commande qui n'est pas dans les faits. Si les faits ne suffisent pas, dis-le. Tutoie l'utilisateur.`n`n$rappelStyle"
                     $script:ctxExpert = 8192
                     try { $rep = Repondre @(@{ role = 'system'; content = $sys }, @{ role = 'user'; content = "Demande : $(Sans-Annexes $q)`n`nFAITS :`n$faits$(if ($web) { "`n`nRÉSULTATS INTERNET :`n$(Couper $web 3000)" })" }) $modele8b 700 } finally { $script:ctxExpert = $null }
                     $src = 'source : ' + $(if ($faits -match '(?m)^CODES') { 'codes décodés par Windows' } else { "règles connues d'oOTA" })
                     if ($faits -match '(?m)^CODES' -and $faits -match '(?m)^PISTES \(') { $src += ", règles connues d'oOTA" }
                     if ($faits -match 'JOURNAL DE WINDOWS [^:]*fois') { $src += ', journal de Windows' }
+                    if ($faits -match '(?m)^PROGRAMME \(') { $src += ', programmes de ce PC' }
                     if ($web) { $src += ', recherche Internet' }
                     Write-Host "  ($src)" -ForegroundColor DarkGray
                     $rep = "$rep`n($src)"
@@ -8260,7 +8300,7 @@ while ($true) {
         continue
     }
     if (-not $estCorrection -and (Commande-Theme $q)) { continue }   # 02/12 : !theme sombre | doux | contraste
-    if ($q -match '^\s*nouveau\s*$') { $historique.Clear(); $script:demandeInterrompue = $null; $script:sessionGoose = 'oota_' + (Get-Date -Format 'yyyyMMdd_HHmmss'); $script:gooseDemarre = $false; Remove-Item $fichierConversation -ErrorAction SilentlyContinue; Write-Host "  Conversation oubliée." -ForegroundColor DarkGray; continue }
+    if ($q -match '^\s*nouveau\s*$') { $historique.Clear(); $script:demandeInterrompue = $null; $script:tache = $null; $script:sessionGoose = 'oota_' + (Get-Date -Format 'yyyyMMdd_HHmmss'); $script:gooseDemarre = $false; Remove-Item $fichierConversation -ErrorAction SilentlyContinue; Write-Host "  Conversation oubliée." -ForegroundColor DarkGray; continue }
     if (-not $q.Trim()) { continue }
     # Nuit du 15/11 (point 38) : Ollama arrêté -> 4 messages d'erreur de suite. Avant chaque demande, oOTA vérifie qu'il répond
     # (3 ms quand tout va bien) et le relance elle-même sinon.
